@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://static.cloudflareinsights.com/beacon.min.js; style-src 'unsafe-inline'; img-src 'none'; connect-src 'self' https://cloudflareinsights.com/cdn-cgi/rum; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<!-- Replace the assignment below with the converter's Copy for GitHub output. -->
+<script id="artifact-data">
+var artifacts = [];
+</script>
 <title>Artefact Preview | EU12</title>
 <style>
 :root{color-scheme:dark;--bg:#090f18;--panel:#111c29;--raised:#182637;--line:#2c3e52;--ink:#f0f3f8;--muted:#a9bacb;--faint:#7d94aa;--gold:#f3cf7a;--blue:#8fd5ff;--warning:#f8d698;--bad:#ffb6bb}
@@ -37,6 +41,7 @@ p{margin:5px 0}
 #status:empty{display:none}
 #status[data-state=error]{color:var(--bad)}
 #status[data-state=success]{color:var(--gold)}
+#artifactConfigError{color:var(--bad);font-size:12px;margin:0 0 12px}
 #mapLoadStatus[data-state=error]{color:var(--bad)}
 #mapLoadStatus:empty{display:none}
 .analytics-link{margin-top:16px;text-align:right;font-size:10px}
@@ -171,20 +176,9 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
   <header class="page-head">
     <div class="brand" aria-hidden="true">T12</div>
     <div class="title"><div class="eyebrow">Europe 12</div><h1>Artefact preview</h1></div>
-    <div class="head-actions">
-      <button id="openImport" class="primary" type="button" aria-controls="importPanel" aria-expanded="false">Paste artefacts</button>
-      <button id="openMapData" type="button" aria-controls="mapDataPanel" aria-expanded="false">Map data</button>
-      <button id="loadOldDump" type="button">Old dump</button>
-    </div>
   </header>
   <p id="status" role="status" aria-live="polite"></p>
-
-  <section id="importPanel" class="card input-card" aria-label="Import artefact coordinates" hidden>
-    <h2>Artefact data</h2>
-    <label for="artifactInput">Paste from the coordinate converter.</label>
-    <textarea id="artifactInput" spellcheck="false" autocomplete="off" placeholder='{"format":"travian-artefacts","version":1,"mapSize":401,"artefacts":[...]}'></textarea>
-    <div class="actions"><button id="loadArtifacts" type="button" class="primary">Show artefacts</button><button id="clearArtifacts" type="button">Clear artefacts</button><button id="closeImport" type="button">Close</button></div>
-  </section>
+  <p id="artifactConfigError" role="alert" hidden></p>
 
   <section class="card map-shell" aria-label="World atlas">
     <div class="map-topbar">
@@ -235,7 +229,7 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
 
   <section class="below-map" aria-labelledby="overviewTitle">
     <div class="section-heading"><div><h2 id="overviewTitle">Artefacts</h2><p class="muted small">Expand for nearest allied villages.</p></div><span id="artifactCount" class="artifact-count">0 artefacts</span></div>
-    <div id="emptyOverview" class="empty"><strong id="emptyMessage">No artefacts loaded.</strong><div class="actions"><button id="emptyImport" class="primary" type="button">Paste artefacts</button><button id="emptyReset" type="button" hidden>Reset view</button></div></div>
+    <div id="emptyOverview" class="empty"><strong id="emptyMessage">No artefacts added yet.</strong><div class="actions"><button id="emptyReset" type="button" hidden>Reset view</button></div></div>
     <div id="artifactList" class="artifact-list"></div>
   </section>
 
@@ -255,7 +249,6 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
   </section>
   <p class="analytics-link"><a href="https://www.cloudflare.com/web-analytics/" target="_blank" rel="noopener noreferrer" title="Page visits and performance statistics">Cloudflare Web Analytics</a></p>
 </main>
-<script id="old-dump-data" type="application/json">{"format":"travian-artefacts","version":1,"server":"https://ts12.x1.europe.travian.com","mapSize":401,"assumeEu12":true,"demo":true,"artefacts":[{"id":"5","name":"The architects' slight secret V","size":"small","x":-152,"y":13},{"id":"6","name":"The architects' slight secret VI","size":"small","x":-31,"y":-77},{"id":"7","name":"The architects' slight secret VII","size":"small","x":-125,"y":132},{"id":"8","name":"The architects' slight secret VIII","size":"small","x":114,"y":1},{"id":"9","name":"The architects' slight secret IX","size":"small","x":13,"y":-179},{"id":"10","name":"The architects' slight secret X","size":"small","x":103,"y":-76},{"id":"16","name":"The slight titan boots V","size":"small","x":195,"y":3},{"id":"17","name":"The slight titan boots VI","size":"small","x":-183,"y":66},{"id":"18","name":"The slight titan boots VII","size":"small","x":-64,"y":-88},{"id":"19","name":"The slight titan boots VIII","size":"small","x":48,"y":19},{"id":"20","name":"The slight titan boots IX","size":"small","x":43,"y":64},{"id":"21","name":"The slight titan boots X","size":"small","x":114,"y":-79},{"id":"70","name":"The eagles slight eyes V","size":"small","x":136,"y":137},{"id":"71","name":"The eagles slight eyes VI","size":"small","x":22,"y":-184},{"id":"72","name":"The eagles slight eyes VII","size":"small","x":18,"y":32},{"id":"73","name":"The eagles slight eyes VIII","size":"small","x":48,"y":50},{"id":"74","name":"The eagles slight eyes IX","size":"small","x":109,"y":-61},{"id":"75","name":"The eagles slight eyes X","size":"small","x":9,"y":149},{"id":"27","name":"Slight diet control V","size":"small","x":55,"y":55},{"id":"28","name":"Slight diet control VI","size":"small","x":-154,"y":12},{"id":"29","name":"Slight diet control VII","size":"small","x":-119,"y":-50},{"id":"30","name":"Slight diet control VIII","size":"small","x":-66,"y":-149},{"id":"31","name":"Slight diet control IX","size":"small","x":124,"y":66},{"id":"32","name":"Slight diet control X","size":"small","x":48,"y":16},{"id":"38","name":"The trainers slight talent V","size":"small","x":99,"y":-75},{"id":"39","name":"The trainers slight talent VI","size":"small","x":-130,"y":48},{"id":"40","name":"The trainers slight talent VII","size":"small","x":-157,"y":-148},{"id":"41","name":"The trainers slight talent VIII","size":"small","x":49,"y":19},{"id":"42","name":"The trainers slight talent IX","size":"small","x":-23,"y":87},{"id":"43","name":"The trainers slight talent X","size":"small","x":-186,"y":65},{"id":"49","name":"Slight storage masterplan V","size":"small","x":88,"y":-92},{"id":"50","name":"Slight storage masterplan VI","size":"small","x":-70,"y":100},{"id":"51","name":"Slight storage masterplan VII","size":"small","x":-118,"y":-59},{"id":"52","name":"Slight storage masterplan VIII","size":"small","x":-164,"y":-77},{"id":"53","name":"Slight storage masterplan IX","size":"small","x":140,"y":137},{"id":"54","name":"Slight storage masterplan X","size":"small","x":1,"y":73},{"id":"59","name":"Rivals slight confusion V","size":"small","x":48,"y":51},{"id":"60","name":"Rivals slight confusion VI","size":"small","x":-3,"y":-103},{"id":"61","name":"Rivals slight confusion VII","size":"small","x":-172,"y":73},{"id":"62","name":"Rivals slight confusion VIII","size":"small","x":18,"y":31},{"id":"63","name":"Rivals slight confusion IX","size":"small","x":73,"y":89},{"id":"64","name":"Rivals slight confusion X","size":"small","x":37,"y":4},{"id":"77","name":"Artefact of the slight fool I","size":"small","x":71,"y":146},{"id":"80","name":"Artefact of the slight fool IV","size":"small","x":-182,"y":66},{"id":"81","name":"Artefact of the slight fool V","size":"small","x":43,"y":61},{"id":"85","name":"Artefact of the slight fool IX","size":"small","x":119,"y":-89},{"id":"84","name":"Artefact of the slight fool VIII","size":"small","x":140,"y":12},{"id":"79","name":"Artefact of the slight fool III","size":"small","x":-139,"y":-142},{"id":"86","name":"Artefact of the slight fool X","size":"small","x":41,"y":-121},{"id":"83","name":"Artefact of the slight fool VII","size":"small","x":-62,"y":89},{"id":"78","name":"Artefact of the slight fool II","size":"small","x":8,"y":147},{"id":"82","name":"Artefact of the slight fool VI","size":"small","x":84,"y":32},{"id":"1","name":"The architects' great secret I","size":"large","x":-81,"y":-155},{"id":"2","name":"The architects' great secret II","size":"large","x":-106,"y":-41},{"id":"3","name":"The architects' great secret III","size":"large","x":75,"y":40},{"id":"4","name":"The architects' great secret IV","size":"large","x":47,"y":-6},{"id":"11","name":"The architects unique secret","size":"unique","x":67,"y":63},{"id":"12","name":"The great titan boots I","size":"large","x":-45,"y":19},{"id":"13","name":"The great titan boots II","size":"large","x":0,"y":-46},{"id":"14","name":"The great titan boots III","size":"large","x":98,"y":75},{"id":"15","name":"The great titan boots IV","size":"large","x":-137,"y":48},{"id":"22","name":"The unique titan boots","size":"unique","x":-65,"y":-153},{"id":"66","name":"The eagles great eyes I","size":"large","x":49,"y":10},{"id":"67","name":"The eagles great eyes II","size":"large","x":54,"y":53},{"id":"68","name":"The eagles great eyes III","size":"large","x":-85,"y":-158},{"id":"69","name":"The eagles great eyes IV","size":"large","x":-72,"y":-121},{"id":"76","name":"The eagles unique eyes","size":"unique","x":-45,"y":-21},{"id":"23","name":"Great diet control I","size":"large","x":-121,"y":-182},{"id":"24","name":"Great diet control II","size":"large","x":-172,"y":72},{"id":"25","name":"Great diet control III","size":"large","x":-72,"y":93},{"id":"26","name":"Great diet control IV","size":"large","x":64,"y":-129},{"id":"33","name":"Unique diet control","size":"unique","x":20,"y":38},{"id":"34","name":"The trainers great talent I","size":"large","x":-53,"y":-146},{"id":"35","name":"The trainers great talent II","size":"large","x":88,"y":35},{"id":"36","name":"The trainers great talent III","size":"large","x":17,"y":-192},{"id":"37","name":"The trainers great talent IV","size":"large","x":-181,"y":-138},{"id":"44","name":"The trainers unique talent","size":"unique","x":46,"y":-56},{"id":"45","name":"Great storage masterplan I","size":"large","x":187,"y":92},{"id":"46","name":"Great storage masterplan II","size":"large","x":110,"y":-54},{"id":"47","name":"Great storage masterplan III","size":"large","x":137,"y":-95},{"id":"48","name":"Great storage masterplan IV","size":"large","x":-77,"y":-97},{"id":"55","name":"Rivals great confusion I","size":"large","x":-22,"y":-133},{"id":"56","name":"Rivals great confusion II","size":"large","x":94,"y":55},{"id":"57","name":"Rivals great confusion III","size":"large","x":173,"y":-88},{"id":"58","name":"Rivals great confusion IV","size":"large","x":117,"y":80},{"id":"65","name":"Rivals unique confusion","size":"unique","x":52,"y":43},{"id":"87","name":"Artefact of the unique fool","size":"unique","x":-145,"y":-44}]}</script>
 <script id="travian-core">'use strict';
 (() => {
   const SERVER = 'https://ts12.x1.europe.travian.com';
@@ -1287,6 +1280,13 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
     });
     return { artefacts, demo: data.demo === true };
   }
+  function readArtifactConfig(value) {
+    if (!Array.isArray(value)) throw new Error('artifacts must be an array. Use the converter\'s Copy for GitHub output.');
+    if (!value.length) return [];
+    return readArtefacts(JSON.stringify({
+      format: 'travian-artefacts', version: 1, mapSize: SIZE, artefacts: value
+    })).artefacts;
+  }
   function mapSourceUrl(pageUrl) {
     const url = new URL(pageUrl);
     if (!['https:', 'http:'].includes(url.protocol)) {
@@ -1358,7 +1358,7 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
         { id: 'preview-6', name: 'Rivals great confusion - demo', size: 'large', x: 42, y: -92 }
       ] };
   }
-  globalThis.ArtifactPreview = Object.freeze({ SERVER, ALLIES, CONFEDERATIONS, SIZE, EDGE, labels, artefactStyles, shortArtefactName, makeWorld, readSnapshot, readSql, readArtefacts,
+  globalThis.ArtifactPreview = Object.freeze({ SERVER, ALLIES, CONFEDERATIONS, SIZE, EDGE, labels, artefactStyles, shortArtefactName, makeWorld, readSnapshot, readSql, readArtefacts, readArtifactConfig,
     readConfederations, confederationText, mapSourceUrl, closest, mapLink, wrap, delta, geometry, project, unproject, zoomAt, fitPoints, demoData, distance: shared.distance });
 })();
 </script>
@@ -1815,7 +1815,7 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
   const PAGE_SIZE = 25;
   const mapFileUrl = new URL('map.sql', location.href).href;
   let world = null, atlas = null, mapBusy = false;
-  let artefacts = [], demo = false, oldDump = false, activeId = null, sceneCaption = '';
+  let artefacts = [], configError = '', activeId = null, sceneCaption = '';
   const nearestCache = new Map(), pages = new Map();
   const element = (tag, text, className) => {
     const node = document.createElement(tag);
@@ -1890,8 +1890,7 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
     $('visibleSummary').textContent = `${fmt(info.visible)} villages / ${info.visibleArtefacts} artefacts in view`;
     $('tiltedView').setAttribute('aria-pressed', String(info.mode === 'tilted'));
     $('flatView').setAttribute('aria-pressed', String(info.mode === 'flat'));
-    const source = oldDump ? 'OLD DUMP' : '';
-    $('sceneTitle').textContent = source ? `${source}${sceneCaption ? ` / ${sceneCaption}` : ''}` : sceneCaption;
+    $('sceneTitle').textContent = sceneCaption;
   }
   function nearest(artefact) {
     if (!nearestCache.has(artefact.id)) nearestCache.set(artefact.id, P.closest(world, artefact));
@@ -2103,27 +2102,15 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
     $('artifactList').replaceChildren(fragment);
     const visible = visibleArtefacts();
     $('emptyOverview').hidden = visible.length > 0;
-    $('emptyMessage').textContent = artefacts.length ? 'No sizes selected.' : 'No artefacts loaded.';
-    $('emptyImport').hidden = artefacts.length > 0; $('emptyReset').hidden = !artefacts.length;
-    $('artifactCount').textContent = `${visible.length === artefacts.length ? artefacts.length : `${visible.length} / ${artefacts.length}`} artefacts${oldDump ? ' / OLD DUMP' : demo ? ' / MOCK' : ''}`;
+    $('emptyMessage').textContent = configError ? 'Fix the artifacts variable in the page source.' : artefacts.length ? 'No sizes selected.' : 'No artefacts added yet.';
+    $('emptyReset').hidden = !artefacts.length;
+    $('artifactCount').textContent = configError ? 'Invalid data' : `${visible.length === artefacts.length ? artefacts.length : `${visible.length} / ${artefacts.length}`} artefacts`;
     syncSizeButtons();
     const active = visible.find(artefact => artefact.id === activeId);
     if (active) selectArtefact(active, false);
   }
-  function openImport() {
-    $('importPanel').hidden = false; $('openImport').setAttribute('aria-expanded', 'true'); $('artifactInput').focus();
-  }
-  function loadArtefacts(raw, fromOldDump = false) {
-    try {
-      const parsed = P.readArtefacts(raw);
-      artefacts = parsed.artefacts; demo = parsed.demo; oldDump = fromOldDump; activeId = null;
-      nearestCache.clear(); pages.clear(); sceneCaption = '';
-      atlas.setArtefacts(artefacts); atlas.setSizes(Object.keys(P.labels)); overview(); atlas.fit(artefacts); resetInspector();
-      $('importPanel').hidden = true; $('openImport').setAttribute('aria-expanded', 'false');
-      status(oldDump ? `${artefacts.length} artefacts loaded from the old dump.` : `${artefacts.length}${demo ? ' mock' : ''} artefacts loaded.`, 'success');
-    } catch (error) { status(`${error.message} Previous artefacts were not changed.`, 'error'); }
-  }
   function replaceWorld(next) {
+    const firstLoad = !atlas;
     world = next; nearestCache.clear(); pages.clear(); activeId = null;
     sceneCaption = '';
     $('atlas').hidden = false;
@@ -2139,6 +2126,7 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
     $('confedInput').value = P.confederationText(world.confederations);
     $('showLabels').checked = atlas.showLabels; $('showConnections').checked = atlas.showConnections;
     layers(); mapSummary(); overview(); resetInspector();
+    if (firstLoad && artefacts.length) atlas.fit(artefacts);
   }
   function resetView() {
     activeId = null; sceneCaption = ''; pages.clear();
@@ -2161,7 +2149,7 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
   }
   function mapControls() {
     const disabled = mapBusy || !world;
-    const selectors = '.map-shell button, .map-shell input, #artifactList button, #openImport, #loadOldDump, #loadArtifacts, #clearArtifacts, #emptyImport, #emptyReset, #applyConfeds, #resetConfeds, #confedInput';
+    const selectors = '.map-shell button, .map-shell input, #artifactList button, #emptyReset, #applyConfeds, #resetConfeds, #confedInput';
     for (const control of document.querySelectorAll(selectors)) {
       if (disabled) {
         if (control.dataset.mapWasDisabled === undefined) control.dataset.mapWasDisabled = String(control.disabled);
@@ -2220,6 +2208,14 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
     $('villageResults').replaceChildren(fragment);
   }
   try {
+    try { artefacts = P.readArtifactConfig(globalThis.artifacts); }
+    catch (error) {
+      configError = `Invalid artifacts variable: ${error.message}`;
+      $('artifactConfigError').textContent = configError;
+      $('artifactConfigError').hidden = false;
+    }
+    $('artifactCount').textContent = configError ? 'Invalid data' : `${artefacts.length} artefacts`;
+    $('emptyMessage').textContent = configError ? 'Fix the artifacts variable in the page source.' : artefacts.length ? 'Loading map.sql...' : 'No artefacts added yet.';
     $('artifactLegend').replaceChildren(...Object.keys(P.labels).map(size => {
       const button = element('button', `${P.artefactStyles[size].code} / ${P.labels[size]}`, 'tier');
       button.type = 'button'; button.dataset.size = size;
@@ -2235,18 +2231,6 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
     status(`The map could not be opened: ${error.message}`, 'error');
     return;
   }
-  $('openImport').addEventListener('click', openImport); $('emptyImport').addEventListener('click', openImport);
-  $('closeImport').addEventListener('click', () => { $('importPanel').hidden = true; $('openImport').setAttribute('aria-expanded', 'false'); });
-  $('loadArtifacts').addEventListener('click', () => loadArtefacts($('artifactInput').value));
-  $('loadOldDump').addEventListener('click', () => {
-    $('artifactInput').value = $('old-dump-data').textContent;
-    loadArtefacts($('artifactInput').value, true);
-  });
-  $('clearArtifacts').addEventListener('click', () => {
-    artefacts = []; demo = false; oldDump = false; activeId = null; nearestCache.clear(); pages.clear(); $('artifactInput').value = '';
-    atlas.setArtefacts([]); resetView();
-    status('Artefacts cleared.');
-  });
   $('zoomIn').addEventListener('click', () => atlas.zoom(1.4)); $('zoomOut').addEventListener('click', () => atlas.zoom(1 / 1.4));
   $('resetMap').addEventListener('click', resetView);
   $('emptyReset').addEventListener('click', resetView);
@@ -2266,11 +2250,6 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
   $('showConnections').addEventListener('change', () => { atlas.showConnections = $('showConnections').checked; atlas.draw(); });
   $('findVillage').addEventListener('click', findVillage);
   $('villageSearch').addEventListener('keydown', event => { if (event.key === 'Enter') findVillage(); });
-  $('openMapData').addEventListener('click', () => {
-    const open = $('mapDataPanel').hidden;
-    $('mapDataPanel').hidden = !open; $('openMapData').setAttribute('aria-expanded', String(open));
-    if (open) $('mapDataPanel').scrollIntoView({ block: 'center', behavior: 'instant' });
-  });
   $('loadRepoMap').addEventListener('click', loadRepositoryMap);
   $('retryMap').addEventListener('click', loadRepositoryMap);
   $('applyConfeds').addEventListener('click', () => {

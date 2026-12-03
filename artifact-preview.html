@@ -226,6 +226,10 @@ textarea::placeholder,input::placeholder{color:var(--faint)}
 .artifact-row{display:flex;align-items:center;gap:14px;padding:14px 18px;border-left:3px solid var(--tier-color)}
 .artifact-toggle{flex:1;min-width:0;display:flex;align-items:center;gap:13px;border:0;padding:0;background:transparent!important;box-shadow:none!important;text-align:left;white-space:normal;font-size:14px;font-weight:600}
 .artifact-name{overflow-wrap:anywhere}
+.holder-line{display:flex;align-items:center;gap:6px;margin-top:5px;font-size:11px;font-weight:400;color:var(--muted)}
+.holder-mark{display:inline-flex;align-items:center;justify-content:center;flex:none;width:17px;height:17px;border-radius:4px;background:var(--holder-color);color:#08121d;font:700 11px Consolas,monospace}
+.holder-legend{display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap;padding:9px 18px;border-top:1px solid var(--line);font-size:10px;color:var(--muted)}
+.holder-key{display:inline-flex;align-items:center;gap:6px}
 .tier{display:inline-block;font-size:9px;text-transform:uppercase;letter-spacing:.07em;color:var(--tier-color);border:1px solid var(--tier-color);padding:2px 7px;border-radius:15px;margin-top:5px;font-weight:600}
 .artifact-coordinate{font:12px Consolas,monospace;white-space:nowrap}
 .nearest-peek{font-size:11px;color:var(--muted);min-width:130px;text-align:right}
@@ -314,10 +318,11 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
       </aside>
     </div>
     <div class="map-caption"><span id="mapHelp">Drag to pan &middot; scroll / pinch to zoom &middot; <kbd>Home</kbd> reset</span><span id="visibleSummary"></span></div>
+    <div id="holderLegend" class="holder-legend" aria-label="Artefact holder marks"></div>
   </section>
 
   <section class="below-map" aria-labelledby="overviewTitle">
-    <div class="section-heading"><div><h2 id="overviewTitle">Artefacts</h2><p class="muted small">Expand for nearest allied villages.</p></div><span id="artifactCount" class="artifact-count">0 artefacts</span></div>
+    <div class="section-heading"><div><h2 id="overviewTitle">Artefacts</h2><p class="muted small">Expand for nearest allied villages.</p><p id="holderDataNote" class="muted small" hidden></p></div><span id="artifactCount" class="artifact-count">0 artefacts</span></div>
     <div id="emptyOverview" class="empty"><strong id="emptyMessage">No artefacts added yet.</strong><div class="actions"><button id="emptyReset" type="button" hidden>Reset view</button></div></div>
     <div id="artifactList" class="artifact-list"></div>
   </section>
@@ -1222,6 +1227,14 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
   const shared = globalThis.TravianDefence;
   const integer = shared.integer;
   const labels = Object.freeze({ small: 'Small', large: 'Big', unique: 'Unique' });
+  const GROUP_COLORS = Object.freeze(['#ffd86b', '#ff6fb7', '#dfc4f3', '#8ad4c4', '#d5d9ba', '#efb786', '#d8e5f4', '#afc0ef']);
+  const holderStyles = Object.freeze({
+    legends: Object.freeze({ code: 'L', label: 'LEGENDS', color: GROUP_COLORS[0] }),
+    kaas: Object.freeze({ code: 'K', label: 'KAAS', color: GROUP_COLORS[1] }),
+    other: Object.freeze({ code: 'O', label: 'Other alliance', color: '#9aafbf' }),
+    unallied: Object.freeze({ code: '-', label: 'No alliance', color: '#738391' }),
+    unknown: Object.freeze({ code: '?', label: 'Unknown holder', color: '#b7c2ce' })
+  });
   const artefactStyles = Object.freeze({
     small: Object.freeze({ color: '#78d6ff', code: 'S', offset: -13 }),
     large: Object.freeze({ color: '#ffad66', code: 'B', offset: 0 }),
@@ -1279,14 +1292,14 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
   }
   function groupStyle(group, index) {
     if (group.kind !== 'confederation') return { shape: 'circle', glyph: '\u25cb',
-      color: group.kind === 'unallied' ? '#738391' : '#9aafbf', code: group.kind === 'unallied' ? '--' : '?', allied: false, prominent: false };
+      color: group.kind === 'unallied' ? holderStyles.unallied.color : holderStyles.other.color,
+      code: group.kind === 'unallied' ? '--' : '?', allied: false, prominent: false };
     const shapes = ['diamond', 'square', 'triangle', 'hexagon', 'circle', 'plus', 'cross', 'pentagon'];
     const glyphs = ['\u25c7', '\u25a1', '\u25b3', '\u2b21', '\u25cb', '+', '\u00d7', '\u2b20'];
-    const colors = ['#ffd86b', '#ff6fb7', '#dfc4f3', '#8ad4c4', '#d5d9ba', '#efb786', '#d8e5f4', '#afc0ef'];
     const allied = group.villages.some(village => village.allied);
     const kaas = group.tags.some(tag => ['kaas', 'kaaas'].includes(tagKey(tag)));
     const styleIndex = allied ? 0 : kaas ? 1 : index % shapes.length;
-    return { shape: shapes[styleIndex], glyph: allied ? '\u25c6' : kaas ? '\u25a0' : glyphs[styleIndex], color: colors[styleIndex],
+    return { shape: shapes[styleIndex], glyph: allied ? '\u25c6' : kaas ? '\u25a0' : glyphs[styleIndex], color: GROUP_COLORS[styleIndex],
       code: String(index + 1), allied, prominent: allied || kaas };
   }
   function makeWorld(rows, meta = {}, definitions = CONFEDERATIONS) {
@@ -1300,7 +1313,7 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
     groups.push({ id: -100, key: 'other', name: 'Other alliances', tags: [], kind: 'other', villages: [], players: new Set(), alliances: new Set() },
       { id: 0, key: 'unallied', name: 'No alliance', tags: [], kind: 'unallied', villages: [], players: new Set(), alliances: new Set() });
     const byGroup = new Map(groups.map(group => [group.key, group]));
-    const alliances = new Map(), ids = new Set(), tiles = new Set();
+    const alliances = new Map(), ids = new Set(), byCoordinate = new Map();
     const villages = rows.map((row, index) => {
       const label = `Village ${index + 1}`;
       const point = position(row, label);
@@ -1311,13 +1324,14 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
       const name = text(row.name, `${label} name`), player = text(row.player, `${label} player name`);
       const alliance = text(row.alliance, `${label} alliance name`, true);
       const key = `${point.x}|${point.y}`;
-      if (ids.has(did) || tiles.has(key)) throw new Error(`${label}: duplicate village or coordinates.`);
-      ids.add(did); tiles.add(key);
+      if (ids.has(did) || byCoordinate.has(key)) throw new Error(`${label}: duplicate village or coordinates.`);
+      ids.add(did);
       if (alliances.has(aid) && alliances.get(aid).name !== alliance) throw new Error(`${label}: conflicting alliance names for ID ${aid}.`);
       if (!alliances.has(aid)) alliances.set(aid, { id: aid, name: alliance, villages: 0 });
       alliances.get(aid).villages++;
       const groupKey = aid === 0 ? 'unallied' : membership.get(tagKey(alliance)) || 'other';
       const village = { did, uid, aid, name, player, alliance, population, tribe, ...point, groupKey, allied: ALLIES.includes(alliance) };
+      byCoordinate.set(key, village);
       const group = byGroup.get(groupKey);
       group.villages.push(village); group.players.add(uid); group.alliances.add(alliance);
       return village;
@@ -1325,7 +1339,7 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
     groups.forEach((group, index) => { group.style = groupStyle(group, index); });
     return {
       villages, allies: villages.filter(v => v.allied), groups, alliances: [...alliances.values()], confederations, byGroup,
-      byId: new Map(villages.map(v => [v.did, v])),
+      byId: new Map(villages.map(v => [v.did, v])), byCoordinate,
       meta: { ...meta }, players: new Set(villages.map(v => v.uid)).size
     };
   }
@@ -1342,6 +1356,12 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
   }
   function readSql(raw, filename = 'map.sql') {
     return makeWorld(shared.parseMapSql(raw), { source: filename, importedAt: new Date().toISOString(), bundled: false });
+  }
+  function readHolder(value, label) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error(`${label}: holder must contain a player and alliance.`);
+    const player = text(value.player, `${label} holder player`).trim();
+    const alliance = value.alliance == null ? null : text(value.alliance, `${label} holder alliance`, true).trim();
+    return { player, alliance };
   }
   function readArtefacts(raw) {
     if (typeof raw !== 'string' || raw.length > 2 * 1024 * 1024) throw new Error('Artefact data must be text smaller than 2 MB.');
@@ -1368,7 +1388,7 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
       if (item.estimated !== undefined && typeof item.estimated !== 'boolean') throw new Error(`${name}: the estimated flag must be true or false.`);
       if (item.estimated) throw new Error('Spawn estimates are no longer supported. Paste captured artefact data.');
       ids.add(id); entries.add(key);
-      return { id, name, size, ...point };
+      return { id, name, size, ...point, ...(item.holder === undefined ? {} : { holder: readHolder(item.holder, name) }) };
     });
     return { artefacts, demo: data.demo === true };
   }
@@ -1378,6 +1398,28 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
     return readArtefacts(JSON.stringify({
       format: 'travian-artefacts', version: 1, mapSize: SIZE, artefacts: value
     })).artefacts;
+  }
+  function holderFor(world, artefact) {
+    const village = world.byCoordinate.get(`${artefact.x}|${artefact.y}`);
+    const captured = artefact.holder;
+    const player = captured ? captured.player : village?.player ?? null;
+    const alliance = captured ? captured.alliance ?? null : village ? village.aid === 0 ? '' : village.alliance : null;
+    const source = captured ? 'capture' : village ? 'map' : 'unknown';
+    const kind = alliance === null ? 'unknown' : !alliance ? 'unallied' : ALLIES.includes(alliance) ? 'legends'
+      : ['kaas', 'kaaas'].includes(tagKey(alliance)) ? 'kaas' : 'other';
+    const group = alliance === null ? null : !alliance ? world.byGroup.get('unallied')
+      : world.groups.find(candidate => candidate.tags.some(tag => tagKey(tag) === tagKey(alliance))) || world.byGroup.get('other');
+    return { player, alliance, source, kind, groupName: group?.name ?? null, ...holderStyles[kind],
+      sourceLabel: source === 'capture' ? 'Treasury capture' : source === 'map' ? 'map.sql snapshot' : 'No matching holder data' };
+  }
+  function holderText(holder) {
+    if (!holder.player) return 'Holder unknown';
+    return `${holder.player} [${holder.alliance === null ? 'Alliance unknown' : holder.alliance || 'No alliance'}]`;
+  }
+  function holderNote(holders) {
+    if (!holders.length) return '';
+    const sources = [...new Set(holders.filter(holder => holder.source !== 'unknown').map(holder => holder.sourceLabel))];
+    return sources.length ? `Holder data: ${sources.join(' + ')} (not live).` : 'Holder data unavailable for these coordinates.';
   }
   function mapSourceUrl(pageUrl) {
     const url = new URL(pageUrl);
@@ -1450,7 +1492,7 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
         { id: 'preview-6', name: 'Rivals great confusion - demo', size: 'large', x: 42, y: -92 }
       ] };
   }
-  globalThis.ArtifactPreview = Object.freeze({ SERVER, ALLIES, CONFEDERATIONS, SIZE, EDGE, labels, artefactStyles, shortArtefactName, makeWorld, readSnapshot, readSql, readArtefacts, readArtifactConfig,
+  globalThis.ArtifactPreview = Object.freeze({ SERVER, ALLIES, CONFEDERATIONS, SIZE, EDGE, labels, artefactStyles, holderStyles, holderFor, holderText, holderNote, shortArtefactName, makeWorld, readSnapshot, readSql, readArtefacts, readArtifactConfig,
     readConfederations, confederationText, mapSourceUrl, closest, mapLink, wrap, delta, geometry, project, unproject, zoomAt, fitPoints, demoData, distance: shared.distance });
 })();
 </script>
@@ -1501,6 +1543,13 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
     if (radius >= 9) {
       ctx.font = '700 9px Consolas, monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#08121d'; ctx.fillText(style.code, x, y + 3);
     }
+  }
+  function holderSymbol(ctx, holder, x, y, size = 12) {
+    ctx.beginPath(); ctx.roundRect(x - size / 2, y - size / 2, size, size, Math.min(3, size / 4));
+    ctx.fillStyle = holder.color; ctx.strokeStyle = '#08121d'; ctx.lineWidth = 1; ctx.fill(); ctx.stroke();
+    const fontSize = Math.max(1, Math.round(size * 0.7));
+    ctx.font = `700 ${fontSize}px Consolas, monospace`; ctx.textAlign = 'center'; ctx.fillStyle = '#08121d';
+    ctx.fillText(holder.code, x, y + fontSize / 3);
   }
   function textLines(ctx, text, width) {
     const lines = [];
@@ -1806,7 +1855,7 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
         if (!this.sizes.has(artefact.size)) continue;
         const p = project(artefact.x, artefact.y);
         if (p.x < -20 || p.x > this.width + 20 || p.y < -30 || p.y > this.height + 40) continue;
-        const pin = { kind: 'artefact', artefact, artefacts: [artefact], count: 1, p,
+        const pin = { kind: 'artefact', artefact, artefacts: [artefact], count: 1, p, holder: P.holderFor(this.world, artefact),
           x: clamp(p.x, padding, this.width - padding),
           y: clamp(p.y - (this.camera.mode === 'tilted' ? 22 : 0), padding, this.height - padding),
           radius: 13, wx: artefact.x, wy: artefact.y };
@@ -1875,7 +1924,8 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
       return true;
     }
     artefactLabel(ctx, pin, occupied) {
-      const name = P.shortArtefactName(pin.artefact), color = P.artefactStyles[pin.artefact.size].color;
+      const name = P.shortArtefactName(pin.artefact) + (pin.holder.alliance ? ` [${pin.holder.alliance}]` : '');
+      const color = P.artefactStyles[pin.artefact.size].color;
       const maxWidth = this.selected?.id === pin.artefact.id ? 280 : 190;
       ctx.font = '600 10px "Segoe UI", sans-serif';
       const side = Math.min(maxWidth, ctx.measureText(name).width) / 2 + 24;
@@ -1966,6 +2016,7 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
       this.compass(ctx, g);
       for (const pin of pins) {
         artefactSymbol(ctx, pin.artefact.size, pin.x, pin.y, pin.radius, this.selected?.id === pin.artefact.id);
+        holderSymbol(ctx, pin.holder, pin.x + pin.radius * 0.62, pin.y + pin.radius * 0.62, Math.min(12, pin.radius));
         hits.push(pin);
       }
       return { hits, info: { visible, visibleArtefacts: pins.length, markers: markers.length, clustered, zoom: this.camera.zoom,
@@ -1973,6 +2024,11 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
     }
     pngLegend(ctx) {
       const width = 280, sizes = Object.keys(P.labels).filter(size => this.sizes.has(size));
+      const resolved = this.artefacts.filter(artefact => this.sizes.has(artefact.size)).map(artefact => P.holderFor(this.world, artefact));
+      const kinds = new Set(resolved.map(holder => holder.kind));
+      const holders = Object.entries(P.holderStyles).filter(([kind]) => kinds.has(kind)).map(([, style]) => style);
+      ctx.font = '10px "Segoe UI", sans-serif';
+      const holderNotes = textLines(ctx, P.holderNote(resolved), width - 40);
       const groups = this.world.groups.filter(group => this.layers.has(group.key)
         && group.villages.some(village => !this.alliesOnly || village.allied)).map(group => {
         const tags = this.alliesOnly ? P.ALLIES.filter(tag => group.villages.some(village => village.alliance === tag)) : group.tags;
@@ -1983,8 +2039,10 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
         const members = textLines(ctx, detail, width - 66);
         return { group, names, members, height: names.length * 16 + members.length * 14 + 14 };
       });
-      const groupY = 100 + Math.max(1, sizes.length) * 26;
-      return { width, sizes, groups, groupY, height: groupY + (groups.length ? groups.reduce((sum, row) => sum + row.height, 0) : 20) + 22 };
+      const holderY = 100 + Math.max(1, sizes.length) * 26;
+      const groupY = holderY + (holders.length ? 44 + holders.length * 22 + holderNotes.length * 12 : 0);
+      return { width, sizes, holders, holderNotes, holderY, groups, groupY,
+        height: groupY + (groups.length ? groups.reduce((sum, row) => sum + row.height, 0) : 20) + 22 };
     }
     drawPngLegend(ctx, legend, height) {
       const left = this.width;
@@ -2002,6 +2060,19 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
       if (!legend.sizes.length) {
         ctx.font = '11px "Segoe UI", sans-serif'; ctx.fillStyle = '#a9bacb';
         ctx.fillText('No artefact sizes selected', left + 20, y);
+      }
+      if (legend.holders.length) {
+        ctx.font = '600 13px "Segoe UI", sans-serif'; ctx.fillStyle = '#f0f3f8';
+        ctx.fillText('Artefact holder marks', left + 20, legend.holderY - 22);
+        y = legend.holderY;
+        for (const holder of legend.holders) {
+          holderSymbol(ctx, holder, left + 30, y - 4, 14);
+          ctx.textAlign = 'left'; ctx.font = '600 11px "Segoe UI", sans-serif'; ctx.fillStyle = holder.color;
+          ctx.fillText(`${holder.code} / ${holder.label}`, left + 50, y);
+          y += 22;
+        }
+        ctx.font = '10px "Segoe UI", sans-serif'; ctx.fillStyle = '#a9bacb';
+        for (const line of legend.holderNotes) { ctx.fillText(line, left + 20, y); y += 12; }
       }
       ctx.font = '600 13px "Segoe UI", sans-serif'; ctx.fillStyle = '#f0f3f8';
       ctx.fillText('Village groups', left + 20, legend.groupY - 22);
@@ -2093,6 +2164,19 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
     badge.style.setProperty('--tier-color', P.artefactStyles[size].color);
     return badge;
   }
+  function holderBadge(holder) {
+    const badge = element('span', holder.code, 'holder-mark');
+    badge.style.setProperty('--holder-color', holder.color); badge.title = holder.label;
+    return badge;
+  }
+  function holderLine(artefact) {
+    const holder = P.holderFor(world, artefact), line = element('span', undefined, 'holder-line');
+    line.dataset.holderKind = holder.kind; line.dataset.holderSource = holder.source;
+    line.title = `${holder.sourceLabel}${holder.groupName ? ` / ${holder.groupName}` : ''}`;
+    line.setAttribute('aria-label', `Holder: ${P.holderText(holder)}`);
+    line.append(holderBadge(holder), element('span', P.holderText(holder), 'holder-label'));
+    return line;
+  }
   const visibleArtefacts = () => artefacts.filter(artefact => atlas.sizes.has(artefact.size));
   function syncSizeButtons() {
     for (const button of $('artifactLegend').querySelectorAll('button[data-size]')) {
@@ -2117,8 +2201,11 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
     if (!item) { box.hidden = true; return; }
     box.replaceChildren();
     if (item.kind === 'artefact') {
+      const holder = P.holderFor(world, item.artefact);
       box.append(tierBadge(item.artefact.size), element('strong', P.shortArtefactName(item.artefact)),
         element('span', item.artefact.name),
+        element('span', `Holder: ${P.holderText(holder)}`),
+        element('span', holder.sourceLabel),
         element('span', `(${item.artefact.x}|${item.artefact.y})`));
     } else if (item.count > 1) {
       box.append(element('strong', `${item.group.style.glyph} ${item.group.name} / ${item.count} villages`));
@@ -2302,7 +2389,8 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
     const heading = element('h3', P.shortArtefactName(artefact)); heading.title = artefact.name;
     $('inspector').hidden = false;
     $('inspector').dataset.size = artefact.size;
-    $('inspector').replaceChildren(tierBadge(artefact.size), heading, element('p', 'Distance rings: 10 / 25 / 50 fields'), gameLink(artefact));
+    $('inspector').replaceChildren(tierBadge(artefact.size), heading, holderLine(artefact),
+      element('p', 'Distance rings: 10 / 25 / 50 fields'), gameLink(artefact));
   }
   function overview() {
     const fragment = document.createDocumentFragment();
@@ -2318,7 +2406,7 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
       toggle.append(element('span', '+', 'chevron'));
       toggle.title = artefact.name;
       const name = element('span', undefined, 'artifact-name');
-      name.append(document.createTextNode(P.shortArtefactName(artefact)), element('br'), tierBadge(artefact.size));
+      name.append(document.createTextNode(P.shortArtefactName(artefact)), element('br'), tierBadge(artefact.size), holderLine(artefact));
       toggle.append(name);
       toggle.addEventListener('click', () => selectArtefact(artefact, true, false));
       row.append(toggle, gameLink(artefact));
@@ -2341,6 +2429,8 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
     $('emptyMessage').textContent = configError ? 'Fix the artifacts variable in the page source.' : artefacts.length ? 'No sizes selected.' : 'No artefacts added yet.';
     $('emptyReset').hidden = !artefacts.length;
     $('artifactCount').textContent = configError ? 'Invalid data' : `${visible.length === artefacts.length ? artefacts.length : `${visible.length} / ${artefacts.length}`} artefacts`;
+    $('holderDataNote').textContent = P.holderNote(artefacts.map(artefact => P.holderFor(world, artefact)));
+    $('holderDataNote').hidden = !artefacts.length;
     syncSizeButtons();
     const active = visible.find(artefact => artefact.id === activeId);
     if (active) selectArtefact(active, false);
@@ -2479,6 +2569,10 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
       button.setAttribute('aria-controls', 'atlas artifactList');
       button.addEventListener('click', () => toggleSize(size));
       return button;
+    }));
+    $('holderLegend').replaceChildren(element('strong', 'Artefact holders:'), ...Object.values(P.holderStyles).map(holder => {
+      const key = element('span', undefined, 'holder-key');
+      key.append(holderBadge(holder), document.createTextNode(holder.label)); return key;
     }));
     $('confedInput').value = P.confederationText();
     $('mapSourceLink').href = mapFileUrl;

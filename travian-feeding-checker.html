@@ -1,0 +1,702 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; img-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Travian Feeding Checker</title>
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#11141a;--panel:#191d26;--field:#212734;--line:#364054;
+  --text:#e3e9f2;--dim:#a4afc1;--accent:#ffb34d;--link:#93c5fd;
+  --good:#86efac;--bad:#fca5a5;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 "Segoe UI",system-ui,sans-serif}
+main{max-width:1400px;margin:auto;padding:24px}
+h1{font-size:28px;margin:0 0 6px}
+h2{font-size:19px;margin:0 0 6px}
+h3{font-size:15px;margin:16px 0 6px}
+p{margin:6px 0;color:var(--dim)}
+header{margin-bottom:20px}
+a{color:var(--link);text-underline-offset:3px}
+.badge{display:block;color:var(--accent);font-size:12px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:18px;min-width:0}
+.pastes{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.pastes>div,.settings>div{min-width:0}
+label{display:block;font-weight:600;margin-bottom:5px}
+.hint,small{font-size:12px;color:var(--dim)}
+.hint{margin:5px 0 10px}
+textarea,input,select{width:100%;background:var(--field);color:var(--text);border:1px solid var(--line);border-radius:7px;padding:9px;font:inherit}
+textarea{height:200px;resize:vertical;font:12px/1.5 Consolas,monospace}
+textarea::placeholder,input::placeholder{color:var(--dim)}
+input[type="checkbox"]{width:auto;margin:0 7px 0 0}
+.check-label{font-size:12px;font-weight:400;display:flex;align-items:flex-start;margin-top:8px}
+.settings{display:grid;grid-template-columns:1.2fr .7fr 1.4fr;gap:16px;margin-top:18px}
+.actions{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-top:16px}
+button{border:0;border-radius:7px;padding:10px 18px;background:var(--accent);color:#191d26;font:600 14px "Segoe UI",system-ui,sans-serif;cursor:pointer}
+button:hover{filter:brightness(1.1)}
+button:disabled{opacity:.5;cursor:not-allowed}
+button.secondary{background:var(--field);color:var(--text);border:1px solid var(--line)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+#status{margin-top:14px;overflow-wrap:anywhere}
+[data-state="error"],.negative{color:var(--bad)}
+[data-state="success"],.positive{color:var(--good)}
+.warning{color:var(--accent)}
+.notice{border-left:3px solid var(--accent);padding:10px 14px;background:#28241e;margin:12px 0}
+.notice p{color:var(--text)}
+.notice ul{margin:6px 0;padding-left:20px}
+.notice li+li{margin-top:5px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0}
+.stat{padding:14px;border:1px solid var(--line);border-radius:8px;background:var(--field);min-width:0}
+.stat strong{display:block;font-size:24px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.stat span{font-size:12px;color:var(--dim)}
+.scroll{overflow:auto;border:1px solid var(--line);border-radius:8px;margin-top:12px;max-height:70vh}
+table{width:100%;min-width:850px;border-collapse:collapse}
+th,td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{position:sticky;top:0;background:var(--field);font-size:12px;color:var(--dim);z-index:1}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:hover{background:#222a38}
+td small{display:block;margin-top:4px}
+.number{font-variant-numeric:tabular-nums;white-space:nowrap}
+.source-input{min-width:115px;max-width:160px}
+.review{min-width:210px;max-width:360px}
+details{margin-top:14px}
+summary{cursor:pointer;color:var(--link)}
+.evidence{max-height:50vh}
+.evidence table{min-width:700px}
+#reportText{height:170px;margin-top:8px}
+footer{font-size:12px;color:var(--dim)}
+@media(max-width:750px){
+  main{padding:14px}
+  .card{padding:15px}
+  .pastes,.settings{grid-template-columns:1fr}
+  .stats{grid-template-columns:1fr 1fr}
+  h1{font-size:24px}
+  textarea{height:150px}
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <span class="badge">Europe 12 / offline / click-only</span>
+    <h1>Who is feeding their parked troops?</h1>
+    <p>Combine every player's parked armies and crop deliveries across all their villages. Nature is ignored.</p>
+  </header>
+
+  <section class="card" aria-label="Pasted game pages">
+    <div class="pastes">
+      <div>
+        <label for="rallyPaste">1. Rally Point: troops parked in the diet village</label>
+        <p class="hint">Select the diet village, then open <a href="https://ts12.x1.europe.travian.com/building?id=16&amp;tt=1&amp;filter=3" target="_blank" rel="noopener noreferrer">Troops in this village and its oases</a>. Click outside any input, press <strong>Ctrl+A, Ctrl+C</strong>, then <strong>Ctrl+V</strong> below. If there are multiple pages, append each full page here; identical troop groups are counted only once.</p>
+        <textarea id="rallyPaste" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Paste the full English Rally Point page text here, including Consumption and the village sidebar."></textarea>
+      </div>
+      <div>
+        <label for="marketPaste">2. Marketplace: incoming crop to the SAME village</label>
+        <p class="hint">In the <strong>same diet village</strong>, open Marketplace &gt; Send resources. <strong>Expand all deliveries, including every 2x / 3x group</strong>, so all resource amounts and arrival countdowns are visible. Click outside any input, press <strong>Ctrl+A, Ctrl+C</strong>, then <strong>Ctrl+V</strong> below. Copy the full page; outgoing and returning merchants are excluded.</p>
+        <textarea id="marketPaste" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Paste the full expanded English Marketplace page text here. Only Transport from entries under Incoming deliveries supply this village."></textarea>
+      </div>
+    </div>
+    <p class="hint">Copy visible page text, not HTML source. Keep the player / village sidebar in both pastes. Capture both pages close together. A different village, incomplete capture, or ambiguous source will not receive a feeding verdict.</p>
+    <div class="settings">
+      <div>
+        <label for="mode">Comparison</label>
+        <select id="mode">
+          <option value="recurring">Recurring sends (assume hourly)</option>
+          <option value="window">Visible arrivals in the next time window</option>
+        </select>
+      </div>
+      <div>
+        <label for="periodMinutes">Period / window (minutes)</label>
+        <input id="periodMinutes" type="number" min="1" max="10080" step="1" value="60">
+        <p class="hint">60 = hourly; 120 = every 2 hours; 1440 = daily. Sources can use different periods below.</p>
+      </div>
+      <div>
+        <label for="cropFactor">Troop consumption</label>
+        <select id="cropFactor">
+          <option value="1">Use displayed Consumption exactly (recommended)</option>
+          <option value="0.5">Displayed values are BEFORE a 50% diet reduction</option>
+          <option value="0.75">Displayed values are BEFORE a 25% diet reduction</option>
+        </select>
+        <p class="hint">Never apply the diet twice. Leave this unchanged if the pasted Consumption already includes the effect. Only change it when you have verified the active diet and what the game displays.</p>
+      </div>
+    </div>
+    <div class="notice">
+      <p><strong>Hourly is an assumption, not something a market snapshot proves.</strong> Travel / arrival times are not send intervals. Recurring mode uses one visible transport order per sender village as a repeating cycle. It counts that order's expanded crop once, including its 2x / 3x deliveries, but does not add other in-flight copies as extra hourly routes.</p>
+      <p class="hint">Review the source amounts after checking, especially if one village has several independent routes. The time-window mode instead counts only visible incoming crop arriving within the chosen window; it does not invent future hourly departures.</p>
+    </div>
+    <div class="actions">
+      <button id="analyse" type="button">Check feeding</button>
+      <button id="clear" type="button" class="secondary">Clear pasted data</button>
+    </div>
+    <p id="status" role="status" aria-live="polite">Nothing is processed until you click Check feeding.</p>
+  </section>
+
+  <section id="results" class="card" aria-labelledby="resultsTitle" hidden>
+    <h2 id="resultsTitle">Feeding by player</h2>
+    <p id="context"></p>
+    <div id="warnings" class="notice" hidden></div>
+    <div class="stats">
+      <div class="stat"><strong id="totalTroops"></strong><span>Parked troops, excluding Nature</span></div>
+      <div class="stat"><strong id="totalNeed"></strong><span>Crop needed / hour</span></div>
+      <div class="stat"><strong id="totalSupply"></strong><span id="supplyCaption">Estimated crop supplied / hour</span></div>
+      <div class="stat"><strong id="totalBalance"></strong><span>Supply minus upkeep / hour</span></div>
+    </div>
+    <p id="method"></p>
+    <p id="observed" class="hint"></p>
+    <div class="scroll" tabindex="0" role="region" aria-label="Player feeding balances">
+      <table>
+        <thead><tr><th scope="col">Player</th><th scope="col">Parked troops</th><th scope="col">Crop needed / h</th><th scope="col">Crop supplied / h</th><th scope="col">Balance / h</th><th scope="col">Verdict</th></tr></thead>
+        <tbody id="playerRows"></tbody>
+      </table>
+    </div>
+    <p class="hint">Positive = more crop supplied than charged troop upkeep; negative = a shortfall. No village production, granary stock, or past deliveries are credited. Own troops and troops in attached own oases are included under their player. An estimate is not proof of sustained feeding or that troops cannot starve before the next arrival.</p>
+    <details>
+      <summary>Show parsed troop groups</summary>
+      <div class="scroll evidence" tabindex="0" role="region" aria-label="Parsed troop evidence">
+        <table><thead><tr><th scope="col">Player</th><th scope="col">Home village</th><th scope="col">Parked at</th><th scope="col">Troops</th><th scope="col">Displayed Consumption / h</th></tr></thead><tbody id="troopRows"></tbody></table>
+      </div>
+    </details>
+    <details>
+      <summary>Show incoming crop and excluded movements</summary>
+      <p class="hint">The fourth resource is crop. Each visible cargo row is read once. Return legs are not new deliveries; any future repeats shown under a Return heading are also excluded because that text does not safely identify a new incoming leg. The game's Expected total is not an hourly rate.</p>
+      <div class="scroll evidence" tabindex="0" role="region" aria-label="Parsed delivery evidence">
+        <table><thead><tr><th scope="col">Player</th><th scope="col">Sending village</th><th scope="col">Order / delivery</th><th scope="col">Crop</th><th scope="col">Arrival countdown</th><th scope="col">Within window?</th></tr></thead><tbody id="deliveryRows"></tbody></table>
+      </div>
+      <p id="excluded"></p>
+    </details>
+    <div class="actions"><button id="copyReport" type="button" class="secondary" disabled>Copy report</button></div>
+    <p id="copyStatus" class="hint" role="status" aria-live="polite"></p>
+    <details id="reportDetails">
+      <summary>Plain text report / copy manually</summary>
+      <label class="hint" for="reportText">Report with assumptions and warnings</label>
+      <textarea id="reportText" readonly spellcheck="false"></textarea>
+    </details>
+  </section>
+  <section id="sourcesPanel" class="card" aria-labelledby="sourcesTitle" hidden>
+    <h2 id="sourcesTitle">Recurring assumptions by sending village</h2>
+    <p>These are assumptions, not detected trade-route settings. A player can feed from any number of villages; their crop rates are added together.</p>
+    <p class="hint">Crop / cycle defaults to the first upcoming visible transport order from that source. All expanded deliveries within that order are included once, not multiplied again by the 2x / 3x label. Other orders from that village are treated as copies of the same route. If there are several independent routes, enter their combined crop per period. Set crop to 0 to exclude a one-off shipment from recurring estimates.</p>
+    <div class="scroll" tabindex="0" role="region" aria-label="Editable recurring crop assumptions">
+      <table>
+        <thead><tr><th scope="col">Player / sending village</th><th scope="col">Visible evidence</th><th scope="col">Crop / cycle</th><th scope="col">Every (minutes)</th><th scope="col">Review</th></tr></thead>
+        <tbody id="sourceRows"></tbody>
+      </table>
+    </div>
+    <div class="actions"><button id="applySources" type="button">Apply source settings</button></div>
+  </section>
+  <footer>Pasted data stays in this tab and is not saved or uploaded. No game requests, timers, polling, automatic calculations, or sending. The game link opens only when clicked. Refreshing or closing this page discards the data.</footer>
+</main>
+<script id="feeding-core">
+'use strict';
+
+const Feeding = (() => {
+  const normalize = text => String(text).replace(/[\u061c\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '')
+    .replace(/[\u00a0\u202f]/g, ' ').replace(/\u2212/g, '-').replace(/\r\n?/g, '\n');
+  const key = text => text.normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase();
+  const linesOf = text => normalize(text).split('\n').map(line => line.trim()).filter(Boolean);
+  const sum = numbers => {
+    const value = numbers.reduce((total, number) => total + number, 0);
+    if (!Number.isFinite(value) || Math.abs(value) > Number.MAX_SAFE_INTEGER) throw new Error('The pasted totals are too large to calculate safely.');
+    return value;
+  };
+  function integer(text, label) {
+    const value = String(text).trim();
+    if (!/^(?:\d+|\d{1,3}(?:,\d{3})+|\d{1,3}(?:\.\d{3})+|\d{1,3}(?: \d{3})+|\d{1,3}(?:'\d{3})+)$/.test(value)) {
+      throw new Error(`${label}: invalid whole number "${value}". Copy the full English game page.`);
+    }
+    const number = Number(value.replace(/[,.' ]/g, ''));
+    if (!Number.isSafeInteger(number)) throw new Error(`${label}: number is too large.`);
+    return number;
+  }
+  function minutes(value, label) {
+    const number = Number(value);
+    if (!Number.isInteger(number) || number < 1 || number > 10080) throw new Error(`${label}: enter a whole number of minutes from 1 to 10080.`);
+    return number;
+  }
+  function coords(line) {
+    const match = /^\(\s*(-?\d+)\s*\|\s*(-?\d+)\s*\)/.exec(line);
+    return match ? `(${Number(match[1])}|${Number(match[2])})` : null;
+  }
+  function pageContext(lines) {
+    const index = lines.findIndex(line => /^Population\s*:/i.test(line));
+    if (index < 2) return null;
+    const player = lines[index - 2], village = lines[index - 1];
+    const positions = new Set();
+    for (let i = index + 1; i < lines.length - 1; i++) {
+      if (key(lines[i]) === key(village) && coords(lines[i + 1])) positions.add(coords(lines[i + 1]));
+    }
+    return {
+      player, village, position: positions.size === 1 ? [...positions][0] : null,
+      ambiguousPosition: positions.size > 1, footerIndex: index - 2
+    };
+  }
+  function sameVillage(a, b) {
+    return a && b && key(a.player) === key(b.player) && key(a.village) === key(b.village)
+      && (!a.position || !b.position || a.position === b.position);
+  }
+  function contextName(context) {
+    return context ? `${context.village}${context.position ? ' ' + context.position : context.ambiguousPosition ? ' (ambiguous coordinates)' : ''} / ${context.player}` : 'village not identified';
+  }
+  function troopHeader(lines, index) {
+    const line = lines[index];
+    const owner = /^(.*)['\u2019]s troops$/i;
+    const cells = line.split(/\t+/);
+    let village, label;
+    if (cells.length >= 2 && (/^Own troops$/i.test(cells.at(-1)) || owner.test(cells.at(-1)))) {
+      village = cells.slice(0, -1).join(' ').trim();
+      label = cells.at(-1);
+    } else if (/^Own troops$/i.test(line) || owner.test(line) && !line.includes('\t')) {
+      village = lines[index - 1];
+      label = line;
+    } else {
+      const own = /^(.+?)\s+Own troops$/i.exec(line);
+      if (own) { village = own[1]; label = 'Own troops'; }
+    }
+    if (!label) return null;
+    if (!village || /^per hour|^Options|^Troops|^Consumption/i.test(village)) {
+      throw new Error('Rally Point: a troop owner has no separate home-village column. Copy directly from the game, keeping tabs or line breaks between columns.');
+    }
+    return { village, own: /^Own troops$/i.test(label), player: owner.exec(label)?.[1] ?? null };
+  }
+  function parseRally(text) {
+    if (!text.trim()) throw new Error('Paste the Rally Point page.');
+    const lines = linesOf(text);
+    const heading = /^Troops in this village(?: and its oases)?(?:\s*\((\d+)\))?$/i;
+    const starts = lines.flatMap((line, index) => heading.test(line) ? [index] : []);
+    if (!starts.length) throw new Error('Rally Point: no "Troops in this village and its oases" section found. Use the linked overview filter and copy the English page text.');
+    const records = new Map(), expectedCounts = new Set(), warnings = [];
+    let context = null, duplicates = 0, missingContext = false;
+    for (let page = 0; page < starts.length; page++) {
+      const section = lines.slice(starts[page], starts[page + 1] ?? lines.length);
+      const expected = heading.exec(section[0])[1];
+      if (expected !== undefined) expectedCounts.add(integer(expected, 'Rally group count'));
+      const current = pageContext(section);
+      if (!current) missingContext = true;
+      const end = current?.footerIndex ?? section.length;
+      const headers = [];
+      let location = 'Village';
+      for (let i = 1; i < end; i++) {
+        if (/^Own oasis\b/i.test(section[i])) location = section[i];
+        const header = troopHeader(section, i);
+        if (header) headers.push({ ...header, index: i, location });
+      }
+      for (let i = 0; i < headers.length; i++) {
+        const header = headers[i], block = section.slice(header.index + 1, headers[i + 1]?.index ?? end);
+        const player = header.own ? current?.player : header.player;
+        if (!player) throw new Error('Rally Point: cannot name Own troops. Include the full player / village sidebar in the paste.');
+        const nature = key(player) === 'nature';
+        const troopLine = block.find(line => /^Troops(?:\t| )/.test(line));
+        if (!troopLine) throw new Error(`Rally Point: ${player} / ${header.village} has no readable Troops row.`);
+        const values = troopLine.replace(/^Troops\s+/, '');
+        const counts = (values.includes('\t') ? values.split(/\t+/) : values.split(/\s+/)).map(value => integer(value, `${player} troop count`));
+        const consumption = /\bConsumption\s+([0-9][0-9,.' ]*)\s+per hour/i.exec(block.join(' '));
+        if (!consumption && !nature) throw new Error(`Rally Point: missing Consumption for ${player} / ${header.village}. Copy the complete troop group.`);
+        const position = block.map(coords).find(Boolean) ?? null;
+        if (header.own && header.location === 'Village' && current && position) {
+          current.position = position;
+          current.ambiguousPosition = false;
+        }
+        const record = {
+          player, village: header.village, position, location: header.location, nature,
+          troops: sum(counts), crop: nature ? 0 : integer(consumption[1], `${player} consumption`)
+        };
+        const id = JSON.stringify([key(player), key(record.village), position, key(record.location)]);
+        const old = records.get(id);
+        if (old) {
+          if (old.troops !== record.troops || old.crop !== record.crop) throw new Error(`Rally Point: conflicting copies of ${player} / ${record.village}. Do not mix captures taken at different times.`);
+          duplicates++;
+        } else records.set(id, record);
+      }
+      if (context && current && !sameVillage(context, current)) throw new Error('Rally Point: pasted pages belong to different villages. Append pages from only one village and capture.');
+      if (current) context = current;
+    }
+    if (expectedCounts.size > 1) throw new Error('Rally Point: the total group count changed between pages. Copy all pages from the same capture.');
+    const expected = [...expectedCounts][0] ?? null;
+    if (!records.size && expected !== 0) throw new Error('Rally Point: no readable troop groups found.');
+    if (expected !== null && records.size > expected) throw new Error(`Rally Point: found ${records.size} different groups, more than the displayed ${expected}. Check for mixed captures.`);
+    const complete = expected !== null && records.size === expected && !missingContext;
+    if (expected !== null && records.size < expected) warnings.push(`Incomplete Rally Point: read ${records.size} of ${expected} troop groups. Append all remaining pages; balances are withheld.`);
+    if (expected === null) warnings.push('Rally Point group total is missing, so completeness cannot be checked and balances are withheld.');
+    if (missingContext) warnings.push('A Rally Point page is missing its player / village sidebar. Copy each full page; balances are withheld.');
+    if (duplicates) warnings.push(`${duplicates} identical Rally Point group copies were counted only once.`);
+    const all = [...records.values()];
+    return { context, records: all.filter(record => !record.nature), natureCount: all.filter(record => record.nature).length, expected, complete, duplicates, warnings };
+  }
+  function transportHeader(line) {
+    const match = /^(Transport from|Transport to|Return from|Return to)\s+(.+)\s+:\s+(.+)$/i.exec(line);
+    return match ? { direction: match[1].toLowerCase(), village: match[2].trim(), player: match[3].trim() } : null;
+  }
+  function cargoNumbers(line, label) {
+    if (!/^[\d,.'\s]+$/.test(line)) return null;
+    if (line.includes('\t')) return line.split(/\t+/).map(value => integer(value, label));
+    if (/^(?:\d+|\d{1,3}(?:,\d{3})+|\d{1,3}(?:\.\d{3})+|\d{1,3}(?: \d{3})+|\d{1,3}(?:'\d{3})+)$/.test(line)) return [integer(line, label)];
+    return line.split(/\s+/).map(value => integer(value, label));
+  }
+  function parseOrder(header, body, index) {
+    const label = `Market: ${header.player} / ${header.village}`;
+    const deliveries = [], pending = [];
+    let declared = null;
+    for (const line of body) {
+      const repeat = /^(\d+)\s*[x\u00d7]$/i.exec(line);
+      if (repeat) {
+        if (declared !== null) throw new Error(`${label}: more than one delivery count in an order.`);
+        declared = integer(repeat[1], label);
+        continue;
+      }
+      const arrival = /^In\s+(\d+):(\d{2}):(\d{2})(?:\s+at\s+.+)?$/i.exec(line);
+      if (arrival) {
+        const last = deliveries.at(-1);
+        if (pending.length || !last || last.seconds !== null || Number(arrival[2]) >= 60 || Number(arrival[3]) >= 60) {
+          throw new Error(`${label}: an arrival does not follow four complete resource amounts. Expand every delivery before copying.`);
+        }
+        last.seconds = sum([integer(arrival[1], label) * 3600, Number(arrival[2]) * 60, Number(arrival[3])]);
+        continue;
+      }
+      const numbers = cargoNumbers(line, label);
+      if (numbers) {
+        for (const number of numbers) {
+          pending.push(number);
+          if (pending.length === 4) {
+            deliveries.push({ crop: pending[3], resources: pending.splice(0), seconds: null });
+          }
+        }
+      } else if (!/^(Resources|Arrival|\?)$/i.test(line)) {
+        throw new Error(`${label}: unrecognized delivery text "${line}". Use the expanded English Send resources page.`);
+      }
+    }
+    if (pending.length || !deliveries.length) throw new Error(`${label}: missing resource amounts. Expand every delivery; each needs wood, clay, iron and crop.`);
+    if (declared !== null && (declared < 1 || deliveries.length > declared)) throw new Error(`${label}: resource rows do not match the delivery count. Copy one expanded page, not overlapping selections.`);
+    return { ...header, index, declared, deliveries, complete: declared !== null && deliveries.length === declared, crop: sum(deliveries.map(delivery => delivery.crop)) };
+  }
+  function parseMarket(text) {
+    if (!text.trim()) throw new Error('Paste the expanded Marketplace page.');
+    const lines = linesOf(text), context = pageContext(lines), warnings = [];
+    const headings = lines.flatMap((line, index) => /^Incoming deliveries(?:\s+\d+)?$/i.test(line) ? [index] : []);
+    if (headings.length !== 1) throw new Error('Market: paste one full Send resources page with an Incoming deliveries section. Do not append market snapshots.');
+    if (lines.filter(line => /^Marketplace(?: Level \d+)?$/i.test(line)).length > 1) throw new Error('Market: multiple page captures would count shipments twice. Paste only one snapshot.');
+    const start = headings[0], end = context?.footerIndex ?? lines.length;
+    const countText = /\d+$/.exec(lines[start])?.[0] ?? (/^\d+$/.test(lines[start + 1] ?? '') ? lines[start + 1] : null);
+    const declaredCount = countText === null ? null : integer(countText, 'Incoming delivery count');
+    let section = 'incoming';
+    const headers = [], stops = [];
+    for (let i = start + 1; i < end; i++) {
+      if (/^Outgoing deliveries(?:\s+\d+)?$/i.test(lines[i])) { section = 'outgoing'; stops.push(i); }
+      if (/^Expected total$/i.test(lines[i])) stops.push(i);
+      const header = transportHeader(lines[i]);
+      if (header) headers.push({ ...header, section, line: i });
+      else if (/^(Transport from|Transport to|Return from|Return to)\b/i.test(lines[i])) {
+        throw new Error('Market: a transport is missing its village or player name. Copy the complete page.');
+      }
+    }
+    const orders = [], excluded = [];
+    for (let i = 0; i < headers.length; i++) {
+      const header = headers[i];
+      if (header.section !== 'incoming' || header.direction !== 'transport from') {
+        excluded.push(header);
+        continue;
+      }
+      const limit = Math.min(headers[i + 1]?.line ?? end, stops.find(stop => stop > header.line) ?? end);
+      orders.push(parseOrder(header, lines.slice(header.line + 1, limit), orders.length + 1));
+    }
+    const incomingHeaders = headers.filter(header => header.section === 'incoming');
+    const explicitEmpty = declaredCount === 0 || lines.slice(start + 1, end).some(line => /^No incoming (deliveries|transports)\.?$/i.test(line));
+    if (!incomingHeaders.length && !explicitEmpty) throw new Error('Market: no readable incoming movements. Expand the list, or include the explicit zero / no-incoming-deliveries message.');
+    if (declaredCount === 0 && incomingHeaders.some(header => header.direction === 'transport from')) throw new Error('Market: incoming count says zero but incoming transports are present. Copy one fresh page.');
+    for (const order of orders) {
+      if (!order.complete) warnings.push(`Incomplete market order: ${order.player} / ${order.village} shows ${order.deliveries.length} cargo rows${order.declared === null ? ' with no delivery count' : ` for ${order.declared} deliveries`}. Expand the full order; balances are withheld.`);
+    }
+    const deliveries = orders.flatMap(order => order.deliveries.map((delivery, index) => ({ ...delivery, player: order.player, village: order.village, order: order.index, delivery: index + 1 })));
+    const untimed = deliveries.filter(delivery => delivery.seconds === null && delivery.crop > 0);
+    if (untimed.length) warnings.push(`${untimed.length} positive-crop rows have no unambiguous arrival countdown. Their crop is included in recurring cycles, but time-window verdicts for those senders are withheld.`);
+    if (!context) warnings.push('Market player / village sidebar is missing. Copy the full page so the destination can be checked; balances are withheld.');
+    const returning = excluded.filter(header => header.direction.startsWith('return ')).length;
+    if (returning) warnings.push(`${returning} returning-merchant groups excluded, including any follow-up repeats inside them. A returning group is not credited as a new incoming delivery.`);
+    const sources = new Map();
+    for (const order of orders) {
+      const id = JSON.stringify([key(order.player), key(order.village)]);
+      if (!sources.has(id)) sources.set(id, { id, player: order.player, village: order.village, orders: [] });
+      sources.get(id).orders.push(order);
+    }
+    for (const source of sources.values()) {
+      const next = order => Math.min(...order.deliveries.map(delivery => delivery.seconds ?? Infinity));
+      source.orders.sort((a, b) => next(a) - next(b) || a.index - b.index);
+      source.defaultCrop = source.orders[0].crop;
+      source.variants = new Set(source.orders.map(order => JSON.stringify([order.declared, order.deliveries.map(delivery => delivery.crop)]))).size > 1;
+    }
+    return { context, orders, deliveries, sources: [...sources.values()], excluded, declaredCount, complete: orders.every(order => order.complete), warnings };
+  }
+  function analyse(rally, market, settings = {}, overrides = new Map()) {
+    const mode = settings.mode ?? 'recurring';
+    if (!['recurring', 'window'].includes(mode)) throw new Error('Choose a supported comparison mode.');
+    const period = minutes(settings.periodMinutes ?? 60, 'Period / window');
+    const factor = Number(settings.factor ?? 1);
+    if (![1, 0.5, 0.75].includes(factor)) throw new Error('Choose one of the displayed troop-consumption settings.');
+    const warnings = [...rally.warnings, ...market.warnings];
+    let comparisonIssue = '';
+    if (!rally.context || !market.context) comparisonIssue = 'Destination not verified: full player / village sidebars are required. No feeding balances are shown.';
+    else if (rally.context.ambiguousPosition || market.context.ambiguousPosition) comparisonIssue = 'Destination is ambiguous: the sidebar contains multiple villages with the same name at different coordinates. This text does not identify which market is active, so balances are withheld.';
+    else if (!sameVillage(rally.context, market.context)) comparisonIssue = `Different villages: Rally Point is ${contextName(rally.context)}; Marketplace is ${contextName(market.context)}. Totals are shown separately; feeding balances are withheld. Copy both pages from the same diet village.`;
+    if (comparisonIssue) warnings.unshift(comparisonIssue);
+    const players = new Map(), sourceRates = new Map();
+    function player(name) {
+      const id = key(name);
+      if (!players.has(id)) players.set(id, { name, troops: 0, displayedCrop: 0, origins: new Set(), sources: new Set(), estimatedRate: 0, inWindow: 0, inTransit: 0, untimedCrop: 0, needsReview: [] });
+      return players.get(id);
+    }
+    for (const record of rally.records) {
+      if (!record.troops && !record.crop) continue;
+      const row = player(record.player);
+      row.troops = sum([row.troops, record.troops]);
+      row.displayedCrop = sum([row.displayedCrop, record.crop]);
+      row.origins.add(JSON.stringify([key(record.village), record.position]));
+    }
+    for (const source of market.sources) {
+      const override = mode === 'recurring' ? overrides.get(source.id) : undefined;
+      const crop = override ? integer(override.crop, `${source.player} / ${source.village} crop per cycle`) : source.defaultCrop;
+      const interval = override && override.period !== '' ? minutes(override.period, `${source.player} / ${source.village} period`) : period;
+      const rate = crop * 60 / interval;
+      const confirmed = Boolean(override?.confirmed);
+      sourceRates.set(source.id, { crop, interval, rate, confirmed });
+      const row = player(source.player);
+      row.estimatedRate = sum([row.estimatedRate, rate]);
+      row.sources.add(key(source.village));
+      if (source.variants && !confirmed) row.needsReview.push(source.village);
+    }
+    for (const delivery of market.deliveries) {
+      const row = player(delivery.player);
+      row.inTransit = sum([row.inTransit, delivery.crop]);
+      if (delivery.seconds === null) row.untimedCrop = sum([row.untimedCrop, delivery.crop]);
+      else if (delivery.seconds <= period * 60) row.inWindow = sum([row.inWindow, delivery.crop]);
+    }
+    const rows = [...players.values()].map(row => {
+      const requiredRate = row.displayedCrop * factor;
+      const suppliedRate = mode === 'recurring' ? row.estimatedRate : row.inWindow * 60 / period;
+      let reason = comparisonIssue ? 'Different / unverified destination' : !rally.complete || !market.complete ? 'Incomplete capture' : '';
+      if (!reason && mode === 'recurring' && row.needsReview.length) reason = 'Review differing source orders';
+      if (!reason && mode === 'window' && row.untimedCrop > 0) reason = 'Missing arrival countdowns';
+      const difference = suppliedRate - requiredRate;
+      const balance = reason ? null : Math.abs(difference) < 1e-8 ? 0 : difference;
+      const verdict = reason || (balance === 0 ? 'Balanced' : balance > 0 ? 'Positive' : 'Negative') + (mode === 'recurring' ? ' estimate' : ' in this window');
+      return { ...row, origins: [...row.origins], sources: [...row.sources], requiredRate, suppliedRate, balance, verdict };
+    }).sort((a, b) => (a.balance ?? Infinity) - (b.balance ?? Infinity) || a.name.localeCompare(b.name));
+    if (mode === 'recurring') {
+      for (const row of rows) if (row.needsReview.length) warnings.push(`${row.name}: different orders are visible from ${row.needsReview.join(', ')}. Review the combined crop per cycle and confirm those sources; this player's balance is withheld.`);
+    }
+    return {
+      mode, period, factor, rows, sourceRates, warnings, comparisonIssue,
+      totals: {
+        troops: sum(rows.map(row => row.troops)), needed: sum(rows.map(row => row.requiredRate)),
+        supplied: sum(rows.map(row => row.suppliedRate)), inWindow: sum(rows.map(row => row.inWindow)),
+        inTransit: sum(rows.map(row => row.inTransit)),
+        balance: comparisonIssue || !rally.complete || !market.complete || rows.some(row => row.balance === null) ? null : sum(rows.map(row => row.balance))
+      }
+    };
+  }
+  return Object.freeze({ parseRally, parseMarket, analyse, normalize, key, contextName });
+})();
+</script>
+<script id="feeding-ui">
+'use strict';
+
+const $ = id => document.getElementById(id);
+const fmt = value => new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(value);
+const signed = value => value === null ? 'Withheld' : (value > 0 ? '+' : '') + fmt(value);
+const node = (tag, text, className = '') => {
+  const element = document.createElement(tag);
+  if (text !== undefined) element.textContent = text;
+  if (className) element.className = className;
+  return element;
+};
+const cell = (row, text, className = '') => {
+  const element = node('td', text, className);
+  row.append(element);
+  return element;
+};
+function countdown(seconds) {
+  if (seconds === null) return 'Missing / ambiguous';
+  return `${Math.floor(seconds / 3600)}:${String(Math.floor(seconds / 60) % 60).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+}
+function clearResults() {
+  $('results').hidden = true;
+  for (const id of ['playerRows', 'troopRows', 'deliveryRows', 'warnings']) $(id).replaceChildren();
+  $('reportText').value = '';
+  $('copyReport').disabled = true;
+  $('copyStatus').textContent = '';
+}
+function invalidate(raw = false) {
+  clearResults();
+  if (raw) {
+    $('sourceRows').replaceChildren();
+    $('sourcesPanel').hidden = true;
+  } else $('sourcesPanel').hidden = $('mode').value !== 'recurring' || !$('sourceRows').rows.length;
+  $('status').textContent = 'Inputs changed. Click Check feeding or Apply source settings to calculate again.';
+  $('status').dataset.state = '';
+}
+function readOverrides() {
+  return new Map([...$('sourceRows').rows].map(row => [row.dataset.source, {
+    crop: row.querySelector('[data-field="crop"]').value,
+    period: row.querySelector('[data-field="period"]').value,
+    confirmed: row.querySelector('[data-field="confirmed"]')?.checked ?? false
+  }]));
+}
+function renderSources(market, report, overrides) {
+  $('sourceRows').replaceChildren();
+  for (const source of market.sources) {
+    const row = node('tr'), rate = report.sourceRates.get(source.id);
+    row.dataset.source = source.id;
+    const name = cell(row, source.player);
+    name.append(node('small', source.village));
+    const count = source.orders.reduce((total, order) => total + order.deliveries.length, 0);
+    const evidence = cell(row, `${source.orders.length} orders / ${count} cargo rows`);
+    evidence.append(node('small', `Using order #${source.orders[0].index}: ${source.orders[0].deliveries.map(delivery => fmt(delivery.crop)).join(' + ')} crop`));
+    const crop = node('input');
+    crop.type = 'number'; crop.min = '0'; crop.step = '1';
+    crop.value = String(rate.crop); crop.className = 'source-input'; crop.dataset.field = 'crop';
+    crop.setAttribute('aria-label', `${source.player}, ${source.village}: crop per cycle`);
+    cell(row).append(crop);
+    const period = node('input');
+    period.type = 'number'; period.min = '1'; period.max = '10080'; period.step = '1';
+    period.value = overrides.get(source.id)?.period ?? '';
+    period.placeholder = String(report.period); period.className = 'source-input'; period.dataset.field = 'period';
+    period.setAttribute('aria-label', `${source.player}, ${source.village}: minutes per cycle, blank uses ${report.period}`);
+    const periodCell = cell(row);
+    periodCell.append(period, node('small', `Blank = ${report.period} minutes`));
+    const review = cell(row, source.variants ? 'Different orders: verify the combined repeating amount.' : 'Assumed repeating; not verified by this snapshot.', 'review');
+    if (source.variants) {
+      review.classList.add('warning');
+      const label = node('label', undefined, 'check-label'), confirm = node('input');
+      confirm.type = 'checkbox'; confirm.dataset.field = 'confirmed'; confirm.checked = rate.confirmed;
+      label.append(confirm, node('span', 'I confirm this crop / cycle and period'));
+      review.append(label);
+    }
+    if (source.orders.length > 1) review.append(node('small', 'Additional in-flight orders are not added as extra hourly routes.'));
+    $('sourceRows').append(row);
+  }
+  $('sourcesPanel').hidden = report.mode !== 'recurring' || !market.sources.length;
+}
+function renderReport(rally, market, report) {
+  $('context').textContent = `Rally: ${Feeding.contextName(rally.context)}. Market: ${Feeding.contextName(market.context)}.`;
+  $('warnings').hidden = !report.warnings.length;
+  if (report.warnings.length) {
+    $('warnings').append(node('strong', 'Read before using these figures'));
+    const list = node('ul');
+    for (const warning of report.warnings) list.append(node('li', warning));
+    $('warnings').append(list);
+  }
+  $('totalTroops').textContent = fmt(report.totals.troops);
+  $('totalNeed').textContent = fmt(report.totals.needed);
+  $('totalSupply').textContent = fmt(report.totals.supplied);
+  $('totalBalance').textContent = signed(report.totals.balance);
+  $('totalBalance').className = report.totals.balance === null ? 'warning' : report.totals.balance < 0 ? 'negative' : 'positive';
+  $('supplyCaption').textContent = report.mode === 'recurring' ? 'Estimated crop supplied / hour' : 'Window arrivals converted to crop / hour';
+  const method = report.mode === 'recurring'
+    ? `Recurring estimate: sum each source's crop per cycle x 60 / its period in minutes. Default period: ${report.period} minutes. Arrival countdowns do not establish repetition.`
+    : `Visible-arrivals window: count incoming crop due within ${report.period} minutes of the market capture, then divide by ${report.period / 60} hours. Later and untimed cargo is not credited. This is not a recurring trade-route rate.`;
+  $('method').textContent = method;
+  const observed = `${fmt(report.totals.inWindow)} crop has a visible arrival within ${report.period} minutes; ${fmt(report.totals.inTransit)} crop is visible across all incoming orders. ${rally.natureCount} Nature groups ignored. Displayed troop Consumption is charged at ${report.factor * 100}%.`;
+  $('observed').textContent = observed;
+  for (const player of report.rows) {
+    const row = node('tr');
+    row.dataset.player = player.name;
+    cell(row, player.name).append(node('small', `${player.sources.length} feeding villages`));
+    cell(row, fmt(player.troops), 'number').append(node('small', `${player.origins.length} home villages`));
+    const upkeep = cell(row, fmt(player.requiredRate), 'number');
+    if (report.factor !== 1) upkeep.append(node('small', `${fmt(player.displayedCrop)} before selected factor`));
+    cell(row, fmt(player.suppliedRate), 'number').append(node('small', `${fmt(player.inWindow)} crop due within window`));
+    const tone = player.balance === null ? 'warning' : player.balance < 0 ? 'negative' : 'positive';
+    cell(row, signed(player.balance), 'number ' + tone);
+    cell(row, player.verdict, tone);
+    $('playerRows').append(row);
+  }
+  if (!report.rows.length) {
+    const row = node('tr'), empty = cell(row, 'No non-Nature parked troops or incoming transport sources in these captures.');
+    empty.colSpan = 6; $('playerRows').append(row);
+  }
+  for (const record of rally.records) {
+    const row = node('tr');
+    for (const value of [record.player, `${record.village}${record.position ? ' ' + record.position : ''}`, record.location, fmt(record.troops), fmt(record.crop)]) cell(row, value);
+    $('troopRows').append(row);
+  }
+  for (const delivery of market.deliveries) {
+    const row = node('tr');
+    for (const value of [delivery.player, delivery.village, `#${delivery.order} / ${delivery.delivery}`, fmt(delivery.crop), countdown(delivery.seconds), delivery.seconds === null ? 'Unknown' : delivery.seconds <= report.period * 60 ? 'Yes' : 'No']) cell(row, value);
+    $('deliveryRows').append(row);
+  }
+  const excluded = market.excluded.length
+    ? `Excluded ${market.excluded.length} movements: ${market.excluded.map(entry => `${entry.direction} ${entry.village} : ${entry.player}`).join('; ')}.`
+    : 'No outgoing or returning movements were found.';
+  $('excluded').textContent = excluded;
+  const sourceNotes = market.sources.map(source => {
+    const rate = report.sourceRates.get(source.id);
+    return `${source.player} / ${source.village}: ${fmt(rate.crop)} crop every ${rate.interval} minutes = ${fmt(rate.rate)} crop/h${source.variants && !rate.confirmed ? ' (needs review)' : ' (assumed recurring)'}`;
+  });
+  $('reportText').value = [
+    'TRAVIAN FEEDING CHECK - ' + (report.mode === 'recurring' ? 'RECURRING ESTIMATE, NOT VERIFIED ROUTES' : 'VISIBLE ARRIVAL WINDOW, NOT RECURRING'),
+    $('context').textContent, method, observed,
+    ...report.warnings.map(warning => 'WARNING: ' + warning), '',
+    'Player\tParked troops\tCrop needed/h\tCrop supplied/h\tBalance/h\tVerdict',
+    ...report.rows.map(player => [player.name, fmt(player.troops), fmt(player.requiredRate), fmt(player.suppliedRate), signed(player.balance), player.verdict].join('\t')),
+    '', ...(report.mode === 'recurring' ? ['Source assumptions:', ...sourceNotes, ''] : []),
+    excluded, 'Nature, outgoing and returning movements excluded. Village production, granary stock and past deliveries are not credited.'
+  ].join('\n');
+  $('copyReport').disabled = false;
+  $('results').hidden = false;
+}
+function checkFeeding() {
+  const overrides = readOverrides();
+  clearResults();
+  try {
+    const rally = Feeding.parseRally($('rallyPaste').value);
+    const market = Feeding.parseMarket($('marketPaste').value);
+    const report = Feeding.analyse(rally, market, {
+      mode: $('mode').value, periodMinutes: $('periodMinutes').value, factor: $('cropFactor').value
+    }, overrides);
+    if (report.mode === 'recurring') renderSources(market, report, overrides);
+    else $('sourcesPanel').hidden = true;
+    renderReport(rally, market, report);
+    $('status').textContent = report.totals.balance === null
+      ? 'Parsed the captures, but one or more balances are withheld. See the destination / completeness warnings and source review below.'
+      : `Calculated ${report.rows.length} players. ${report.mode === 'recurring' ? 'All feeding rates are estimates under the displayed recurring assumptions.' : 'Balances cover only the visible arrival window.'}`;
+    $('status').dataset.state = report.totals.balance === null ? '' : 'success';
+  } catch (error) {
+    clearResults();
+    $('status').textContent = error.message;
+    $('status').dataset.state = 'error';
+  }
+}
+$('analyse').addEventListener('click', checkFeeding);
+$('applySources').addEventListener('click', checkFeeding);
+for (const id of ['rallyPaste', 'marketPaste']) $(id).addEventListener('input', () => invalidate(true));
+for (const id of ['mode', 'periodMinutes', 'cropFactor']) $(id).addEventListener('input', () => invalidate());
+$('sourceRows').addEventListener('input', () => invalidate());
+$('clear').addEventListener('click', () => {
+  $('rallyPaste').value = ''; $('marketPaste').value = '';
+  $('mode').value = 'recurring'; $('periodMinutes').value = '60'; $('cropFactor').value = '1';
+  $('sourceRows').replaceChildren(); $('sourcesPanel').hidden = true;
+  clearResults();
+  $('status').textContent = 'Cleared. Nothing is processed until you click Check feeding.';
+  $('status').dataset.state = '';
+});
+$('copyReport').addEventListener('click', async () => {
+  if ($('copyReport').disabled) return;
+  const text = $('reportText').value;
+  try {
+    if (!navigator.clipboard?.writeText) throw new Error('Clipboard access is unavailable in this browser.');
+    await navigator.clipboard.writeText(text);
+    $('copyStatus').textContent = 'Copied the report, including its assumptions and warnings.';
+    $('copyStatus').dataset.state = 'success';
+  } catch (error) {
+    $('reportDetails').open = true;
+    $('reportText').focus(); $('reportText').select();
+    $('copyStatus').textContent = `Could not copy automatically: ${error.message} The report is selected below; press Ctrl+C.`;
+    $('copyStatus').dataset.state = 'error';
+  }
+});
+</script>
+</body>
+</html>

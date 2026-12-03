@@ -274,7 +274,8 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
       <div class="map-stats" aria-label="Map totals"><div><strong id="villageCount">-</strong><span>Villages</span></div><div><strong id="allyCount">-</strong><span>Allied villages</span></div><div><strong id="allianceCount">-</strong><span>Confederations</span></div></div>
       <div class="actions">
         <div class="segmented" role="group" aria-label="Map perspective"><button id="tiltedView" type="button" aria-pressed="true">Tilted</button><button id="flatView" type="button" aria-pressed="false">Flat</button></div>
-        <button id="resetMap" type="button" title="Reset zoom, filters and selection. Keep imported data.">Reset view</button>
+        <button id="resetMap" type="button" title="Reset zoom, filters and selection. Keep artefacts.">Reset view</button>
+        <button id="downloadPng" type="button" title="Save the current view and filters as a PNG, 4096 pixels on the longest side." disabled>Download PNG (4K)</button>
       </div>
     </div>
     <div class="map-workspace">
@@ -1744,7 +1745,80 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
       markers.sort((a, b) => Number(a.group.style.allied) - Number(b.group.style.allied) || a.y - b.y);
       return { markers, visible: visible.size, clustered: cluster };
     }
-    label(ctx, text, x, y, color, occupied, maxWidth = 190) {
+    overlayBounds() {
+      return [
+        { x: 0, y: 0, width: this.width * 0.75, height: this.width < 480 ? 108 : 72 },
+        { x: this.width - 68, y: 0, width: 68, height: 108 },
+        { x: 0, y: this.height - 58, width: 155, height: 58 },
+        { x: this.width - 102, y: this.height - 137, width: 74, height: 74 }
+      ];
+    }
+    artefactPins(project) {
+      const pins = [], cells = new Map(), spacing = 28, padding = 15, blocked = this.overlayBounds();
+      let crowded = false;
+      const free = (x, y) => {
+        if (x < padding || x > this.width - padding || y < padding || y > this.height - padding) return false;
+        if (blocked.some(rect => x + padding > rect.x && x - padding < rect.x + rect.width
+          && y + padding > rect.y && y - padding < rect.y + rect.height)) return false;
+        const col = Math.floor(x / spacing), row = Math.floor(y / spacing);
+        for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+          if ((cells.get(`${col + dx}:${row + dy}`) || []).some(pin => Math.hypot(x - pin.x, y - pin.y) < spacing)) return false;
+        }
+        return true;
+      };
+      for (const artefact of this.artefacts) {
+        if (!this.sizes.has(artefact.size)) continue;
+        const p = project(artefact.x, artefact.y);
+        if (p.x < -20 || p.x > this.width + 20 || p.y < -30 || p.y > this.height + 40) continue;
+        const pin = { kind: 'artefact', artefact, artefacts: [artefact], count: 1, p,
+          x: clamp(p.x, padding, this.width - padding),
+          y: clamp(p.y - (this.camera.mode === 'tilted' ? 22 : 0), padding, this.height - padding),
+          radius: 13, wx: artefact.x, wy: artefact.y };
+        // Move only the symbol; its stem still points to the exact map coordinate.
+        if (!crowded && !free(pin.x, pin.y)) {
+          const limit = Math.hypot(this.width, this.height);
+          search: for (let radius = spacing / 2; radius <= limit; radius += spacing / 2) {
+            const steps = Math.ceil(2 * Math.PI * radius / (spacing / 2));
+            for (let step = 0; step < steps; step++) {
+              const angle = step * 2 * Math.PI / steps;
+              const x = pin.x + Math.cos(angle) * radius, y = pin.y + Math.sin(angle) * radius;
+              if (free(x, y)) { pin.x = x; pin.y = y; break search; }
+            }
+          }
+          crowded = !free(pin.x, pin.y);
+        }
+        const key = `${Math.floor(pin.x / spacing)}:${Math.floor(pin.y / spacing)}`;
+        if (!cells.has(key)) cells.set(key, []);
+        cells.get(key).push(pin); pins.push(pin);
+      }
+      if (crowded) {
+        // A dense view needs a packed layout; never replace overlapping artefacts with one pin.
+        cells.clear();
+        let slots = [], gap = spacing;
+        for (; gap >= 2; gap -= 2) {
+          slots = [];
+          for (let row = 0, y = padding; y <= this.height - padding; row++, y += gap * Math.sqrt(3) / 2) {
+            for (let x = padding + (row % 2) * gap / 2; x <= this.width - padding; x += gap) {
+              if (free(x, y)) slots.push({ x, y });
+            }
+          }
+          if (slots.length >= pins.length) break;
+        }
+        if (slots.length < pins.length) throw new Error('The map is too small to display all artefact pins. Enlarge the window.');
+        for (const pin of pins) {
+          const x = pin.p.x, y = pin.p.y - (this.camera.mode === 'tilted' ? 22 : 0);
+          let closest = 0, distance = Infinity;
+          for (let index = 0; index < slots.length; index++) {
+            const candidate = (slots[index].x - x) ** 2 + (slots[index].y - y) ** 2;
+            if (candidate < distance) { closest = index; distance = candidate; }
+          }
+          Object.assign(pin, slots.splice(closest, 1)[0]);
+          pin.radius = Math.min(13, Math.max(1, gap / 2 - 1));
+        }
+      }
+      return pins;
+    }
+    label(ctx, text, x, y, color, occupied, maxWidth = 190, anchor = null) {
       ctx.font = '600 10px "Segoe UI", sans-serif';
       let label = text;
       while (ctx.measureText(label).width > maxWidth && label.length > 10) label = label.slice(0, -2);
@@ -1754,24 +1828,51 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
       if (rect.x < 4 || rect.x + width > this.width - 4 || rect.y < 76 || rect.y + height > this.height - 58) return false;
       if (occupied.some(other => rect.x < other.x + other.width + 3 && rect.x + width > other.x - 3 && rect.y < other.y + other.height + 3 && rect.y + height > other.y - 3)) return false;
       occupied.push(rect);
+      if (anchor) {
+        ctx.beginPath(); ctx.moveTo(anchor.x, anchor.y);
+        ctx.lineTo(clamp(anchor.x, rect.x, rect.x + width), clamp(anchor.y, rect.y, rect.y + height));
+        ctx.strokeStyle = color + '88'; ctx.lineWidth = 1; ctx.stroke();
+      }
       ctx.fillStyle = '#0a1422e8'; ctx.strokeStyle = color + '88'; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.roundRect(rect.x, rect.y, width, height, 4); ctx.fill(); ctx.stroke();
       ctx.textAlign = 'center'; ctx.fillStyle = color; ctx.fillText(label, x, y + 3);
       return true;
     }
+    artefactLabel(ctx, pin, occupied) {
+      const name = P.shortArtefactName(pin.artefact), color = P.artefactStyles[pin.artefact.size].color;
+      const maxWidth = this.selected?.id === pin.artefact.id ? 280 : 190;
+      ctx.font = '600 10px "Segoe UI", sans-serif';
+      const side = Math.min(maxWidth, ctx.measureText(name).width) / 2 + 24;
+      for (const [dx, dy] of [[0, -26], [0, 26], [side, 0], [-side, 0], [side, -26], [-side, -26], [side, 26], [-side, 26]]) {
+        if (this.label(ctx, name, pin.x + dx, pin.y + dy, color, occupied, maxWidth, pin)) return;
+      }
+    }
     draw() {
       if (!this.width || !this.height) return;
       this.camera.x = clamp(this.camera.x, -P.EDGE, P.EDGE); this.camera.y = clamp(this.camera.y, -P.EDGE, P.EDGE);
-      const ctx = this.ctx, w = this.width, h = this.height, g = P.geometry(this.camera, w, h);
-      ctx.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
-      ctx.clearRect(0, 0, w, h); this.hits = [];
+      const { hits, info } = this.render(this.ctx, this.ratio);
+      this.hits = hits;
+      this.canvas.dataset.zoom = String(info.zoom);
+      this.canvas.dataset.mode = info.mode;
+      this.canvas.dataset.visible = String(info.visible);
+      this.canvas.dataset.artefacts = String(info.visibleArtefacts);
+      this.callbacks.onPaint?.(info);
+    }
+    render(ctx, ratio) {
+      const w = this.width, h = this.height, g = P.geometry(this.camera, w, h), hits = [];
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      ctx.clearRect(0, 0, w, h);
       const project = (x, y) => ({ x: g.cx + ((x - this.camera.x) * g.c - (y - this.camera.y) * g.s) * g.scale,
         y: g.cy - ((x - this.camera.x) * g.s + (y - this.camera.y) * g.c) * g.scale * g.tilt });
       const tiles = [{ x: 0, y: 0 }];
       this.floor(ctx, tiles, project, g.scale);
       this.connections(ctx, tiles, project);
       const { markers, visible, clustered } = this.collect(tiles, project, g.scale);
-      const occupied = [], candidates = new Map();
+      const pins = this.artefactPins(project);
+      const occupied = [...this.overlayBounds(), ...pins.map(pin => ({
+        x: pin.x - pin.radius - 2, y: pin.y - pin.radius - 2, width: (pin.radius + 2) * 2, height: (pin.radius + 2) * 2
+      }))];
+      const candidates = new Map();
       for (const marker of markers) {
         const { group, count, village } = marker;
         const own = group.style.allied;
@@ -1798,7 +1899,7 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
           ctx.beginPath(); ctx.arc(marker.x, marker.y, 10, 0, Math.PI * 2); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke();
           this.label(ctx, `${village.player} / ${village.name}`, marker.x, marker.y - 22, '#ffffff', occupied);
         }
-        marker.radius = radius; this.hits.push(marker);
+        marker.radius = radius; hits.push(marker);
         const previous = candidates.get(group.key);
         if (!previous || marker.count > previous.count) candidates.set(group.key, marker);
       }
@@ -1811,74 +1912,69 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
         ctx.fillStyle = '#101b26'; ctx.fill(); ctx.strokeStyle = color; ctx.lineWidth = 1.3; ctx.stroke();
         ctx.font = '700 10px Consolas, monospace'; ctx.textAlign = 'center'; ctx.fillStyle = color; ctx.fillText(rank, marker.x, marker.y + 3);
       }
-      const pins = [], pinCells = new Map(), cellTypes = new Map();
-      let visibleArtefacts = 0;
-      for (const tile of tiles) for (let index = 0; index < this.artefacts.length; index++) {
-        const artefact = this.artefacts[index];
-        if (!this.sizes.has(artefact.size)) continue;
-        const p = project(artefact.x + tile.x, artefact.y + tile.y);
-        if (p.x < -20 || p.x > w + 20 || p.y < -30 || p.y > h + 40) continue;
-        visibleArtefacts++;
-        const cell = `${tile.x}:${tile.y}:${Math.floor(p.x / 34)}:${Math.floor(p.y / 34)}`;
-        if (!cellTypes.has(cell)) cellTypes.set(cell, new Set());
-        cellTypes.get(cell).add(artefact.size);
-        const pin = { artefact, p, cell, count: 1, items: [artefact], wx: artefact.x + tile.x, wy: artefact.y + tile.y };
-        if (g.scale < 4 && this.selected?.id !== artefact.id) {
-          const key = `${artefact.size}:${cell}`;
-          if (!pinCells.has(key)) pinCells.set(key, pin);
-          else {
-            const previous = pinCells.get(key), count = previous.count;
-            previous.p = { x: (previous.p.x * count + p.x) / (count + 1), y: (previous.p.y * count + p.y) / (count + 1) };
-            previous.wx = (previous.wx * count + pin.wx) / (count + 1); previous.wy = (previous.wy * count + pin.wy) / (count + 1);
-            previous.count++; previous.items.push(artefact);
-          }
-        } else pins.push(pin);
-      }
-      pins.push(...pinCells.values());
-      let artefactGroups = 0;
       for (const pin of pins) {
-        const { artefact, p, count } = pin;
-        const style = P.artefactStyles[artefact.size], color = style.color;
-        const markerX = p.x + (cellTypes.get(pin.cell).size > 1 ? style.offset : 0);
-        const selected = this.selected?.id === artefact.id, lift = this.camera.mode === 'tilted' ? 22 : 0, y = p.y - lift;
+        const { artefact, p, x, y } = pin, color = P.artefactStyles[artefact.size].color;
+        const selected = this.selected?.id === artefact.id;
         const glow = ctx.createRadialGradient(p.x, p.y, 1, p.x, p.y, selected ? 30 : 17);
         glow.addColorStop(0, color + (selected ? '60' : '35')); glow.addColorStop(1, color + '00');
         ctx.fillStyle = glow; ctx.fillRect(p.x - 32, p.y - 32, 64, 64);
-        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(markerX, y); ctx.strokeStyle = color + 'bb'; ctx.lineWidth = 1.5; ctx.stroke();
-        ctx.beginPath();
-        for (let n = 0; n < 10; n++) {
-          const angle = -Math.PI / 2 + n * Math.PI / 5, r = n % 2 ? 6 : selected || count > 1 ? 13 : 11;
-          const x = markerX + Math.cos(angle) * r, yy = y + Math.sin(angle) * r;
-          if (n) ctx.lineTo(x, yy); else ctx.moveTo(x, yy);
-        }
-        ctx.closePath(); ctx.fillStyle = color; ctx.strokeStyle = '#101a27'; ctx.lineWidth = 2; ctx.fill(); ctx.stroke();
-        ctx.font = '700 9px Consolas, monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#08121d'; ctx.fillText(style.code, markerX, y + 3);
-        const name = P.shortArtefactName(artefact);
-        if (count > 1) {
-          artefactGroups++;
-          ctx.font = '700 9px Consolas, monospace';
-          const badgeWidth = 12;
-          ctx.beginPath(); ctx.roundRect(markerX + 6, y + 5, badgeWidth, 13, 3);
-          ctx.fillStyle = '#101a27'; ctx.fill(); ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.stroke();
-          ctx.fillStyle = color; ctx.fillText('+', markerX + 6 + badgeWidth / 2, y + 15);
-          this.label(ctx, `${name} +...`, markerX, y - 22, color, occupied);
-        } else {
-          this.label(ctx, name, markerX, y - 22, color, occupied, selected ? 280 : 190);
-        }
-        this.hits.push({ kind: count > 1 ? 'artefact-group' : 'artefact', artefact, artefacts: pin.items, count, x: markerX, y, radius: 13, wx: pin.wx, wy: pin.wy });
+        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(x, y); ctx.strokeStyle = color + 'bb'; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.beginPath(); ctx.arc(p.x, p.y, 2, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill();
       }
+      for (const pin of pins) this.artefactLabel(ctx, pin, occupied);
       if (this.showLabels) {
         const labels = [...candidates.values()].sort((a, b) => Number(b.group.style.allied) - Number(a.group.style.allied)
           || b.group.villages.length - a.group.villages.length).filter(marker => marker.group.kind === 'confederation').slice(0, 15);
         for (const marker of labels) this.label(ctx, marker.group.name, marker.x, marker.y + 19, marker.group.style.color, occupied);
       }
       this.compass(ctx, g);
-      this.canvas.dataset.zoom = String(this.camera.zoom);
-      this.canvas.dataset.mode = this.camera.mode;
-      this.canvas.dataset.visible = String(visible);
-      this.canvas.dataset.artefacts = String(visibleArtefacts);
-      this.callbacks.onPaint?.({ visible, visibleArtefacts, markers: markers.length, clustered, artefactGroups, zoom: this.camera.zoom, mode: this.camera.mode,
-        camera: { ...this.camera }, scale: g.scale });
+      for (const pin of pins) {
+        const { artefact, x, y } = pin, style = P.artefactStyles[artefact.size], color = style.color;
+        const selected = this.selected?.id === artefact.id;
+        ctx.beginPath();
+        for (let n = 0; n < 10; n++) {
+          const radius = selected ? pin.radius : Math.max(1, pin.radius - 2);
+          const angle = -Math.PI / 2 + n * Math.PI / 5, r = n % 2 ? radius * 0.55 : radius;
+          const xx = x + Math.cos(angle) * r, yy = y + Math.sin(angle) * r;
+          if (n) ctx.lineTo(xx, yy); else ctx.moveTo(xx, yy);
+        }
+        ctx.closePath(); ctx.fillStyle = color; ctx.strokeStyle = '#101a27'; ctx.lineWidth = 2; ctx.fill(); ctx.stroke();
+        if (pin.radius >= 9) {
+          ctx.font = '700 9px Consolas, monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#08121d'; ctx.fillText(style.code, x, y + 3);
+        }
+        hits.push(pin);
+      }
+      return { hits, info: { visible, visibleArtefacts: pins.length, markers: markers.length, clustered, zoom: this.camera.zoom,
+        mode: this.camera.mode, camera: { ...this.camera }, scale: g.scale } };
+    }
+    async toPng() {
+      if (!this.width || !this.height) throw new Error('The map is not ready to export.');
+      const ratio = 4096 / Math.max(this.width, this.height), canvas = document.createElement('canvas');
+      const width = Math.round(this.width * ratio), height = Math.round(this.height * ratio);
+      canvas.width = width; canvas.height = height;
+      try {
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('PNG rendering is unavailable in this browser.');
+        this.render(ctx, ratio);
+        ctx.save(); ctx.globalCompositeOperation = 'destination-over';
+        ctx.fillStyle = '#09121e'; ctx.fillRect(0, 0, this.width, this.height); ctx.restore();
+        ctx.textAlign = 'left'; ctx.font = '600 14px "Segoe UI", sans-serif'; ctx.fillStyle = '#f0f3f8';
+        ctx.fillText('EU12 artefacts', 18, 28);
+        ctx.font = '600 11px "Segoe UI", sans-serif';
+        let x = 18;
+        for (const size of Object.keys(P.labels)) {
+          if (!this.sizes.has(size)) continue;
+          const style = P.artefactStyles[size], text = `${style.code} / ${P.labels[size]}`;
+          ctx.fillStyle = style.color; ctx.fillText(text, x, 51); x += ctx.measureText(text).width + 20;
+        }
+        const blob = await new Promise((resolve, reject) => canvas.toBlob(value => {
+          if (value?.type === 'image/png') resolve(value);
+          else reject(new Error('The browser could not encode the PNG.'));
+        }, 'image/png'));
+        return { blob, width, height };
+      } finally {
+        canvas.width = 0; canvas.height = 0;
+      }
     }
     compass(ctx, g) {
       const x = this.width - 65, y = this.height - 100, length = 28;
@@ -1903,6 +1999,7 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
   const PAGE_SIZE = 25;
   const mapFileUrl = new URL('map.sql', location.href).href;
   let world = null, atlas = null, mapBusy = false;
+  let pngBusy = false, pngUrl = null;
   let artefacts = [], configError = '', activeId = null, sceneCaption = '';
   const nearestCache = new Map(), pages = new Map();
   const element = (tag, text, className) => {
@@ -1951,10 +2048,7 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
     const box = $('mapTooltip');
     if (!item) { box.hidden = true; return; }
     box.replaceChildren();
-    if (item.kind === 'artefact-group') {
-      box.append(tierBadge(item.artefact.size), element('strong', `${item.count} ${P.labels[item.artefact.size]} artefacts in this area`),
-        element('span', item.artefacts.slice(0, 3).map(P.shortArtefactName).join(' / ')));
-    } else if (item.kind === 'artefact') {
+    if (item.kind === 'artefact') {
       box.append(tierBadge(item.artefact.size), element('strong', P.shortArtefactName(item.artefact)),
         element('span', item.artefact.name),
         element('span', `(${item.artefact.x}|${item.artefact.y})`));
@@ -2006,20 +2100,6 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
   function inspect(item) {
     $('inspector').hidden = false;
     delete $('inspector').dataset.size;
-    if (item.kind === 'artefact-group') {
-      const box = $('inspector'), actions = element('div', undefined, 'actions');
-      box.dataset.size = item.artefact.size;
-      const zoom = element('button', 'Zoom to group'); zoom.type = 'button';
-      zoom.addEventListener('click', () => { sceneCaption = ''; atlas.fit(item.artefacts); });
-      actions.append(zoom);
-      for (const artefact of item.artefacts.slice(0, 5)) {
-        const button = element('button', P.shortArtefactName(artefact)); button.type = 'button'; button.style.whiteSpace = 'normal';
-        button.title = artefact.name;
-        button.addEventListener('click', () => selectArtefact(artefact)); actions.append(button);
-      }
-      box.replaceChildren(tierBadge(item.artefact.size), element('h3', `${item.count} ${P.labels[item.artefact.size]} artefacts`), actions);
-      return;
-    }
     if (item.count === 1) { showVillage(item.village, false); return; }
     const box = $('inspector');
     const title = element('h3');
@@ -2248,10 +2328,30 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
       }
     }
     $('loadRepoMap').disabled = mapBusy; $('retryMap').disabled = mapBusy;
+    $('downloadPng').disabled = disabled || pngBusy;
     $('atlas').tabIndex = disabled ? -1 : 0;
     $('atlas').style.pointerEvents = disabled ? 'none' : '';
     $('mapStage').setAttribute('aria-busy', String(mapBusy));
     if (!disabled) syncSizeButtons();
+  }
+  async function downloadPng() {
+    if (pngBusy || mapBusy || !atlas) return;
+    pngBusy = true; mapControls(); $('downloadPng').textContent = 'Preparing PNG...';
+    try {
+      const { blob, width, height } = await atlas.toPng();
+      if (pngUrl) URL.revokeObjectURL(pngUrl);
+      pngUrl = URL.createObjectURL(blob);
+      const anchor = element('a');
+      anchor.href = pngUrl; anchor.download = `eu12-artefacts-${new Date().toISOString().slice(0, 10)}.png`;
+      document.body.append(anchor);
+      try { anchor.click(); }
+      finally { anchor.remove(); }
+      status(`PNG download started (${width} x ${height}).`, 'success');
+    } catch (error) {
+      status(`PNG download failed: ${error.message}`, 'error');
+    } finally {
+      pngBusy = false; $('downloadPng').textContent = 'Download PNG (4K)'; mapControls();
+    }
   }
   async function loadRepositoryMap() {
     if (mapBusy) return;
@@ -2321,6 +2421,8 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
   }
   $('zoomIn').addEventListener('click', () => atlas.zoom(1.4)); $('zoomOut').addEventListener('click', () => atlas.zoom(1 / 1.4));
   $('resetMap').addEventListener('click', resetView);
+  $('downloadPng').addEventListener('click', downloadPng);
+  window.addEventListener('pagehide', () => { if (pngUrl) { URL.revokeObjectURL(pngUrl); pngUrl = null; } });
   $('emptyReset').addEventListener('click', resetView);
   $('tiltedView').addEventListener('click', () => atlas.setMode('tilted')); $('flatView').addEventListener('click', () => atlas.setMode('flat'));
   $('findAlliance').addEventListener('click', layers);

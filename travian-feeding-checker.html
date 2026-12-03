@@ -9,188 +9,164 @@
 <style>
 :root{
   color-scheme:dark;
-  --bg:#11141a;--panel:#191d26;--field:#212734;--line:#364054;
-  --text:#e3e9f2;--dim:#a4afc1;--accent:#ffb34d;--link:#93c5fd;
-  --good:#86efac;--bad:#fca5a5;
+  --bg:#0d1017;--panel:#151a24;--field:#10151e;--line:#252c3b;
+  --text:#edf0f7;--dim:#939db1;--accent:#a5adff;
+  --good:#6ee7b7;--bad:#fb929d;--warning:#e5c27c;
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 "Segoe UI",system-ui,sans-serif}
-main{max-width:1400px;margin:auto;padding:24px}
-h1{font-size:28px;margin:0 0 6px}
-h2{font-size:19px;margin:0 0 6px}
-h3{font-size:15px;margin:16px 0 6px}
-p{margin:6px 0;color:var(--dim)}
-header{margin-bottom:20px}
-a{color:var(--link);text-underline-offset:3px}
-.badge{display:block;color:var(--accent);font-size:12px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:18px;min-width:0}
-.pastes{display:grid;grid-template-columns:1fr 1fr;gap:18px}
-.pastes>div,.settings>div{min-width:0}
-label{display:block;font-weight:600;margin-bottom:5px}
-.hint,small{font-size:12px;color:var(--dim)}
-.hint{margin:5px 0 10px}
-textarea,input,select{width:100%;background:var(--field);color:var(--text);border:1px solid var(--line);border-radius:7px;padding:9px;font:inherit}
-textarea{height:200px;resize:vertical;font:12px/1.5 Consolas,monospace}
-textarea::placeholder,input::placeholder{color:var(--dim)}
-input[type="checkbox"]{width:auto;margin:0 7px 0 0}
-.check-label{font-size:12px;font-weight:400;display:flex;align-items:flex-start;margin-top:8px}
-.settings{display:grid;grid-template-columns:1.2fr .7fr 1.4fr;gap:16px;margin-top:18px}
-.actions{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-top:16px}
-button{border:0;border-radius:7px;padding:10px 18px;background:var(--accent);color:#191d26;font:600 14px "Segoe UI",system-ui,sans-serif;cursor:pointer}
-button:hover{filter:brightness(1.1)}
-button:disabled{opacity:.5;cursor:not-allowed}
-button.secondary{background:var(--field);color:var(--text);border:1px solid var(--line)}
+body:has(dialog[open]){overflow:hidden}
+main{max-width:1180px;margin:auto;padding:40px 28px 56px}
+h1{font-size:30px;font-weight:650;letter-spacing:-.8px;margin:0}
+h2{font-size:19px;font-weight:600;letter-spacing:-.3px;margin:0}
+h3{font-size:14px;font-weight:600;margin:24px 0 10px}
+p{margin:0;color:var(--dim)}
+.page-head{margin-bottom:24px}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline;text-underline-offset:3px}
+.input-panel,.table-panel{background:var(--panel);border:1px solid var(--line);border-radius:16px}
+.input-panel{padding:24px}
+.pastes{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.pastes>div{min-width:0}
+label{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:600}
+label small{margin-left:auto;font-size:12px;font-weight:400;color:var(--dim)}
+.step{display:grid;place-items:center;width:25px;height:25px;border:1px solid var(--line);border-radius:8px;color:var(--dim);font-size:12px}
+.hint{font-size:12px;color:var(--dim);margin:10px 0 12px}
+.pastes .hint{min-height:36px}
+textarea{display:block;width:100%;height:160px;resize:vertical;background:var(--field);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:14px;font:12px/1.6 Consolas,monospace}
+textarea::placeholder{color:#707d94}
+textarea:focus{border-color:var(--accent)}
+.actions{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-top:20px}
+button{border:0;border-radius:9px;padding:10px 22px;background:var(--accent);color:#11152b;font:600 14px "Segoe UI",system-ui,sans-serif;cursor:pointer}
+button:hover{background:#b6bdff}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.secondary{padding:10px 12px;background:transparent;color:var(--dim)}
+button.secondary:hover{color:var(--text);background:var(--line)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-#status{margin-top:14px;overflow-wrap:anywhere}
+#status{font-size:13px;flex:1;min-width:180px;overflow-wrap:anywhere}
 [data-state="error"],.negative{color:var(--bad)}
-[data-state="success"],.positive{color:var(--good)}
-.warning{color:var(--accent)}
-.notice{border-left:3px solid var(--accent);padding:10px 14px;background:#28241e;margin:12px 0}
-.notice p{color:var(--text)}
-.notice ul{margin:6px 0;padding-left:20px}
-.notice li+li{margin-top:5px}
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0}
-.stat{padding:14px;border:1px solid var(--line);border-radius:8px;background:var(--field);min-width:0}
-.stat strong{display:block;font-size:24px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.positive{color:var(--good)}
+.muted{color:var(--dim)}
+#results{margin-top:30px}
+.results-head,.table-head{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.results-head{margin-bottom:16px}
+#playerCount{font-size:13px;color:var(--dim)}
+.notice{border:1px solid #55462d;border-radius:10px;padding:12px 16px;margin:0 0 16px;background:#241f19}
+.notice p{color:var(--warning);font-size:13px}
+.notice p+p{margin-top:6px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:24px}
+#results[data-market="false"] .stats{grid-template-columns:repeat(2,1fr)}
+.stat{padding:18px 20px;border:1px solid var(--line);border-radius:12px;background:var(--panel);min-width:0}
+.stat strong{display:block;font-size:29px;font-weight:600;letter-spacing:-.7px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;margin-top:6px}
 .stat span{font-size:12px;color:var(--dim)}
-.scroll{overflow:auto;border:1px solid var(--line);border-radius:8px;margin-top:12px;max-height:70vh}
-table{width:100%;min-width:850px;border-collapse:collapse}
-th,td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
-th{position:sticky;top:0;background:var(--field);font-size:12px;color:var(--dim);z-index:1}
+.table-head{padding:18px 20px}
+.table-head h3{margin:0}
+.table-head small{font-size:12px;color:var(--dim);text-align:right}
+.scroll{overflow:auto;max-height:65vh;border-radius:0 0 16px 16px}
+table{width:100%;min-width:650px;border-collapse:collapse}
+#results[data-market="false"] table{min-width:440px}
+#results[data-market="false"] .market-col{display:none}
+th,td{padding:15px 20px;border-bottom:1px solid var(--line);text-align:left}
+th{position:sticky;top:0;background:#191f2c;font-size:11px;font-weight:500;letter-spacing:.04em;color:var(--dim);white-space:nowrap;z-index:1}
 tbody tr:last-child td{border-bottom:0}
-tbody tr:hover{background:#222a38}
-td small{display:block;margin-top:4px}
-.number{font-variant-numeric:tabular-nums;white-space:nowrap}
-.source-input{min-width:115px;max-width:160px}
-.review{min-width:210px;max-width:360px}
-details{margin-top:14px}
-summary{cursor:pointer;color:var(--link)}
-.evidence{max-height:50vh}
-.evidence table{min-width:700px}
-#reportText{height:170px;margin-top:8px}
-footer{font-size:12px;color:var(--dim)}
-@media(max-width:750px){
-  main{padding:14px}
-  .card{padding:15px}
-  .pastes,.settings{grid-template-columns:1fr}
-  .stats{grid-template-columns:1fr 1fr}
-  h1{font-size:24px}
-  textarea{height:150px}
+#playerRows tr[data-player]{cursor:pointer}
+#playerRows tr[data-player]:hover{background:#1d2534}
+.number{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.player-name{display:inline-flex;align-items:center;gap:10px;background:none;color:var(--text);padding:0;text-align:left;max-width:280px}
+.player-name:hover{background:none;color:var(--accent)}
+.player-name::after{content:"";width:6px;height:6px;border-right:1px solid var(--dim);border-top:1px solid var(--dim);transform:rotate(45deg);margin:0 4px 0 10px;flex-shrink:0}
+.name-text{overflow-wrap:anywhere;min-width:0}
+.avatar{display:grid;place-items:center;width:32px;height:32px;flex-shrink:0;border-radius:10px;background:#2c304a;color:#c5caff;font-size:12px}
+.empty{color:var(--dim);text-align:center;padding:30px}
+dialog{width:min(640px,calc(100% - 32px));max-height:85vh;margin:auto;padding:26px;background:var(--panel);color:var(--text);border:1px solid #36415a;border-radius:18px;box-shadow:0 24px 100px #0008}
+dialog::backdrop{background:#05070dbb;backdrop-filter:blur(5px)}
+.dialog-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.dialog-head>div{min-width:0}
+#playerTitle{font-size:24px;overflow-wrap:anywhere}
+#playerSummary{font-size:13px;margin-top:5px}
+.close-button{display:grid;place-items:center;width:32px;height:32px;padding:0;flex-shrink:0;background:#242c3d;color:var(--dim);font-size:23px;font-weight:400;line-height:1}
+.close-button:hover{background:#34405a;color:var(--text)}
+dialog .scroll{border:1px solid var(--line);border-radius:10px;max-height:none}
+dialog table{min-width:380px}
+dialog th,dialog td{padding:12px 14px}
+td small{display:block;font-size:11px;color:var(--dim);margin-top:3px}
+.varies{display:inline-block;font-size:10px;margin-left:7px;color:var(--warning)}
+@media(max-width:680px){
+  main{padding:24px 16px 36px}
+  .input-panel{padding:18px}
+  .pastes{grid-template-columns:1fr;gap:20px}
+  .pastes .hint{min-height:0}
+  .stats{grid-template-columns:repeat(2,1fr);gap:10px}
+  .stat{padding:14px}
+  .stat strong{font-size:24px}
+  textarea{height:130px}
+  th,td{padding:13px 15px}
+  dialog{padding:20px}
+  #status{flex-basis:100%}
 }
 </style>
 </head>
 <body>
 <main>
-  <header>
-    <span class="badge">Europe 12 / offline / click-only</span>
-    <h1>Who is feeding their parked troops?</h1>
-    <p>Combine every player's parked armies and crop deliveries across all their villages. Nature is ignored.</p>
-  </header>
-
-  <section class="card" aria-label="Pasted game pages">
+  <header class="page-head"><h1>Feeding</h1></header>
+  <section class="input-panel" aria-label="Pasted game pages">
     <div class="pastes">
       <div>
-        <label for="rallyPaste">1. Rally Point: troops parked in the diet village</label>
-        <p class="hint">Select the diet village, then open <a href="https://ts12.x1.europe.travian.com/building?id=16&amp;tt=1&amp;filter=3" target="_blank" rel="noopener noreferrer">Troops in this village and its oases</a>. Click outside any input, press <strong>Ctrl+A, Ctrl+C</strong>, then <strong>Ctrl+V</strong> below. If there are multiple pages, append each full page here; identical troop groups are counted only once.</p>
-        <textarea id="rallyPaste" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Paste the full English Rally Point page text here, including Consumption and the village sidebar."></textarea>
+        <label for="rallyPaste"><span class="step">1</span> Troops</label>
+        <p id="rallyHint" class="hint">Open <a href="https://ts12.x1.europe.travian.com/building?id=16&amp;tt=1&amp;filter=3" target="_blank" rel="noopener noreferrer">Troops in this village</a>. Ctrl+A, Ctrl+C, then paste below.</p>
+        <textarea id="rallyPaste" aria-describedby="rallyHint" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Paste troops here"></textarea>
       </div>
       <div>
-        <label for="marketPaste">2. Marketplace: incoming crop to the SAME village</label>
-        <p class="hint">In the <strong>same diet village</strong>, open Marketplace &gt; Send resources. <strong>Expand all deliveries, including every 2x / 3x group</strong>, so all resource amounts and arrival countdowns are visible. Click outside any input, press <strong>Ctrl+A, Ctrl+C</strong>, then <strong>Ctrl+V</strong> below. Copy the full page; outgoing and returning merchants are excluded.</p>
-        <textarea id="marketPaste" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Paste the full expanded English Marketplace page text here. Only Transport from entries under Incoming deliveries supply this village."></textarea>
+        <label for="marketPaste"><span class="step">2</span> Marketplace <small>Optional</small></label>
+        <p id="marketHint" class="hint">Same village. Expand all deliveries, then Ctrl+A, Ctrl+C and paste below.</p>
+        <textarea id="marketPaste" aria-describedby="marketHint" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Paste marketplace here"></textarea>
       </div>
-    </div>
-    <p class="hint">Copy visible page text, not HTML source. Keep the player / village sidebar in both pastes. Capture both pages close together. A different village, incomplete capture, or ambiguous source will not receive a feeding verdict.</p>
-    <div class="settings">
-      <div>
-        <label for="mode">Comparison</label>
-        <select id="mode">
-          <option value="recurring">Recurring sends (assume hourly)</option>
-          <option value="window">Visible arrivals in the next time window</option>
-        </select>
-      </div>
-      <div>
-        <label for="periodMinutes">Period / window (minutes)</label>
-        <input id="periodMinutes" type="number" min="1" max="10080" step="1" value="60">
-        <p class="hint">60 = hourly; 120 = every 2 hours; 1440 = daily. Sources can use different periods below.</p>
-      </div>
-      <div>
-        <label for="cropFactor">Troop consumption</label>
-        <select id="cropFactor">
-          <option value="1">Use displayed Consumption exactly (recommended)</option>
-          <option value="0.5">Displayed values are BEFORE a 50% diet reduction</option>
-          <option value="0.75">Displayed values are BEFORE a 25% diet reduction</option>
-        </select>
-        <p class="hint">Never apply the diet twice. Leave this unchanged if the pasted Consumption already includes the effect. Only change it when you have verified the active diet and what the game displays.</p>
-      </div>
-    </div>
-    <div class="notice">
-      <p><strong>Hourly is an assumption, not something a market snapshot proves.</strong> Travel / arrival times are not send intervals. Recurring mode uses one visible transport order per sender village as a repeating cycle. It counts that order's expanded crop once, including its 2x / 3x deliveries, but does not add other in-flight copies as extra hourly routes.</p>
-      <p class="hint">Review the source amounts after checking, especially if one village has several independent routes. The time-window mode instead counts only visible incoming crop arriving within the chosen window; it does not invent future hourly departures.</p>
     </div>
     <div class="actions">
-      <button id="analyse" type="button">Check feeding</button>
-      <button id="clear" type="button" class="secondary">Clear pasted data</button>
+      <button id="analyse" type="button" disabled>Check</button>
+      <button id="clear" type="button" class="secondary">Clear</button>
+      <p id="status" role="status" aria-live="polite" hidden></p>
     </div>
-    <p id="status" role="status" aria-live="polite">Nothing is processed until you click Check feeding.</p>
   </section>
 
-  <section id="results" class="card" aria-labelledby="resultsTitle" hidden>
-    <h2 id="resultsTitle">Feeding by player</h2>
-    <p id="context"></p>
+  <section id="results" aria-labelledby="resultsTitle" hidden>
+    <div class="results-head"><h2 id="resultsTitle">Overview</h2><span id="playerCount"></span></div>
     <div id="warnings" class="notice" hidden></div>
     <div class="stats">
-      <div class="stat"><strong id="totalTroops"></strong><span>Parked troops, excluding Nature</span></div>
-      <div class="stat"><strong id="totalNeed"></strong><span>Crop needed / hour</span></div>
-      <div class="stat"><strong id="totalSupply"></strong><span id="supplyCaption">Estimated crop supplied / hour</span></div>
-      <div class="stat"><strong id="totalBalance"></strong><span>Supply minus upkeep / hour</span></div>
+      <div class="stat"><span>Parked troops</span><strong id="totalTroops"></strong></div>
+      <div class="stat"><span>Upkeep / h</span><strong id="totalNeed"></strong></div>
+      <div class="stat market-col"><span>Incoming / h</span><strong id="totalSupply"></strong></div>
+      <div class="stat market-col"><span>Balance / h</span><strong id="totalBalance"></strong></div>
     </div>
-    <p id="method"></p>
-    <p id="observed" class="hint"></p>
-    <div class="scroll" tabindex="0" role="region" aria-label="Player feeding balances">
-      <table>
-        <thead><tr><th scope="col">Player</th><th scope="col">Parked troops</th><th scope="col">Crop needed / h</th><th scope="col">Crop supplied / h</th><th scope="col">Balance / h</th><th scope="col">Verdict</th></tr></thead>
-        <tbody id="playerRows"></tbody>
-      </table>
-    </div>
-    <p class="hint">Positive = more crop supplied than charged troop upkeep; negative = a shortfall. No village production, granary stock, or past deliveries are credited. Own troops and troops in attached own oases are included under their player. An estimate is not proof of sustained feeding or that troops cannot starve before the next arrival.</p>
-    <details>
-      <summary>Show parsed troop groups</summary>
-      <div class="scroll evidence" tabindex="0" role="region" aria-label="Parsed troop evidence">
-        <table><thead><tr><th scope="col">Player</th><th scope="col">Home village</th><th scope="col">Parked at</th><th scope="col">Troops</th><th scope="col">Displayed Consumption / h</th></tr></thead><tbody id="troopRows"></tbody></table>
+    <div class="table-panel">
+      <div class="table-head"><h3>Players</h3><small id="supplyNote" class="market-col">Incoming assumes hourly sends.</small></div>
+      <div class="scroll" tabindex="0" role="region" aria-label="Players and crop balances">
+        <table>
+          <thead><tr><th scope="col">Player</th><th scope="col" class="number">Villages</th><th scope="col" class="number">Troops</th><th scope="col" class="number">Upkeep / h</th><th scope="col" class="number market-col">Incoming / h</th><th scope="col" class="number market-col">Balance / h</th></tr></thead>
+          <tbody id="playerRows"></tbody>
+        </table>
       </div>
-    </details>
-    <details>
-      <summary>Show incoming crop and excluded movements</summary>
-      <p class="hint">The fourth resource is crop. Each visible cargo row is read once. Return legs are not new deliveries; any future repeats shown under a Return heading are also excluded because that text does not safely identify a new incoming leg. The game's Expected total is not an hourly rate.</p>
-      <div class="scroll evidence" tabindex="0" role="region" aria-label="Parsed delivery evidence">
-        <table><thead><tr><th scope="col">Player</th><th scope="col">Sending village</th><th scope="col">Order / delivery</th><th scope="col">Crop</th><th scope="col">Arrival countdown</th><th scope="col">Within window?</th></tr></thead><tbody id="deliveryRows"></tbody></table>
-      </div>
-      <p id="excluded"></p>
-    </details>
-    <div class="actions"><button id="copyReport" type="button" class="secondary" disabled>Copy report</button></div>
-    <p id="copyStatus" class="hint" role="status" aria-live="polite"></p>
-    <details id="reportDetails">
-      <summary>Plain text report / copy manually</summary>
-      <label class="hint" for="reportText">Report with assumptions and warnings</label>
-      <textarea id="reportText" readonly spellcheck="false"></textarea>
-    </details>
-  </section>
-  <section id="sourcesPanel" class="card" aria-labelledby="sourcesTitle" hidden>
-    <h2 id="sourcesTitle">Recurring assumptions by sending village</h2>
-    <p>These are assumptions, not detected trade-route settings. A player can feed from any number of villages; their crop rates are added together.</p>
-    <p class="hint">Crop / cycle defaults to the first upcoming visible transport order from that source. All expanded deliveries within that order are included once, not multiplied again by the 2x / 3x label. Other orders from that village are treated as copies of the same route. If there are several independent routes, enter their combined crop per period. Set crop to 0 to exclude a one-off shipment from recurring estimates.</p>
-    <div class="scroll" tabindex="0" role="region" aria-label="Editable recurring crop assumptions">
-      <table>
-        <thead><tr><th scope="col">Player / sending village</th><th scope="col">Visible evidence</th><th scope="col">Crop / cycle</th><th scope="col">Every (minutes)</th><th scope="col">Review</th></tr></thead>
-        <tbody id="sourceRows"></tbody>
-      </table>
     </div>
-    <div class="actions"><button id="applySources" type="button">Apply source settings</button></div>
   </section>
-  <footer>Pasted data stays in this tab and is not saved or uploaded. No game requests, timers, polling, automatic calculations, or sending. The game link opens only when clicked. Refreshing or closing this page discards the data.</footer>
 </main>
+<dialog id="playerDialog" aria-labelledby="playerTitle">
+  <div class="dialog-head">
+    <div><h2 id="playerTitle"></h2><p id="playerSummary"></p></div>
+    <button id="closePlayer" class="close-button" type="button" aria-label="Close player details" autofocus>&times;</button>
+  </div>
+  <h3>Villages</h3>
+  <div class="scroll" tabindex="0" role="region" aria-label="Player's parked troops by village">
+    <table><thead><tr><th scope="col">Village</th><th scope="col" class="number">Troops</th><th scope="col" class="number">Upkeep / h</th></tr></thead><tbody id="villageRows"></tbody></table>
+  </div>
+  <section id="playerSupply" hidden>
+    <h3>Incoming crop</h3>
+    <p class="hint">Hourly estimate from one order per sending village.</p>
+    <div class="scroll" tabindex="0" role="region" aria-label="Player's crop by sending village">
+      <table><thead><tr><th scope="col">Village</th><th scope="col" class="number">Crop / h</th></tr></thead><tbody id="feedingRows"></tbody></table>
+    </div>
+  </section>
+</dialog>
 <script id="feeding-core">
 'use strict';
 
@@ -211,11 +187,6 @@ const Feeding = (() => {
     }
     const number = Number(value.replace(/[,.' ]/g, ''));
     if (!Number.isSafeInteger(number)) throw new Error(`${label}: number is too large.`);
-    return number;
-  }
-  function minutes(value, label) {
-    const number = Number(value);
-    if (!Number.isInteger(number) || number < 1 || number > 10080) throw new Error(`${label}: enter a whole number of minutes from 1 to 10080.`);
     return number;
   }
   function coords(line) {
@@ -320,10 +291,9 @@ const Feeding = (() => {
     if (!records.size && expected !== 0) throw new Error('Rally Point: no readable troop groups found.');
     if (expected !== null && records.size > expected) throw new Error(`Rally Point: found ${records.size} different groups, more than the displayed ${expected}. Check for mixed captures.`);
     const complete = expected !== null && records.size === expected && !missingContext;
-    if (expected !== null && records.size < expected) warnings.push(`Incomplete Rally Point: read ${records.size} of ${expected} troop groups. Append all remaining pages; balances are withheld.`);
-    if (expected === null) warnings.push('Rally Point group total is missing, so completeness cannot be checked and balances are withheld.');
-    if (missingContext) warnings.push('A Rally Point page is missing its player / village sidebar. Copy each full page; balances are withheld.');
-    if (duplicates) warnings.push(`${duplicates} identical Rally Point group copies were counted only once.`);
+    if (expected !== null && records.size < expected) warnings.push(`Only ${records.size} of ${expected} troop groups copied. Add the remaining Rally Point pages.`);
+    if (expected === null) warnings.push('Troop group total missing. Copy the full Rally Point page.');
+    if (missingContext) warnings.push('Rally Point village not identified. Include the village sidebar.');
     const all = [...records.values()];
     return { context, records: all.filter(record => !record.nature), natureCount: all.filter(record => record.nature).length, expected, complete, duplicates, warnings };
   }
@@ -408,14 +378,9 @@ const Feeding = (() => {
     if (!incomingHeaders.length && !explicitEmpty) throw new Error('Market: no readable incoming movements. Expand the list, or include the explicit zero / no-incoming-deliveries message.');
     if (declaredCount === 0 && incomingHeaders.some(header => header.direction === 'transport from')) throw new Error('Market: incoming count says zero but incoming transports are present. Copy one fresh page.');
     for (const order of orders) {
-      if (!order.complete) warnings.push(`Incomplete market order: ${order.player} / ${order.village} shows ${order.deliveries.length} cargo rows${order.declared === null ? ' with no delivery count' : ` for ${order.declared} deliveries`}. Expand the full order; balances are withheld.`);
+      if (!order.complete) warnings.push(`Expand all deliveries from ${order.player} / ${order.village}${order.declared === null ? '' : ` (${order.deliveries.length} of ${order.declared} copied)`}.`);
     }
     const deliveries = orders.flatMap(order => order.deliveries.map((delivery, index) => ({ ...delivery, player: order.player, village: order.village, order: order.index, delivery: index + 1 })));
-    const untimed = deliveries.filter(delivery => delivery.seconds === null && delivery.crop > 0);
-    if (untimed.length) warnings.push(`${untimed.length} positive-crop rows have no unambiguous arrival countdown. Their crop is included in recurring cycles, but time-window verdicts for those senders are withheld.`);
-    if (!context) warnings.push('Market player / village sidebar is missing. Copy the full page so the destination can be checked; balances are withheld.');
-    const returning = excluded.filter(header => header.direction.startsWith('return ')).length;
-    if (returning) warnings.push(`${returning} returning-merchant groups excluded, including any follow-up repeats inside them. A returning group is not credited as a new incoming delivery.`);
     const sources = new Map();
     for (const order of orders) {
       const id = JSON.stringify([key(order.player), key(order.village)]);
@@ -430,70 +395,60 @@ const Feeding = (() => {
     }
     return { context, orders, deliveries, sources: [...sources.values()], excluded, declaredCount, complete: orders.every(order => order.complete), warnings };
   }
-  function analyse(rally, market, settings = {}, overrides = new Map()) {
-    const mode = settings.mode ?? 'recurring';
-    if (!['recurring', 'window'].includes(mode)) throw new Error('Choose a supported comparison mode.');
-    const period = minutes(settings.periodMinutes ?? 60, 'Period / window');
-    const factor = Number(settings.factor ?? 1);
-    if (![1, 0.5, 0.75].includes(factor)) throw new Error('Choose one of the displayed troop-consumption settings.');
-    const warnings = [...rally.warnings, ...market.warnings];
+  function analyse(rally, market = null) {
+    const warnings = [...rally.warnings, ...(market?.warnings ?? [])];
     let comparisonIssue = '';
-    if (!rally.context || !market.context) comparisonIssue = 'Destination not verified: full player / village sidebars are required. No feeding balances are shown.';
-    else if (rally.context.ambiguousPosition || market.context.ambiguousPosition) comparisonIssue = 'Destination is ambiguous: the sidebar contains multiple villages with the same name at different coordinates. This text does not identify which market is active, so balances are withheld.';
-    else if (!sameVillage(rally.context, market.context)) comparisonIssue = `Different villages: Rally Point is ${contextName(rally.context)}; Marketplace is ${contextName(market.context)}. Totals are shown separately; feeding balances are withheld. Copy both pages from the same diet village.`;
+    if (market) {
+      if (!rally.context || !market.context) comparisonIssue = 'Destination not verified. Copy both full pages, including the village sidebar.';
+      else if (rally.context.ambiguousPosition || market.context.ambiguousPosition) comparisonIssue = 'Destination ambiguous: several villages have the same name. Balance unavailable.';
+      else if (!sameVillage(rally.context, market.context)) comparisonIssue = `Different villages: ${contextName(rally.context)} and ${contextName(market.context)}. Balance unavailable.`;
+    }
     if (comparisonIssue) warnings.unshift(comparisonIssue);
-    const players = new Map(), sourceRates = new Map();
+    const canCompare = Boolean(market && rally.complete && market.complete && !comparisonIssue);
+    const players = new Map();
     function player(name) {
       const id = key(name);
-      if (!players.has(id)) players.set(id, { name, troops: 0, displayedCrop: 0, origins: new Set(), sources: new Set(), estimatedRate: 0, inWindow: 0, inTransit: 0, untimedCrop: 0, needsReview: [] });
+      if (!players.has(id)) players.set(id, {
+        name, troops: 0, requiredRate: 0, suppliedRate: market ? 0 : null, villages: new Map(), sources: []
+      });
       return players.get(id);
     }
     for (const record of rally.records) {
       if (!record.troops && !record.crop) continue;
       const row = player(record.player);
       row.troops = sum([row.troops, record.troops]);
-      row.displayedCrop = sum([row.displayedCrop, record.crop]);
-      row.origins.add(JSON.stringify([key(record.village), record.position]));
+      row.requiredRate = sum([row.requiredRate, record.crop]);
+      const id = JSON.stringify([key(record.village), record.position]);
+      if (!row.villages.has(id)) row.villages.set(id, {
+        name: record.village, position: record.position, troops: 0, crop: 0, locations: new Set()
+      });
+      const village = row.villages.get(id);
+      village.troops = sum([village.troops, record.troops]);
+      village.crop = sum([village.crop, record.crop]);
+      village.locations.add(record.location);
     }
-    for (const source of market.sources) {
-      const override = mode === 'recurring' ? overrides.get(source.id) : undefined;
-      const crop = override ? integer(override.crop, `${source.player} / ${source.village} crop per cycle`) : source.defaultCrop;
-      const interval = override && override.period !== '' ? minutes(override.period, `${source.player} / ${source.village} period`) : period;
-      const rate = crop * 60 / interval;
-      const confirmed = Boolean(override?.confirmed);
-      sourceRates.set(source.id, { crop, interval, rate, confirmed });
+    for (const source of market?.sources ?? []) {
       const row = player(source.player);
-      row.estimatedRate = sum([row.estimatedRate, rate]);
-      row.sources.add(key(source.village));
-      if (source.variants && !confirmed) row.needsReview.push(source.village);
+      row.suppliedRate = sum([row.suppliedRate, source.defaultCrop]);
+      row.sources.push({
+        village: source.village, crop: source.defaultCrop, orders: source.orders.length, varies: source.variants
+      });
     }
-    for (const delivery of market.deliveries) {
-      const row = player(delivery.player);
-      row.inTransit = sum([row.inTransit, delivery.crop]);
-      if (delivery.seconds === null) row.untimedCrop = sum([row.untimedCrop, delivery.crop]);
-      else if (delivery.seconds <= period * 60) row.inWindow = sum([row.inWindow, delivery.crop]);
-    }
-    const rows = [...players.values()].map(row => {
-      const requiredRate = row.displayedCrop * factor;
-      const suppliedRate = mode === 'recurring' ? row.estimatedRate : row.inWindow * 60 / period;
-      let reason = comparisonIssue ? 'Different / unverified destination' : !rally.complete || !market.complete ? 'Incomplete capture' : '';
-      if (!reason && mode === 'recurring' && row.needsReview.length) reason = 'Review differing source orders';
-      if (!reason && mode === 'window' && row.untimedCrop > 0) reason = 'Missing arrival countdowns';
-      const difference = suppliedRate - requiredRate;
-      const balance = reason ? null : Math.abs(difference) < 1e-8 ? 0 : difference;
-      const verdict = reason || (balance === 0 ? 'Balanced' : balance > 0 ? 'Positive' : 'Negative') + (mode === 'recurring' ? ' estimate' : ' in this window');
-      return { ...row, origins: [...row.origins], sources: [...row.sources], requiredRate, suppliedRate, balance, verdict };
-    }).sort((a, b) => (a.balance ?? Infinity) - (b.balance ?? Infinity) || a.name.localeCompare(b.name));
-    if (mode === 'recurring') {
-      for (const row of rows) if (row.needsReview.length) warnings.push(`${row.name}: different orders are visible from ${row.needsReview.join(', ')}. Review the combined crop per cycle and confirm those sources; this player's balance is withheld.`);
-    }
+    const rows = [...players.values()]
+      .filter(row => row.troops || row.requiredRate || row.suppliedRate)
+      .map(row => ({
+        ...row,
+        villages: [...row.villages.values()].map(village => ({ ...village, locations: [...village.locations] }))
+          .sort((a, b) => b.crop - a.crop || a.name.localeCompare(b.name)),
+        balance: canCompare ? row.suppliedRate - row.requiredRate : null
+      }))
+      .sort((a, b) => (canCompare ? a.balance - b.balance : b.requiredRate - a.requiredRate) || a.name.localeCompare(b.name));
     return {
-      mode, period, factor, rows, sourceRates, warnings, comparisonIssue,
+      hasMarket: Boolean(market), rows, warnings, comparisonIssue,
       totals: {
         troops: sum(rows.map(row => row.troops)), needed: sum(rows.map(row => row.requiredRate)),
-        supplied: sum(rows.map(row => row.suppliedRate)), inWindow: sum(rows.map(row => row.inWindow)),
-        inTransit: sum(rows.map(row => row.inTransit)),
-        balance: comparisonIssue || !rally.complete || !market.complete || rows.some(row => row.balance === null) ? null : sum(rows.map(row => row.balance))
+        supplied: market ? sum(rows.map(row => row.suppliedRate)) : null,
+        balance: canCompare ? sum(rows.map(row => row.balance)) : null
       }
     };
   }
@@ -505,7 +460,9 @@ const Feeding = (() => {
 
 const $ = id => document.getElementById(id);
 const fmt = value => new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(value);
-const signed = value => value === null ? 'Withheld' : (value > 0 ? '+' : '') + fmt(value);
+const signed = value => value === null ? '\u2014' : (value > 0 ? '+' : '') + fmt(value);
+const tone = value => value === null || value === 0 ? 'muted' : value < 0 ? 'negative' : 'positive';
+let activeReport = null;
 const node = (tag, text, className = '') => {
   const element = document.createElement(tag);
   if (text !== undefined) element.textContent = text;
@@ -517,185 +474,132 @@ const cell = (row, text, className = '') => {
   row.append(element);
   return element;
 };
-function countdown(seconds) {
-  if (seconds === null) return 'Missing / ambiguous';
-  return `${Math.floor(seconds / 3600)}:${String(Math.floor(seconds / 60) % 60).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
-}
 function clearResults() {
+  if ($('playerDialog').open) $('playerDialog').close();
+  activeReport = null;
   $('results').hidden = true;
-  for (const id of ['playerRows', 'troopRows', 'deliveryRows', 'warnings']) $(id).replaceChildren();
-  $('reportText').value = '';
-  $('copyReport').disabled = true;
-  $('copyStatus').textContent = '';
+  for (const id of ['playerRows', 'villageRows', 'feedingRows', 'warnings']) $(id).replaceChildren();
+  $('playerTitle').textContent = '';
+  $('playerSummary').textContent = '';
 }
-function invalidate(raw = false) {
+function invalidate() {
   clearResults();
-  if (raw) {
-    $('sourceRows').replaceChildren();
-    $('sourcesPanel').hidden = true;
-  } else $('sourcesPanel').hidden = $('mode').value !== 'recurring' || !$('sourceRows').rows.length;
-  $('status').textContent = 'Inputs changed. Click Check feeding or Apply source settings to calculate again.';
+  $('analyse').disabled = !$('rallyPaste').value.trim();
+  $('status').textContent = 'Click Check to update.';
   $('status').dataset.state = '';
+  $('status').hidden = $('analyse').disabled;
 }
-function readOverrides() {
-  return new Map([...$('sourceRows').rows].map(row => [row.dataset.source, {
-    crop: row.querySelector('[data-field="crop"]').value,
-    period: row.querySelector('[data-field="period"]').value,
-    confirmed: row.querySelector('[data-field="confirmed"]')?.checked ?? false
-  }]));
-}
-function renderSources(market, report, overrides) {
-  $('sourceRows').replaceChildren();
-  for (const source of market.sources) {
-    const row = node('tr'), rate = report.sourceRates.get(source.id);
-    row.dataset.source = source.id;
-    const name = cell(row, source.player);
-    name.append(node('small', source.village));
-    const count = source.orders.reduce((total, order) => total + order.deliveries.length, 0);
-    const evidence = cell(row, `${source.orders.length} orders / ${count} cargo rows`);
-    evidence.append(node('small', `Using order #${source.orders[0].index}: ${source.orders[0].deliveries.map(delivery => fmt(delivery.crop)).join(' + ')} crop`));
-    const crop = node('input');
-    crop.type = 'number'; crop.min = '0'; crop.step = '1';
-    crop.value = String(rate.crop); crop.className = 'source-input'; crop.dataset.field = 'crop';
-    crop.setAttribute('aria-label', `${source.player}, ${source.village}: crop per cycle`);
-    cell(row).append(crop);
-    const period = node('input');
-    period.type = 'number'; period.min = '1'; period.max = '10080'; period.step = '1';
-    period.value = overrides.get(source.id)?.period ?? '';
-    period.placeholder = String(report.period); period.className = 'source-input'; period.dataset.field = 'period';
-    period.setAttribute('aria-label', `${source.player}, ${source.village}: minutes per cycle, blank uses ${report.period}`);
-    const periodCell = cell(row);
-    periodCell.append(period, node('small', `Blank = ${report.period} minutes`));
-    const review = cell(row, source.variants ? 'Different orders: verify the combined repeating amount.' : 'Assumed repeating; not verified by this snapshot.', 'review');
-    if (source.variants) {
-      review.classList.add('warning');
-      const label = node('label', undefined, 'check-label'), confirm = node('input');
-      confirm.type = 'checkbox'; confirm.dataset.field = 'confirmed'; confirm.checked = rate.confirmed;
-      label.append(confirm, node('span', 'I confirm this crop / cycle and period'));
-      review.append(label);
-    }
-    if (source.orders.length > 1) review.append(node('small', 'Additional in-flight orders are not added as extra hourly routes.'));
-    $('sourceRows').append(row);
-  }
-  $('sourcesPanel').hidden = report.mode !== 'recurring' || !market.sources.length;
-}
-function renderReport(rally, market, report) {
-  $('context').textContent = `Rally: ${Feeding.contextName(rally.context)}. Market: ${Feeding.contextName(market.context)}.`;
+function renderReport(rally, report) {
+  activeReport = report;
+  $('results').dataset.market = String(report.hasMarket);
+  $('resultsTitle').textContent = rally.context?.village ?? 'Overview';
+  $('playerCount').textContent = `${report.rows.length} ${report.rows.length === 1 ? 'player' : 'players'}`;
   $('warnings').hidden = !report.warnings.length;
-  if (report.warnings.length) {
-    $('warnings').append(node('strong', 'Read before using these figures'));
-    const list = node('ul');
-    for (const warning of report.warnings) list.append(node('li', warning));
-    $('warnings').append(list);
-  }
+  for (const warning of report.warnings) $('warnings').append(node('p', warning));
   $('totalTroops').textContent = fmt(report.totals.troops);
   $('totalNeed').textContent = fmt(report.totals.needed);
-  $('totalSupply').textContent = fmt(report.totals.supplied);
+  $('totalSupply').textContent = report.hasMarket ? fmt(report.totals.supplied) : '\u2014';
   $('totalBalance').textContent = signed(report.totals.balance);
-  $('totalBalance').className = report.totals.balance === null ? 'warning' : report.totals.balance < 0 ? 'negative' : 'positive';
-  $('supplyCaption').textContent = report.mode === 'recurring' ? 'Estimated crop supplied / hour' : 'Window arrivals converted to crop / hour';
-  const method = report.mode === 'recurring'
-    ? `Recurring estimate: sum each source's crop per cycle x 60 / its period in minutes. Default period: ${report.period} minutes. Arrival countdowns do not establish repetition.`
-    : `Visible-arrivals window: count incoming crop due within ${report.period} minutes of the market capture, then divide by ${report.period / 60} hours. Later and untimed cargo is not credited. This is not a recurring trade-route rate.`;
-  $('method').textContent = method;
-  const observed = `${fmt(report.totals.inWindow)} crop has a visible arrival within ${report.period} minutes; ${fmt(report.totals.inTransit)} crop is visible across all incoming orders. ${rally.natureCount} Nature groups ignored. Displayed troop Consumption is charged at ${report.factor * 100}%.`;
-  $('observed').textContent = observed;
-  for (const player of report.rows) {
+  $('totalBalance').className = tone(report.totals.balance);
+  for (const [index, player] of report.rows.entries()) {
     const row = node('tr');
     row.dataset.player = player.name;
-    cell(row, player.name).append(node('small', `${player.sources.length} feeding villages`));
-    cell(row, fmt(player.troops), 'number').append(node('small', `${player.origins.length} home villages`));
-    const upkeep = cell(row, fmt(player.requiredRate), 'number');
-    if (report.factor !== 1) upkeep.append(node('small', `${fmt(player.displayedCrop)} before selected factor`));
-    cell(row, fmt(player.suppliedRate), 'number').append(node('small', `${fmt(player.inWindow)} crop due within window`));
-    const tone = player.balance === null ? 'warning' : player.balance < 0 ? 'negative' : 'positive';
-    cell(row, signed(player.balance), 'number ' + tone);
-    cell(row, player.verdict, tone);
+    row.dataset.index = String(index);
+    const name = node('button', undefined, 'player-name');
+    name.type = 'button';
+    name.setAttribute('aria-haspopup', 'dialog');
+    name.setAttribute('aria-label', `View ${player.name}'s villages`);
+    const avatar = node('span', [...player.name][0].toUpperCase(), 'avatar');
+    avatar.setAttribute('aria-hidden', 'true');
+    name.append(avatar, node('span', player.name, 'name-text'));
+    cell(row).append(name);
+    cell(row, fmt(player.villages.length), 'number muted');
+    cell(row, fmt(player.troops), 'number');
+    cell(row, fmt(player.requiredRate), 'number');
+    cell(row, report.hasMarket ? fmt(player.suppliedRate) : '\u2014', 'number market-col');
+    cell(row, signed(player.balance), 'number market-col ' + tone(player.balance));
     $('playerRows').append(row);
   }
   if (!report.rows.length) {
-    const row = node('tr'), empty = cell(row, 'No non-Nature parked troops or incoming transport sources in these captures.');
-    empty.colSpan = 6; $('playerRows').append(row);
+    const row = node('tr'), empty = cell(row, 'No troops or crop deliveries found.', 'empty');
+    empty.colSpan = report.hasMarket ? 6 : 4;
+    $('playerRows').append(row);
   }
-  for (const record of rally.records) {
-    const row = node('tr');
-    for (const value of [record.player, `${record.village}${record.position ? ' ' + record.position : ''}`, record.location, fmt(record.troops), fmt(record.crop)]) cell(row, value);
-    $('troopRows').append(row);
-  }
-  for (const delivery of market.deliveries) {
-    const row = node('tr');
-    for (const value of [delivery.player, delivery.village, `#${delivery.order} / ${delivery.delivery}`, fmt(delivery.crop), countdown(delivery.seconds), delivery.seconds === null ? 'Unknown' : delivery.seconds <= report.period * 60 ? 'Yes' : 'No']) cell(row, value);
-    $('deliveryRows').append(row);
-  }
-  const excluded = market.excluded.length
-    ? `Excluded ${market.excluded.length} movements: ${market.excluded.map(entry => `${entry.direction} ${entry.village} : ${entry.player}`).join('; ')}.`
-    : 'No outgoing or returning movements were found.';
-  $('excluded').textContent = excluded;
-  const sourceNotes = market.sources.map(source => {
-    const rate = report.sourceRates.get(source.id);
-    return `${source.player} / ${source.village}: ${fmt(rate.crop)} crop every ${rate.interval} minutes = ${fmt(rate.rate)} crop/h${source.variants && !rate.confirmed ? ' (needs review)' : ' (assumed recurring)'}`;
-  });
-  $('reportText').value = [
-    'TRAVIAN FEEDING CHECK - ' + (report.mode === 'recurring' ? 'RECURRING ESTIMATE, NOT VERIFIED ROUTES' : 'VISIBLE ARRIVAL WINDOW, NOT RECURRING'),
-    $('context').textContent, method, observed,
-    ...report.warnings.map(warning => 'WARNING: ' + warning), '',
-    'Player\tParked troops\tCrop needed/h\tCrop supplied/h\tBalance/h\tVerdict',
-    ...report.rows.map(player => [player.name, fmt(player.troops), fmt(player.requiredRate), fmt(player.suppliedRate), signed(player.balance), player.verdict].join('\t')),
-    '', ...(report.mode === 'recurring' ? ['Source assumptions:', ...sourceNotes, ''] : []),
-    excluded, 'Nature, outgoing and returning movements excluded. Village production, granary stock and past deliveries are not credited.'
-  ].join('\n');
-  $('copyReport').disabled = false;
   $('results').hidden = false;
 }
+function openPlayer(index) {
+  const player = activeReport.rows[index];
+  $('playerTitle').textContent = player.name;
+  $('playerSummary').textContent = `${fmt(player.troops)} troops \u00b7 ${fmt(player.requiredRate)} crop / h`;
+  $('villageRows').replaceChildren();
+  $('feedingRows').replaceChildren();
+  for (const village of player.villages) {
+    const row = node('tr'), name = cell(row, village.name);
+    if (village.position) name.append(node('small', village.position));
+    const oases = village.locations.filter(location => location !== 'Village');
+    if (oases.length) name.append(node('small', oases.join(', ')));
+    cell(row, fmt(village.troops), 'number');
+    cell(row, fmt(village.crop), 'number');
+    $('villageRows').append(row);
+  }
+  if (!player.villages.length) {
+    const row = node('tr'), empty = cell(row, 'No parked troops.', 'empty');
+    empty.colSpan = 3; $('villageRows').append(row);
+  }
+  $('playerSupply').hidden = !activeReport.hasMarket;
+  for (const source of player.sources) {
+    const row = node('tr'), name = cell(row, source.village);
+    if (source.varies) {
+      const badge = node('span', 'varies', 'varies');
+      badge.title = 'Shipment amounts differ. The next visible order is used.';
+      name.append(badge);
+    }
+    cell(row, fmt(source.crop), 'number');
+    $('feedingRows').append(row);
+  }
+  if (!player.sources.length && activeReport.hasMarket) {
+    const row = node('tr'), empty = cell(row, 'No incoming crop.', 'empty');
+    empty.colSpan = 2; $('feedingRows').append(row);
+  }
+  $('playerDialog').showModal();
+}
 function checkFeeding() {
-  const overrides = readOverrides();
   clearResults();
+  $('status').hidden = true;
   try {
     const rally = Feeding.parseRally($('rallyPaste').value);
-    const market = Feeding.parseMarket($('marketPaste').value);
-    const report = Feeding.analyse(rally, market, {
-      mode: $('mode').value, periodMinutes: $('periodMinutes').value, factor: $('cropFactor').value
-    }, overrides);
-    if (report.mode === 'recurring') renderSources(market, report, overrides);
-    else $('sourcesPanel').hidden = true;
-    renderReport(rally, market, report);
-    $('status').textContent = report.totals.balance === null
-      ? 'Parsed the captures, but one or more balances are withheld. See the destination / completeness warnings and source review below.'
-      : `Calculated ${report.rows.length} players. ${report.mode === 'recurring' ? 'All feeding rates are estimates under the displayed recurring assumptions.' : 'Balances cover only the visible arrival window.'}`;
-    $('status').dataset.state = report.totals.balance === null ? '' : 'success';
+    const market = $('marketPaste').value.trim() ? Feeding.parseMarket($('marketPaste').value) : null;
+    renderReport(rally, Feeding.analyse(rally, market));
+    $('status').textContent = '';
+    $('status').dataset.state = '';
   } catch (error) {
     clearResults();
     $('status').textContent = error.message;
     $('status').dataset.state = 'error';
+    $('status').hidden = false;
   }
 }
 $('analyse').addEventListener('click', checkFeeding);
-$('applySources').addEventListener('click', checkFeeding);
-for (const id of ['rallyPaste', 'marketPaste']) $(id).addEventListener('input', () => invalidate(true));
-for (const id of ['mode', 'periodMinutes', 'cropFactor']) $(id).addEventListener('input', () => invalidate());
-$('sourceRows').addEventListener('input', () => invalidate());
+for (const id of ['rallyPaste', 'marketPaste']) $(id).addEventListener('input', invalidate);
+$('playerRows').addEventListener('click', event => {
+  const row = event.target.closest('tr[data-index]');
+  if (!row) return;
+  row.querySelector('button').focus({ preventScroll: true });
+  openPlayer(Number(row.dataset.index));
+});
+$('closePlayer').addEventListener('click', () => $('playerDialog').close());
+$('playerDialog').addEventListener('click', event => {
+  if (event.target !== $('playerDialog')) return;
+  const bounds = $('playerDialog').getBoundingClientRect();
+  if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) $('playerDialog').close();
+});
 $('clear').addEventListener('click', () => {
   $('rallyPaste').value = ''; $('marketPaste').value = '';
-  $('mode').value = 'recurring'; $('periodMinutes').value = '60'; $('cropFactor').value = '1';
-  $('sourceRows').replaceChildren(); $('sourcesPanel').hidden = true;
   clearResults();
-  $('status').textContent = 'Cleared. Nothing is processed until you click Check feeding.';
+  $('analyse').disabled = true;
+  $('status').textContent = '';
   $('status').dataset.state = '';
-});
-$('copyReport').addEventListener('click', async () => {
-  if ($('copyReport').disabled) return;
-  const text = $('reportText').value;
-  try {
-    if (!navigator.clipboard?.writeText) throw new Error('Clipboard access is unavailable in this browser.');
-    await navigator.clipboard.writeText(text);
-    $('copyStatus').textContent = 'Copied the report, including its assumptions and warnings.';
-    $('copyStatus').dataset.state = 'success';
-  } catch (error) {
-    $('reportDetails').open = true;
-    $('reportText').focus(); $('reportText').select();
-    $('copyStatus').textContent = `Could not copy automatically: ${error.message} The report is selected below; press Ctrl+C.`;
-    $('copyStatus').dataset.state = 'error';
-  }
+  $('status').hidden = true;
 });
 </script>
 </body>

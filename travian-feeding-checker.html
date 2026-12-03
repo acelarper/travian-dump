@@ -55,6 +55,7 @@ button.secondary:hover{color:var(--text);background:var(--line)}
 .notice{border:1px solid #55462d;border-radius:10px;padding:12px 16px;margin:0 0 16px;background:#241f19}
 .notice p{color:var(--warning);font-size:13px}
 .notice p+p{margin-top:6px}
+.notice button{margin-top:10px;font-size:12px;max-width:100%}
 .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:24px}
 #results[data-market="false"] .stats{grid-template-columns:repeat(2,1fr)}
 .stat{padding:18px 20px;border:1px solid var(--line);border-radius:12px;background:var(--panel);min-width:0}
@@ -195,23 +196,39 @@ const Feeding = (() => {
   }
   function pageContext(lines) {
     const index = lines.findIndex(line => /^Population\s*:/i.test(line));
-    if (index < 2) return null;
-    const player = lines[index - 2], village = lines[index - 1];
-    const positions = new Set();
+    if (index < 1) return null;
+    const villages = [];
     for (let i = index + 1; i < lines.length - 1; i++) {
-      if (key(lines[i]) === key(village) && coords(lines[i + 1])) positions.add(coords(lines[i + 1]));
+      const position = coords(lines[i + 1]);
+      if (position) villages.push({ name: lines[i], position });
     }
+    let own = null;
+    for (let i = 0; i < index; i++) {
+      if (!/\bOwn troops$/i.test(lines[i])) continue;
+      const header = troopHeader(lines, i);
+      if (header?.own) { own = { name: header.village, position: coords(lines[i + 1] ?? '') }; break; }
+    }
+    const chrome = value => !value || value.includes('\t')
+      || /^(?:first page\b.*\blast page|(?:first|previous|next|last) page|No (?:incoming|outgoing) (?:deliveries|transports)\.?|Resources|Arrival|Options|Expected total|\?|per hour(?:send back)?|In \d+:\d{2}:\d{2}(?: at .+)?)$/i.test(value);
+    const label = lines[index - 1], previous = lines[index - 2];
+    if (chrome(label)) return null;
+    // Some clipboard formats omit the village heading but keep the player name.
+    const hasVillage = !chrome(previous);
+    const player = hasVillage ? previous : label;
+    const village = hasVillage ? label : own?.name ?? null;
+    const positions = new Set(villages.filter(entry => village && key(entry.name) === key(village)).map(entry => entry.position));
+    const ownPosition = own && village && key(own.name) === key(village) ? own.position : null;
     return {
-      player, village, position: positions.size === 1 ? [...positions][0] : null,
-      ambiguousPosition: positions.size > 1, footerIndex: index - 2
+      player, village, position: ownPosition ?? (positions.size === 1 ? [...positions][0] : null),
+      ambiguousPosition: !ownPosition && positions.size > 1, villages, footerIndex: index - (hasVillage ? 2 : 1)
     };
   }
   function sameVillage(a, b) {
-    return a && b && key(a.player) === key(b.player) && key(a.village) === key(b.village)
+    return a && b && a.village && b.village && key(a.player) === key(b.player) && key(a.village) === key(b.village)
       && (!a.position || !b.position || a.position === b.position);
   }
   function contextName(context) {
-    return context ? `${context.village}${context.position ? ' ' + context.position : context.ambiguousPosition ? ' (ambiguous coordinates)' : ''} / ${context.player}` : 'village not identified';
+    return context ? `${context.village ?? 'Village not shown'}${context.position ? ' ' + context.position : context.ambiguousPosition ? ' (ambiguous coordinates)' : ''} / ${context.player}` : 'village not identified';
   }
   function troopHeader(lines, index) {
     const line = lines[index];
@@ -269,6 +286,8 @@ const Feeding = (() => {
         if (!consumption && !nature) throw new Error(`Rally Point: missing Consumption for ${player} / ${header.village}. Copy the complete troop group.`);
         const position = block.map(coords).find(Boolean) ?? null;
         if (header.own && header.location === 'Village' && current && position) {
+          if (current.village && key(current.village) !== key(header.village)) throw new Error('Rally Point: Own troops and the sidebar identify different villages.');
+          current.village = header.village;
           current.position = position;
           current.ambiguousPosition = false;
         }
@@ -283,17 +302,20 @@ const Feeding = (() => {
           duplicates++;
         } else records.set(id, record);
       }
-      if (context && current && !sameVillage(context, current)) throw new Error('Rally Point: pasted pages belong to different villages. Append pages from only one village and capture.');
-      if (current) context = current;
+      if (context && current && (key(context.player) !== key(current.player)
+          || context.village && current.village && !sameVillage(context, current))) {
+        throw new Error('Rally Point: pasted pages belong to different villages. Append pages from only one village and capture.');
+      }
+      if (current && (!context?.village || current.village)) context = current;
     }
     if (expectedCounts.size > 1) throw new Error('Rally Point: the total group count changed between pages. Copy all pages from the same capture.');
     const expected = [...expectedCounts][0] ?? null;
     if (!records.size && expected !== 0) throw new Error('Rally Point: no readable troop groups found.');
     if (expected !== null && records.size > expected) throw new Error(`Rally Point: found ${records.size} different groups, more than the displayed ${expected}. Check for mixed captures.`);
-    const complete = expected !== null && records.size === expected && !missingContext;
+    const complete = expected !== null && records.size === expected && !missingContext && Boolean(context?.village);
     if (expected !== null && records.size < expected) warnings.push(`Only ${records.size} of ${expected} troop groups copied. Add the remaining Rally Point pages.`);
     if (expected === null) warnings.push('Troop group total missing. Copy the full Rally Point page.');
-    if (missingContext) warnings.push('Rally Point village not identified. Include the village sidebar.');
+    if (missingContext || !context?.village) warnings.push('Rally Point village not identified. Include the first page and village sidebar.');
     const all = [...records.values()];
     return { context, records: all.filter(record => !record.nature), natureCount: all.filter(record => record.nature).length, expected, complete, duplicates, warnings };
   }
@@ -350,20 +372,55 @@ const Feeding = (() => {
     orders.sort((a, b) => start(a) - start(b) || a.index - b.index);
     const slots = [], events = [], shapes = new Set();
     const shapeOf = order => JSON.stringify([order.declared, order.deliveries.map(delivery => delivery.crop)]);
-    let varies = false;
+    function assignHourlyCopy(event) {
+      const queue = [event], previous = new Map([[event, null]]), visited = new Set();
+      for (let cursor = 0; cursor < queue.length; cursor++) {
+        const current = queue[cursor];
+        const candidates = slots.map(slot => {
+          const cycle = Math.round((current.eta - slot.eta) / hour);
+          return { slot, cycle, distance: Math.abs(current.eta - slot.eta - cycle * hour) };
+        }).filter(candidate => candidate.cycle >= 1 && candidate.distance <= jitter)
+          .sort((a, b) => a.distance - b.distance
+            || Number(a.slot.shape !== current.shape) - Number(b.slot.shape !== current.shape)
+            || a.slot.index - b.slot.index);
+        for (const candidate of candidates) {
+          const id = `${candidate.slot.index}:${candidate.cycle}`;
+          if (visited.has(id)) continue;
+          visited.add(id);
+          const occupied = candidate.slot.copies.get(candidate.cycle);
+          if (occupied) {
+            if (!previous.has(occupied)) {
+              previous.set(occupied, { event: current, target: candidate });
+              queue.push(occupied);
+            }
+            continue;
+          }
+          // One copy per slot per hour. Reassign an ambiguous match rather than
+          // inventing another send when several nearby arrivals shift together.
+          let moving = current, target = candidate;
+          while (moving) {
+            target.slot.copies.set(target.cycle, moving);
+            moving.slot = target.slot;
+            const link = previous.get(moving);
+            if (!link) break;
+            moving = link.event;
+            target = link.target;
+          }
+          return true;
+        }
+      }
+      return false;
+    }
     for (const order of orders) {
       const eta = start(order), shape = shapeOf(order);
       shapes.add(shape);
       if (!Number.isFinite(eta)) continue;
-      const phase = eta % hour;
-      let slot = null, nearest = jitter + 1;
-      for (const candidate of slots) {
-        const delta = Math.abs(candidate.phase - phase), distance = Math.min(delta, hour - delta);
-        if (distance < nearest) { slot = candidate; nearest = distance; }
+      const event = { eta, shape, slot: null };
+      if (!assignHourlyCopy(event)) {
+        event.slot = { index: slots.length, eta, crop: order.crop, shape, copies: new Map() };
+        slots.push(event.slot);
       }
-      if (!slot) { slot = { phase, crop: order.crop, shape }; slots.push(slot); }
-      else if (slot.shape !== shape) varies = true;
-      events.push({ eta, slot });
+      events.push(event);
     }
 
     // Only credit slots observed together in a rolling hour. Sparse orders several
@@ -385,6 +442,7 @@ const Feeding = (() => {
     const selected = slots.filter(slot => observed.has(slot));
     if (!selected.length) selected.push({ crop: orders[0].crop, shape: shapeOf(orders[0]) });
     const perSend = selected.map(slot => slot.crop);
+    const varies = events.some(event => event.shape !== event.slot.shape);
     return {
       perSend, defaultCrop: sum(perSend), variants: varies || shapes.size > new Set(selected.map(slot => slot.shape)).size,
       timingLimited: orders.length > 1 && events.length < orders.length
@@ -440,12 +498,22 @@ const Feeding = (() => {
     }
     return { context, orders, deliveries, sources: [...sources.values()], excluded, declaredCount, complete: orders.every(order => order.complete), warnings };
   }
-  function analyse(rally, market = null) {
+  function analyse(rally, market = null, { confirmMarketVillage = false } = {}) {
     const warnings = [...rally.warnings, ...(market?.warnings ?? [])];
-    let comparisonIssue = '';
+    let comparisonIssue = '', needsMarketConfirmation = false;
     if (market) {
-      if (!rally.context || !market.context) comparisonIssue = 'Destination not verified. Copy both full pages, including the village sidebar.';
+      if (!rally.context?.village || !market.context) comparisonIssue = 'Destination not verified. Copy both full pages, including the village sidebar.';
+      else if (key(rally.context.player) !== key(market.context.player)) comparisonIssue = `Different villages or accounts: ${contextName(rally.context)} and ${contextName(market.context)}. Balance unavailable.`;
       else if (rally.context.ambiguousPosition || market.context.ambiguousPosition) comparisonIssue = 'Destination ambiguous: several villages have the same name. Balance unavailable.';
+      else if (!market.context.village) {
+        const listed = rally.context.position && market.context.villages.some(entry =>
+          key(entry.name) === key(rally.context.village) && entry.position === rally.context.position);
+        if (!listed) comparisonIssue = 'Market village not identified. Copy its full village sidebar.';
+        else if (confirmMarketVillage !== true) {
+          comparisonIssue = 'Marketplace copy omits the active village name.';
+          needsMarketConfirmation = true;
+        }
+      }
       else if (!sameVillage(rally.context, market.context)) comparisonIssue = `Different villages: ${contextName(rally.context)} and ${contextName(market.context)}. Balance unavailable.`;
     }
     if (comparisonIssue) warnings.unshift(comparisonIssue);
@@ -490,7 +558,7 @@ const Feeding = (() => {
       }))
       .sort((a, b) => (canCompare ? a.balance - b.balance : b.requiredRate - a.requiredRate) || a.name.localeCompare(b.name));
     return {
-      hasMarket: Boolean(market), rows, warnings, comparisonIssue,
+      hasMarket: Boolean(market), rows, warnings, comparisonIssue, needsMarketConfirmation,
       totals: {
         troops: sum(rows.map(row => row.troops)), needed: sum(rows.map(row => row.requiredRate)),
         supplied: market ? sum(rows.map(row => row.suppliedRate)) : null,
@@ -509,6 +577,7 @@ const fmt = value => new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }
 const signed = value => value === null ? '\u2014' : (value > 0 ? '+' : '') + fmt(value);
 const tone = value => value === null || value === 0 ? 'muted' : value < 0 ? 'negative' : 'positive';
 let activeReport = null;
+let confirmedMarketVillage = false;
 const node = (tag, text, className = '') => {
   const element = document.createElement(tag);
   if (text !== undefined) element.textContent = text;
@@ -529,6 +598,7 @@ function clearResults() {
   $('playerSummary').textContent = '';
 }
 function invalidate() {
+  confirmedMarketVillage = false;
   clearResults();
   $('analyse').disabled = !$('rallyPaste').value.trim();
   $('status').textContent = 'Click Check to update.';
@@ -542,6 +612,16 @@ function renderReport(rally, report) {
   $('playerCount').textContent = `${report.rows.length} ${report.rows.length === 1 ? 'player' : 'players'}`;
   $('warnings').hidden = !report.warnings.length;
   for (const warning of report.warnings) $('warnings').append(node('p', warning));
+  if (report.needsMarketConfirmation) {
+    const confirm = node('button', `Compare with ${rally.context.village} ${rally.context.position}`);
+    confirm.id = 'confirmMarketVillage';
+    confirm.type = 'button';
+    confirm.addEventListener('click', () => {
+      confirmedMarketVillage = true;
+      checkFeeding();
+    });
+    $('warnings').append(confirm);
+  }
   $('totalTroops').textContent = fmt(report.totals.troops);
   $('totalNeed').textContent = fmt(report.totals.needed);
   $('totalSupply').textContent = report.hasMarket ? fmt(report.totals.supplied) : '\u2014';
@@ -619,10 +699,11 @@ function checkFeeding() {
   try {
     const rally = Feeding.parseRally($('rallyPaste').value);
     const market = $('marketPaste').value.trim() ? Feeding.parseMarket($('marketPaste').value) : null;
-    renderReport(rally, Feeding.analyse(rally, market));
+    renderReport(rally, Feeding.analyse(rally, market, { confirmMarketVillage: confirmedMarketVillage }));
     $('status').textContent = '';
     $('status').dataset.state = '';
   } catch (error) {
+    confirmedMarketVillage = false;
     clearResults();
     $('status').textContent = error.message;
     $('status').dataset.state = 'error';
@@ -644,6 +725,7 @@ $('playerDialog').addEventListener('click', event => {
   if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) $('playerDialog').close();
 });
 $('clear').addEventListener('click', () => {
+  confirmedMarketVillage = false;
   $('rallyPaste').value = ''; $('marketPaste').value = '';
   clearResults();
   $('analyse').disabled = true;

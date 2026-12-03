@@ -214,6 +214,16 @@ textarea::placeholder,input::placeholder{color:var(--faint)}
 .search-results{max-height:185px;overflow:auto;margin-top:8px}
 .search-results button{display:block;width:100%;white-space:normal;text-align:left;font-size:11px;margin-top:4px;padding:7px}
 .below-map{margin-top:26px}
+.holder-summary{margin-top:26px;padding:18px}
+.holder-summary table{min-width:0}
+.holder-summary th,.holder-summary td{padding:8px}
+.holder-summary thead th:not(:first-child),.holder-summary td{text-align:right;font-variant-numeric:tabular-nums}
+.holder-summary tbody th{background:transparent;color:var(--ink);font-size:12px;font-weight:500;white-space:normal}
+.holder-summary td:last-child,.holder-summary tfoot{color:var(--gold);font-weight:700}
+.holder-summary tfoot th,.holder-summary tfoot td{border-top:1px solid var(--line);border-bottom:0}
+.counter-group{display:flex;align-items:center;gap:8px}
+.counter-group-name{overflow-wrap:anywhere;min-width:0}
+@media(max-width:480px){.counter-size-name{display:none}}
 .section-heading{display:flex;justify-content:space-between;gap:15px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
 .section-heading .eyebrow{color:var(--muted);font-size:9px;margin-bottom:5px}
 .artifact-count{font:12px Consolas,monospace;color:var(--gold);padding:5px 9px;border:1px solid #75643f;border-radius:20px}
@@ -321,8 +331,19 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
     <div id="holderLegend" class="holder-legend" aria-label="Artefact holder marks"></div>
   </section>
 
+  <section id="holderSummary" class="card holder-summary" aria-labelledby="groupCountsTitle" hidden>
+    <div class="section-heading"><div><h2 id="groupCountsTitle">Artefacts by group</h2><p class="muted small">All artefacts, regardless of map filters.</p><p id="holderDataNote" class="muted small" hidden></p></div></div>
+    <div class="table-scroll">
+      <table aria-labelledby="groupCountsTitle">
+        <thead><tr><th scope="col">Group</th><th scope="col" aria-label="Small artefacts" title="Small artefacts">S<span class="counter-size-name"> / Small</span></th><th scope="col" aria-label="Big artefacts" title="Big artefacts">B<span class="counter-size-name"> / Big</span></th><th scope="col" aria-label="Unique artefacts" title="Unique artefacts">U<span class="counter-size-name"> / Unique</span></th><th scope="col">Total</th></tr></thead>
+        <tbody id="groupArtifactCounts"></tbody>
+        <tfoot><tr id="groupArtifactTotals"></tr></tfoot>
+      </table>
+    </div>
+  </section>
+
   <section class="below-map" aria-labelledby="overviewTitle">
-    <div class="section-heading"><div><h2 id="overviewTitle">Artefacts</h2><p class="muted small">Expand for nearest allied villages.</p><p id="holderDataNote" class="muted small" hidden></p></div><span id="artifactCount" class="artifact-count">0 artefacts</span></div>
+    <div class="section-heading"><div><h2 id="overviewTitle">Artefacts</h2><p class="muted small">Expand for nearest allied villages.</p></div><span id="artifactCount" class="artifact-count">0 artefacts</span></div>
     <div id="emptyOverview" class="empty"><strong id="emptyMessage">No artefacts added yet.</strong><div class="actions"><button id="emptyReset" type="button" hidden>Reset view</button></div></div>
     <div id="artifactList" class="artifact-list"></div>
   </section>
@@ -1409,7 +1430,7 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
       : ['kaas', 'kaaas'].includes(tagKey(alliance)) ? 'kaas' : 'other';
     const group = alliance === null ? null : !alliance ? world.byGroup.get('unallied')
       : world.groups.find(candidate => candidate.tags.some(tag => tagKey(tag) === tagKey(alliance))) || world.byGroup.get('other');
-    return { player, alliance, source, kind, groupName: group?.name ?? null, ...holderStyles[kind],
+    return { player, alliance, source, kind, groupKey: group?.key ?? null, groupName: group?.name ?? null, ...holderStyles[kind],
       sourceLabel: source === 'capture' ? 'Treasury capture' : source === 'map' ? 'map.sql snapshot' : 'No matching holder data' };
   }
   function holderText(holder) {
@@ -1420,6 +1441,21 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
     if (!holders.length) return '';
     const sources = [...new Set(holders.filter(holder => holder.source !== 'unknown').map(holder => holder.sourceLabel))];
     return sources.length ? `Holder data: ${sources.join(' + ')} (not live).` : 'Holder data unavailable for these coordinates.';
+  }
+  function artefactTotals(world, artefacts) {
+    const empty = () => ({ small: 0, large: 0, unique: 0, total: 0 });
+    const rows = world.groups.map(group => ({ key: group.key, name: group.name, style: group.style, counts: empty() }));
+    const byKey = new Map(rows.map(row => [row.key, row])), totals = empty();
+    const unknown = { key: 'unknown-holder', name: holderStyles.unknown.label,
+      style: { glyph: '?', color: holderStyles.unknown.color }, counts: empty() };
+    for (const artefact of artefacts) {
+      if (!Object.hasOwn(labels, artefact.size)) throw new Error('Cannot count an artefact with an invalid size.');
+      const holder = holderFor(world, artefact), row = byKey.get(holder.groupKey) || unknown;
+      row.counts[artefact.size]++; row.counts.total++;
+      totals[artefact.size]++; totals.total++;
+    }
+    if (unknown.counts.total) rows.push(unknown);
+    return { rows, totals };
   }
   function mapSourceUrl(pageUrl) {
     const url = new URL(pageUrl);
@@ -1492,7 +1528,7 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
         { id: 'preview-6', name: 'Rivals great confusion - demo', size: 'large', x: 42, y: -92 }
       ] };
   }
-  globalThis.ArtifactPreview = Object.freeze({ SERVER, ALLIES, CONFEDERATIONS, SIZE, EDGE, labels, artefactStyles, holderStyles, holderFor, holderText, holderNote, shortArtefactName, makeWorld, readSnapshot, readSql, readArtefacts, readArtifactConfig,
+  globalThis.ArtifactPreview = Object.freeze({ SERVER, ALLIES, CONFEDERATIONS, SIZE, EDGE, labels, artefactStyles, holderStyles, holderFor, holderText, holderNote, artefactTotals, shortArtefactName, makeWorld, readSnapshot, readSql, readArtefacts, readArtifactConfig,
     readConfederations, confederationText, mapSourceUrl, closest, mapLink, wrap, delta, geometry, project, unproject, zoomAt, fitPoints, demoData, distance: shared.distance });
 })();
 </script>
@@ -2027,8 +2063,14 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
       const resolved = this.artefacts.filter(artefact => this.sizes.has(artefact.size)).map(artefact => P.holderFor(this.world, artefact));
       const kinds = new Set(resolved.map(holder => holder.kind));
       const holders = Object.entries(P.holderStyles).filter(([kind]) => kinds.has(kind)).map(([, style]) => style);
+      const summary = P.artefactTotals(this.world, this.artefacts);
       ctx.font = '10px "Segoe UI", sans-serif';
-      const holderNotes = textLines(ctx, P.holderNote(resolved), width - 40);
+      const holderNotes = textLines(ctx, P.holderNote(this.artefacts.map(artefact => P.holderFor(this.world, artefact))), width - 40);
+      ctx.font = '600 10px "Segoe UI", sans-serif';
+      const countRows = summary.rows.filter(row => row.counts.total).map(row => {
+        const names = textLines(ctx, row.name, 110);
+        return { ...row, names, height: names.length * 13 + 7 };
+      });
       const groups = this.world.groups.filter(group => this.layers.has(group.key)
         && group.villages.some(village => !this.alliesOnly || village.allied)).map(group => {
         const tags = this.alliesOnly ? P.ALLIES.filter(tag => group.villages.some(village => village.alliance === tag)) : group.tags;
@@ -2040,8 +2082,9 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
         return { group, names, members, height: names.length * 16 + members.length * 14 + 14 };
       });
       const holderY = 100 + Math.max(1, sizes.length) * 26;
-      const groupY = holderY + (holders.length ? 44 + holders.length * 22 + holderNotes.length * 12 : 0);
-      return { width, sizes, holders, holderNotes, holderY, groups, groupY,
+      const countY = holderY + (holders.length ? 44 + holders.length * 22 : 0);
+      const groupY = countY + (summary.totals.total ? 100 + countRows.reduce((sum, row) => sum + row.height, 0) + holderNotes.length * 12 : 0);
+      return { width, sizes, holders, holderNotes, holderY, countRows, totals: summary.totals, countY, groups, groupY,
         height: groupY + (groups.length ? groups.reduce((sum, row) => sum + row.height, 0) : 20) + 22 };
     }
     drawPngLegend(ctx, legend, height) {
@@ -2071,7 +2114,30 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
           ctx.fillText(`${holder.code} / ${holder.label}`, left + 50, y);
           y += 22;
         }
-        ctx.font = '10px "Segoe UI", sans-serif'; ctx.fillStyle = '#a9bacb';
+      }
+      if (legend.totals.total) {
+        ctx.textAlign = 'left'; ctx.font = '600 13px "Segoe UI", sans-serif'; ctx.fillStyle = '#f0f3f8';
+        ctx.fillText('Artefacts by group', left + 20, legend.countY - 22);
+        ctx.font = '600 10px "Segoe UI", sans-serif'; ctx.fillStyle = '#a9bacb';
+        ctx.fillText('Group', left + 20, legend.countY);
+        const columns = [['small', 'S', 164], ['large', 'B', 192], ['unique', 'U', 220], ['total', 'Total', 260]];
+        ctx.textAlign = 'right';
+        for (const [, label, x] of columns) ctx.fillText(label, left + x, legend.countY);
+        y = legend.countY + 22;
+        const drawCounts = (counts, baseline) => {
+          ctx.textAlign = 'right';
+          for (const [key, , x] of columns) ctx.fillText(String(counts[key]), left + x, baseline);
+        };
+        for (const row of legend.countRows) {
+          ctx.textAlign = 'left'; ctx.fillStyle = row.style.color;
+          row.names.forEach((line, index) => ctx.fillText(line, left + 20, y + index * 13));
+          ctx.fillStyle = '#f0f3f8'; drawCounts(row.counts, y);
+          y += row.height;
+        }
+        ctx.textAlign = 'left'; ctx.fillStyle = '#f3cf7a';
+        ctx.fillText('All artefacts', left + 20, y + 6); drawCounts(legend.totals, y + 6);
+        y += 24; ctx.textAlign = 'left'; ctx.font = '10px "Segoe UI", sans-serif'; ctx.fillStyle = '#a9bacb';
+        ctx.fillText('All artefacts; map filters ignored.', left + 20, y); y += 14;
         for (const line of legend.holderNotes) { ctx.fillText(line, left + 20, y); y += 12; }
       }
       ctx.font = '600 13px "Segoe UI", sans-serif'; ctx.fillStyle = '#f0f3f8';
@@ -2392,6 +2458,23 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
     $('inspector').replaceChildren(tierBadge(artefact.size), heading, holderLine(artefact),
       element('p', 'Distance rings: 10 / 25 / 50 fields'), gameLink(artefact));
   }
+  function groupCounters() {
+    $('holderSummary').hidden = Boolean(configError) || !artefacts.length;
+    if ($('holderSummary').hidden) return;
+    const summary = P.artefactTotals(world, artefacts), fragment = document.createDocumentFragment();
+    const addCounts = (row, counts) => {
+      for (const key of [...Object.keys(P.labels), 'total']) row.append(element('td', fmt(counts[key])));
+    };
+    for (const group of summary.rows) {
+      const row = element('tr'), heading = element('th'), name = element('span', undefined, 'counter-group');
+      row.dataset.groupKey = group.key; heading.scope = 'row';
+      name.append(mark(group), element('span', group.name, 'counter-group-name')); heading.append(name); row.append(heading);
+      addCounts(row, group.counts); fragment.append(row);
+    }
+    $('groupArtifactCounts').replaceChildren(fragment);
+    const total = $('groupArtifactTotals'), heading = element('th', 'All artefacts');
+    heading.scope = 'row'; total.replaceChildren(heading); addCounts(total, summary.totals);
+  }
   function overview() {
     const fragment = document.createDocumentFragment();
     for (let index = 0; index < artefacts.length; index++) {
@@ -2431,6 +2514,7 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
     $('artifactCount').textContent = configError ? 'Invalid data' : `${visible.length === artefacts.length ? artefacts.length : `${visible.length} / ${artefacts.length}`} artefacts`;
     $('holderDataNote').textContent = P.holderNote(artefacts.map(artefact => P.holderFor(world, artefact)));
     $('holderDataNote').hidden = !artefacts.length;
+    groupCounters();
     syncSizeButtons();
     const active = visible.find(artefact => artefact.id === activeId);
     if (active) selectArtefact(active, false);

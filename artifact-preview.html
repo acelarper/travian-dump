@@ -275,7 +275,7 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
       <div class="actions">
         <div class="segmented" role="group" aria-label="Map perspective"><button id="tiltedView" type="button" aria-pressed="true">Tilted</button><button id="flatView" type="button" aria-pressed="false">Flat</button></div>
         <button id="resetMap" type="button" title="Reset zoom, filters and selection. Keep artefacts.">Reset view</button>
-        <button id="downloadPng" type="button" title="Save the current view and filters as a PNG, 4096 pixels on the longest side." disabled>Download PNG (4K)</button>
+        <button id="downloadPng" type="button" title="Save the current view, filters and side legend as a PNG, 4096 pixels on the longest side." disabled>Download PNG (4K)</button>
       </div>
     </div>
     <div class="map-workspace">
@@ -1279,12 +1279,15 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
   }
   function groupStyle(group, index) {
     if (group.kind !== 'confederation') return { shape: 'circle', glyph: '\u25cb',
-      color: group.kind === 'unallied' ? '#738391' : '#9aafbf', code: group.kind === 'unallied' ? '--' : '?', allied: false };
+      color: group.kind === 'unallied' ? '#738391' : '#9aafbf', code: group.kind === 'unallied' ? '--' : '?', allied: false, prominent: false };
     const shapes = ['diamond', 'square', 'triangle', 'hexagon', 'circle', 'plus', 'cross', 'pentagon'];
     const glyphs = ['\u25c7', '\u25a1', '\u25b3', '\u2b21', '\u25cb', '+', '\u00d7', '\u2b20'];
-    const colors = ['#f1cc70', '#72c8ff', '#dfc4f3', '#8ad4c4', '#d5d9ba', '#efb786', '#d8e5f4', '#afc0ef'];
-    return { shape: shapes[index % shapes.length], glyph: glyphs[index % shapes.length], color: colors[index % colors.length],
-      code: String(index + 1), allied: group.villages.some(village => village.allied) };
+    const colors = ['#ffd86b', '#ff6fb7', '#dfc4f3', '#8ad4c4', '#d5d9ba', '#efb786', '#d8e5f4', '#afc0ef'];
+    const allied = group.villages.some(village => village.allied);
+    const kaas = group.tags.some(tag => ['kaas', 'kaaas'].includes(tagKey(tag)));
+    const styleIndex = allied ? 0 : kaas ? 1 : index % shapes.length;
+    return { shape: shapes[styleIndex], glyph: allied ? '\u25c6' : kaas ? '\u25a0' : glyphs[styleIndex], color: colors[styleIndex],
+      code: String(index + 1), allied, prominent: allied || kaas };
   }
   function makeWorld(rows, meta = {}, definitions = CONFEDERATIONS) {
     if (!Array.isArray(rows) || !rows.length || rows.length > SIZE * SIZE) throw new Error('The map must contain at least one valid village.');
@@ -1480,6 +1483,38 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
     }
     if (!['plus', 'cross'].includes(shape)) { ctx.fillStyle = background || '#111f2d'; ctx.fill(); }
     ctx.strokeStyle = color; ctx.lineWidth = 1.4; ctx.stroke();
+  }
+  function villageSymbol(ctx, group, x, y, radius, clustered = false) {
+    const { shape, color, prominent } = group.style;
+    symbol(ctx, shape, x, y, radius, prominent ? '#09121e' : color,
+      prominent ? color : clustered ? '#122131' : color + '33');
+  }
+  function artefactSymbol(ctx, size, x, y, radius = 13, selected = false) {
+    const style = P.artefactStyles[size], outer = selected ? radius : Math.max(1, radius - 2);
+    ctx.beginPath();
+    for (let n = 0; n < 10; n++) {
+      const angle = -Math.PI / 2 + n * Math.PI / 5, r = n % 2 ? outer * 0.55 : outer;
+      const xx = x + Math.cos(angle) * r, yy = y + Math.sin(angle) * r;
+      if (n) ctx.lineTo(xx, yy); else ctx.moveTo(xx, yy);
+    }
+    ctx.closePath(); ctx.fillStyle = style.color; ctx.strokeStyle = '#101a27'; ctx.lineWidth = 2; ctx.fill(); ctx.stroke();
+    if (radius >= 9) {
+      ctx.font = '700 9px Consolas, monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#08121d'; ctx.fillText(style.code, x, y + 3);
+    }
+  }
+  function textLines(ctx, text, width) {
+    const lines = [];
+    let line = '';
+    for (const character of text) {
+      while (line && ctx.measureText(line + character).width > width) {
+        const space = line.lastIndexOf(' ');
+        lines.push((space > 0 ? line.slice(0, space) : line).trim());
+        line = space > 0 ? line.slice(space + 1) : '';
+      }
+      line += character;
+    }
+    if (line.trim()) lines.push(line.trim());
+    return lines;
   }
   class AtlasMap {
     constructor(canvas, world, callbacks = {}) {
@@ -1742,7 +1777,8 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
         } else markers.push({ kind: 'village', group, village, count: 1, x: p.x, y: p.y, wx, wy });
       }
       for (const cell of cells.values()) markers.push({ ...cell, x: cell.sx / cell.count, y: cell.sy / cell.count, wx: cell.wx / cell.count, wy: cell.wy / cell.count });
-      markers.sort((a, b) => Number(a.group.style.allied) - Number(b.group.style.allied) || a.y - b.y);
+      markers.sort((a, b) => Number(a.group.style.prominent) - Number(b.group.style.prominent)
+        || Number(a.group.style.allied) - Number(b.group.style.allied) || a.y - b.y);
       return { markers, visible: visible.size, clustered: cluster };
     }
     overlayBounds() {
@@ -1858,9 +1894,9 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
       this.canvas.dataset.artefacts = String(info.visibleArtefacts);
       this.callbacks.onPaint?.(info);
     }
-    render(ctx, ratio) {
+    render(ctx, ratio, offsetY = 0) {
       const w = this.width, h = this.height, g = P.geometry(this.camera, w, h), hits = [];
-      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      ctx.setTransform(ratio, 0, 0, ratio, 0, offsetY * ratio);
       ctx.clearRect(0, 0, w, h);
       const project = (x, y) => ({ x: g.cx + ((x - this.camera.x) * g.c - (y - this.camera.y) * g.s) * g.scale,
         y: g.cy - ((x - this.camera.x) * g.s + (y - this.camera.y) * g.c) * g.scale * g.tilt });
@@ -1875,25 +1911,25 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
       const candidates = new Map();
       for (const marker of markers) {
         const { group, count, village } = marker;
-        const own = group.style.allied;
+        const prominent = group.style.prominent;
         const focused = this.inspected?.did === village.did && count === 1;
         const lowZoom = this.camera.zoom < 2.2;
-        const radius = lowZoom ? own ? count > 1 ? 3.7 : 2.8 : count > 1 ? 2.5 : 1.5
-          : count > 1 ? clamp(3.2 + Math.log2(count) * 0.8, 4, 8) : own ? 3.7 : 2.5;
+        const radius = lowZoom ? prominent ? count > 1 ? 3.7 : 2.8 : count > 1 ? 2.5 : 1.5
+          : count > 1 ? clamp(3.2 + Math.log2(count) * 0.8, 4, 8) : prominent ? 3.7 : 2.5;
         const lift = this.camera.mode === 'tilted' && !clustered ? clamp(3 + Math.log2(village.population + 1) * 0.6, 3, 10) : 0;
-        ctx.globalAlpha = focused ? 1 : own ? 0.95 : lowZoom ? 0.4 : count > 2 ? 0.68 : 0.44;
+        ctx.globalAlpha = focused || prominent ? 1 : lowZoom ? 0.4 : count > 2 ? 0.68 : 0.44;
         if (lift) {
           ctx.beginPath(); ctx.moveTo(marker.x, marker.y); ctx.lineTo(marker.x, marker.y - lift);
-          ctx.strokeStyle = group.style.color; ctx.lineWidth = own ? 2 : 1; ctx.stroke();
+          ctx.strokeStyle = group.style.color; ctx.lineWidth = prominent ? 2 : 1; ctx.stroke();
           ctx.beginPath(); ctx.ellipse(marker.x + 2, marker.y + 2, radius + 1, 2, 0, 0, Math.PI * 2);
           ctx.fillStyle = '#00000060'; ctx.fill();
         }
         marker.y -= lift;
-        symbol(ctx, group.style.shape, marker.x, marker.y, radius, group.style.color, count > 1 ? '#122131' : group.style.color + '33');
+        villageSymbol(ctx, group, marker.x, marker.y, radius, count > 1);
         ctx.globalAlpha = 1;
         if (count > 1 && !lowZoom) {
           ctx.font = '700 8px "Segoe UI", sans-serif'; ctx.textAlign = 'center';
-          ctx.fillStyle = '#f5f7fb'; ctx.fillText(String(count), marker.x, marker.y + 3);
+          ctx.fillStyle = prominent ? '#08121d' : '#f5f7fb'; ctx.fillText(String(count), marker.x, marker.y + 3);
         }
         if (focused) {
           ctx.beginPath(); ctx.arc(marker.x, marker.y, 10, 0, Math.PI * 2); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke();
@@ -1929,44 +1965,76 @@ td.rank{color:var(--faint);font:11px Consolas,monospace}
       }
       this.compass(ctx, g);
       for (const pin of pins) {
-        const { artefact, x, y } = pin, style = P.artefactStyles[artefact.size], color = style.color;
-        const selected = this.selected?.id === artefact.id;
-        ctx.beginPath();
-        for (let n = 0; n < 10; n++) {
-          const radius = selected ? pin.radius : Math.max(1, pin.radius - 2);
-          const angle = -Math.PI / 2 + n * Math.PI / 5, r = n % 2 ? radius * 0.55 : radius;
-          const xx = x + Math.cos(angle) * r, yy = y + Math.sin(angle) * r;
-          if (n) ctx.lineTo(xx, yy); else ctx.moveTo(xx, yy);
-        }
-        ctx.closePath(); ctx.fillStyle = color; ctx.strokeStyle = '#101a27'; ctx.lineWidth = 2; ctx.fill(); ctx.stroke();
-        if (pin.radius >= 9) {
-          ctx.font = '700 9px Consolas, monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#08121d'; ctx.fillText(style.code, x, y + 3);
-        }
+        artefactSymbol(ctx, pin.artefact.size, pin.x, pin.y, pin.radius, this.selected?.id === pin.artefact.id);
         hits.push(pin);
       }
       return { hits, info: { visible, visibleArtefacts: pins.length, markers: markers.length, clustered, zoom: this.camera.zoom,
         mode: this.camera.mode, camera: { ...this.camera }, scale: g.scale } };
     }
+    pngLegend(ctx) {
+      const width = 280, sizes = Object.keys(P.labels).filter(size => this.sizes.has(size));
+      const groups = this.world.groups.filter(group => this.layers.has(group.key)
+        && group.villages.some(village => !this.alliesOnly || village.allied)).map(group => {
+        const tags = this.alliesOnly ? P.ALLIES.filter(tag => group.villages.some(village => village.alliance === tag)) : group.tags;
+        const detail = tags.length ? tags.join(', ') : group.kind === 'other' ? 'Unassigned alliance tags' : 'Villages without an alliance';
+        ctx.font = '600 12px "Segoe UI", sans-serif';
+        const names = textLines(ctx, group.name, width - 66);
+        ctx.font = '11px "Segoe UI", sans-serif';
+        const members = textLines(ctx, detail, width - 66);
+        return { group, names, members, height: names.length * 16 + members.length * 14 + 14 };
+      });
+      const groupY = 100 + Math.max(1, sizes.length) * 26;
+      return { width, sizes, groups, groupY, height: groupY + (groups.length ? groups.reduce((sum, row) => sum + row.height, 0) : 20) + 22 };
+    }
+    drawPngLegend(ctx, legend, height) {
+      const left = this.width;
+      ctx.fillStyle = '#101b28'; ctx.fillRect(left, 0, legend.width, height);
+      ctx.beginPath(); ctx.moveTo(left, 0); ctx.lineTo(left, height); ctx.strokeStyle = '#2c3e52'; ctx.lineWidth = 1; ctx.stroke();
+      ctx.textAlign = 'left'; ctx.font = '600 16px "Segoe UI", sans-serif'; ctx.fillStyle = '#f0f3f8';
+      ctx.fillText('EU12 artefacts', left + 20, 30);
+      let y = 62;
+      for (const size of legend.sizes) {
+        artefactSymbol(ctx, size, left + 30, y);
+        ctx.textAlign = 'left'; ctx.font = '600 11px "Segoe UI", sans-serif'; ctx.fillStyle = P.artefactStyles[size].color;
+        ctx.fillText(`${P.artefactStyles[size].code} / ${P.labels[size]}`, left + 50, y + 4);
+        y += 26;
+      }
+      if (!legend.sizes.length) {
+        ctx.font = '11px "Segoe UI", sans-serif'; ctx.fillStyle = '#a9bacb';
+        ctx.fillText('No artefact sizes selected', left + 20, y);
+      }
+      ctx.font = '600 13px "Segoe UI", sans-serif'; ctx.fillStyle = '#f0f3f8';
+      ctx.fillText('Village groups', left + 20, legend.groupY - 22);
+      y = legend.groupY;
+      for (const row of legend.groups) {
+        villageSymbol(ctx, row.group, left + 30, y - 4, 6);
+        ctx.font = '600 12px "Segoe UI", sans-serif'; ctx.fillStyle = row.group.style.color;
+        for (const line of row.names) { ctx.fillText(line, left + 46, y); y += 16; }
+        ctx.font = '11px "Segoe UI", sans-serif'; ctx.fillStyle = '#a9bacb';
+        for (const line of row.members) { ctx.fillText(line, left + 46, y); y += 14; }
+        y += 14;
+      }
+      if (!legend.groups.length) {
+        ctx.font = '11px "Segoe UI", sans-serif'; ctx.fillStyle = '#a9bacb';
+        ctx.fillText('No village layers selected', left + 20, y);
+      }
+    }
     async toPng() {
       if (!this.width || !this.height) throw new Error('The map is not ready to export.');
-      const ratio = 4096 / Math.max(this.width, this.height), canvas = document.createElement('canvas');
-      const width = Math.round(this.width * ratio), height = Math.round(this.height * ratio);
-      canvas.width = width; canvas.height = height;
+      const canvas = document.createElement('canvas');
       try {
         const ctx = canvas.getContext('2d');
         if (!ctx) throw new Error('PNG rendering is unavailable in this browser.');
-        this.render(ctx, ratio);
+        const legend = this.pngLegend(ctx), sceneWidth = this.width + legend.width, sceneHeight = Math.max(this.height, legend.height);
+        const ratio = 4096 / Math.max(sceneWidth, sceneHeight), offsetY = (sceneHeight - this.height) / 2;
+        const width = Math.round(sceneWidth * ratio), height = Math.round(sceneHeight * ratio);
+        canvas.width = width; canvas.height = height;
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+        ctx.save(); ctx.beginPath(); ctx.rect(0, offsetY, this.width, this.height); ctx.clip();
+        this.render(ctx, ratio, offsetY); ctx.restore();
         ctx.save(); ctx.globalCompositeOperation = 'destination-over';
-        ctx.fillStyle = '#09121e'; ctx.fillRect(0, 0, this.width, this.height); ctx.restore();
-        ctx.textAlign = 'left'; ctx.font = '600 14px "Segoe UI", sans-serif'; ctx.fillStyle = '#f0f3f8';
-        ctx.fillText('EU12 artefacts', 18, 28);
-        ctx.font = '600 11px "Segoe UI", sans-serif';
-        let x = 18;
-        for (const size of Object.keys(P.labels)) {
-          if (!this.sizes.has(size)) continue;
-          const style = P.artefactStyles[size], text = `${style.code} / ${P.labels[size]}`;
-          ctx.fillStyle = style.color; ctx.fillText(text, x, 51); x += ctx.measureText(text).width + 20;
-        }
+        ctx.fillStyle = '#09121e'; ctx.fillRect(0, 0, sceneWidth, sceneHeight); ctx.restore();
+        this.drawPngLegend(ctx, legend, sceneHeight);
         const blob = await new Promise((resolve, reject) => canvas.toBlob(value => {
           if (value?.type === 'image/png') resolve(value);
           else reject(new Error('The browser could not encode the PNG.'));

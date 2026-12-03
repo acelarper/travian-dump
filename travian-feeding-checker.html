@@ -140,7 +140,7 @@ td small{display:block;font-size:11px;color:var(--dim);margin-top:3px}
       <div class="stat market-col"><span>Balance / h</span><strong id="totalBalance"></strong></div>
     </div>
     <div class="table-panel">
-      <div class="table-head"><h3>Players</h3><small id="supplyNote" class="market-col">Incoming assumes hourly sends.</small></div>
+      <div class="table-head"><h3>Players</h3><small id="supplyNote" class="market-col">Incoming is an estimate; sends are assumed to repeat hourly.</small></div>
       <div class="scroll" tabindex="0" role="region" aria-label="Players and crop balances">
         <table>
           <thead><tr><th scope="col">Player</th><th scope="col" class="number">Villages</th><th scope="col" class="number">Troops</th><th scope="col" class="number">Upkeep / h</th><th scope="col" class="number market-col">Incoming / h</th><th scope="col" class="number market-col">Balance / h</th></tr></thead>
@@ -161,7 +161,7 @@ td small{display:block;font-size:11px;color:var(--dim);margin-top:3px}
   </div>
   <section id="playerSupply" hidden>
     <h3>Incoming crop</h3>
-    <p class="hint">Hourly estimate from one order per sending village.</p>
+    <p class="hint">Different send times seen within an hour add up. Later hourly copies count once.</p>
     <div class="scroll" tabindex="0" role="region" aria-label="Player's crop by sending village">
       <table><thead><tr><th scope="col">Village</th><th scope="col" class="number">Crop / h</th></tr></thead><tbody id="feedingRows"></tbody></table>
     </div>
@@ -343,6 +343,53 @@ const Feeding = (() => {
     if (declared !== null && (declared < 1 || deliveries.length > declared)) throw new Error(`${label}: resource rows do not match the delivery count. Copy one expanded page, not overlapping selections.`);
     return { ...header, index, declared, deliveries, complete: declared !== null && deliveries.length === declared, crop: sum(deliveries.map(delivery => delivery.crop)) };
   }
+  function estimateHourly(orders) {
+    const hour = 3600, jitter = 15;
+    // Compare the same leg of each order. A later leg of a 2x/3x order is not a new send.
+    const start = order => order.deliveries[0].seconds ?? Infinity;
+    orders.sort((a, b) => start(a) - start(b) || a.index - b.index);
+    const slots = [], events = [], shapes = new Set();
+    const shapeOf = order => JSON.stringify([order.declared, order.deliveries.map(delivery => delivery.crop)]);
+    let varies = false;
+    for (const order of orders) {
+      const eta = start(order), shape = shapeOf(order);
+      shapes.add(shape);
+      if (!Number.isFinite(eta)) continue;
+      const phase = eta % hour;
+      let slot = null, nearest = jitter + 1;
+      for (const candidate of slots) {
+        const delta = Math.abs(candidate.phase - phase), distance = Math.min(delta, hour - delta);
+        if (distance < nearest) { slot = candidate; nearest = distance; }
+      }
+      if (!slot) { slot = { phase, crop: order.crop, shape }; slots.push(slot); }
+      else if (slot.shape !== shape) varies = true;
+      events.push({ eta, slot });
+    }
+
+    // Only credit slots observed together in a rolling hour. Sparse orders several
+    // hours apart might be a changed route; they don't establish extra sends per hour.
+    const active = new Map();
+    let left = 0, bestFrom = 0, bestTo = 0, bestCount = 0;
+    for (let right = 0; right < events.length; right++) {
+      const { eta, slot } = events[right];
+      while (eta - events[left].eta >= hour) {
+        const old = events[left++].slot, count = active.get(old);
+        if (count === 1) active.delete(old); else active.set(old, count - 1);
+      }
+      active.set(slot, (active.get(slot) ?? 0) + 1);
+      if (active.size > bestCount) {
+        bestCount = active.size; bestFrom = left; bestTo = right + 1;
+      }
+    }
+    const observed = new Set(events.slice(bestFrom, bestTo).map(event => event.slot));
+    const selected = slots.filter(slot => observed.has(slot));
+    if (!selected.length) selected.push({ crop: orders[0].crop, shape: shapeOf(orders[0]) });
+    const perSend = selected.map(slot => slot.crop);
+    return {
+      perSend, defaultCrop: sum(perSend), variants: varies || shapes.size > new Set(selected.map(slot => slot.shape)).size,
+      timingLimited: orders.length > 1 && events.length < orders.length
+    };
+  }
   function parseMarket(text) {
     if (!text.trim()) throw new Error('Paste the expanded Marketplace page.');
     const lines = linesOf(text), context = pageContext(lines), warnings = [];
@@ -388,10 +435,8 @@ const Feeding = (() => {
       sources.get(id).orders.push(order);
     }
     for (const source of sources.values()) {
-      const next = order => Math.min(...order.deliveries.map(delivery => delivery.seconds ?? Infinity));
-      source.orders.sort((a, b) => next(a) - next(b) || a.index - b.index);
-      source.defaultCrop = source.orders[0].crop;
-      source.variants = new Set(source.orders.map(order => JSON.stringify([order.declared, order.deliveries.map(delivery => delivery.crop)]))).size > 1;
+      Object.assign(source, estimateHourly(source.orders));
+      if (source.timingLimited) warnings.push(`${source.player} / ${source.village}: missing a first arrival time. Can't distinguish all sends; balance unavailable for this player.`);
     }
     return { context, orders, deliveries, sources: [...sources.values()], excluded, declaredCount, complete: orders.every(order => order.complete), warnings };
   }
@@ -431,7 +476,8 @@ const Feeding = (() => {
       const row = player(source.player);
       row.suppliedRate = sum([row.suppliedRate, source.defaultCrop]);
       row.sources.push({
-        village: source.village, crop: source.defaultCrop, orders: source.orders.length, varies: source.variants
+        village: source.village, crop: source.defaultCrop, orders: source.orders.length, varies: source.variants,
+        perSend: source.perSend, timingLimited: source.timingLimited
       });
     }
     const rows = [...players.values()]
@@ -440,7 +486,7 @@ const Feeding = (() => {
         ...row,
         villages: [...row.villages.values()].map(village => ({ ...village, locations: [...village.locations] }))
           .sort((a, b) => b.crop - a.crop || a.name.localeCompare(b.name)),
-        balance: canCompare ? row.suppliedRate - row.requiredRate : null
+        balance: canCompare && !row.sources.some(source => source.timingLimited) ? row.suppliedRate - row.requiredRate : null
       }))
       .sort((a, b) => (canCompare ? a.balance - b.balance : b.requiredRate - a.requiredRate) || a.name.localeCompare(b.name));
     return {
@@ -448,7 +494,7 @@ const Feeding = (() => {
       totals: {
         troops: sum(rows.map(row => row.troops)), needed: sum(rows.map(row => row.requiredRate)),
         supplied: market ? sum(rows.map(row => row.suppliedRate)) : null,
-        balance: canCompare ? sum(rows.map(row => row.balance)) : null
+        balance: canCompare && !market.sources.some(source => source.timingLimited) ? sum(rows.map(row => row.balance)) : null
       }
     };
   }
@@ -551,8 +597,12 @@ function openPlayer(index) {
     const row = node('tr'), name = cell(row, source.village);
     if (source.varies) {
       const badge = node('span', 'varies', 'varies');
-      badge.title = 'Shipment amounts differ. The next visible order is used.';
+      badge.title = 'Shipment amounts differ. The earliest comparable order is used for each counted send time.';
       name.append(badge);
+    }
+    if (source.perSend.length > 1) {
+      const amounts = source.perSend.length <= 4 ? ': ' + source.perSend.map(fmt).join(' + ') : '';
+      name.append(node('small', `${source.perSend.length} sends/h${amounts}`));
     }
     cell(row, fmt(source.crop), 'number');
     $('feedingRows').append(row);

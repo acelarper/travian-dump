@@ -55,7 +55,6 @@ button.secondary:hover{color:var(--text);background:var(--line)}
 .notice{border:1px solid #55462d;border-radius:10px;padding:12px 16px;margin:0 0 16px;background:#241f19}
 .notice p{color:var(--warning);font-size:13px}
 .notice p+p{margin-top:6px}
-.notice button{margin-top:10px;font-size:12px;max-width:100%}
 .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:24px}
 #results[data-market="false"] .stats{grid-template-columns:repeat(2,1fr)}
 .stat{padding:18px 20px;border:1px solid var(--line);border-radius:12px;background:var(--panel);min-width:0}
@@ -498,23 +497,14 @@ const Feeding = (() => {
     }
     return { context, orders, deliveries, sources: [...sources.values()], excluded, declaredCount, complete: orders.every(order => order.complete), warnings };
   }
-  function analyse(rally, market = null, { confirmMarketVillage = false } = {}) {
+  function analyse(rally, market = null) {
     const warnings = [...rally.warnings, ...(market?.warnings ?? [])];
-    let comparisonIssue = '', needsMarketConfirmation = false;
+    let comparisonIssue = '';
     if (market) {
       if (!rally.context?.village || !market.context) comparisonIssue = 'Destination not verified. Copy both full pages, including the village sidebar.';
       else if (key(rally.context.player) !== key(market.context.player)) comparisonIssue = `Different villages or accounts: ${contextName(rally.context)} and ${contextName(market.context)}. Balance unavailable.`;
       else if (rally.context.ambiguousPosition || market.context.ambiguousPosition) comparisonIssue = 'Destination ambiguous: several villages have the same name. Balance unavailable.';
-      else if (!market.context.village) {
-        const listed = rally.context.position && market.context.villages.some(entry =>
-          key(entry.name) === key(rally.context.village) && entry.position === rally.context.position);
-        if (!listed) comparisonIssue = 'Market village not identified. Copy its full village sidebar.';
-        else if (confirmMarketVillage !== true) {
-          comparisonIssue = 'Marketplace copy omits the active village name.';
-          needsMarketConfirmation = true;
-        }
-      }
-      else if (!sameVillage(rally.context, market.context)) comparisonIssue = `Different villages: ${contextName(rally.context)} and ${contextName(market.context)}. Balance unavailable.`;
+      else if (market.context.village && !sameVillage(rally.context, market.context)) comparisonIssue = `Different villages: ${contextName(rally.context)} and ${contextName(market.context)}. Balance unavailable.`;
     }
     if (comparisonIssue) warnings.unshift(comparisonIssue);
     const canCompare = Boolean(market && rally.complete && market.complete && !comparisonIssue);
@@ -558,7 +548,7 @@ const Feeding = (() => {
       }))
       .sort((a, b) => (canCompare ? a.balance - b.balance : b.requiredRate - a.requiredRate) || a.name.localeCompare(b.name));
     return {
-      hasMarket: Boolean(market), rows, warnings, comparisonIssue, needsMarketConfirmation,
+      hasMarket: Boolean(market), rows, warnings, comparisonIssue,
       totals: {
         troops: sum(rows.map(row => row.troops)), needed: sum(rows.map(row => row.requiredRate)),
         supplied: market ? sum(rows.map(row => row.suppliedRate)) : null,
@@ -577,7 +567,6 @@ const fmt = value => new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }
 const signed = value => value === null ? '\u2014' : (value > 0 ? '+' : '') + fmt(value);
 const tone = value => value === null || value === 0 ? 'muted' : value < 0 ? 'negative' : 'positive';
 let activeReport = null;
-let confirmedMarketVillage = false;
 const node = (tag, text, className = '') => {
   const element = document.createElement(tag);
   if (text !== undefined) element.textContent = text;
@@ -598,7 +587,6 @@ function clearResults() {
   $('playerSummary').textContent = '';
 }
 function invalidate() {
-  confirmedMarketVillage = false;
   clearResults();
   $('analyse').disabled = !$('rallyPaste').value.trim();
   $('status').textContent = 'Click Check to update.';
@@ -612,16 +600,6 @@ function renderReport(rally, report) {
   $('playerCount').textContent = `${report.rows.length} ${report.rows.length === 1 ? 'player' : 'players'}`;
   $('warnings').hidden = !report.warnings.length;
   for (const warning of report.warnings) $('warnings').append(node('p', warning));
-  if (report.needsMarketConfirmation) {
-    const confirm = node('button', `Compare with ${rally.context.village} ${rally.context.position}`);
-    confirm.id = 'confirmMarketVillage';
-    confirm.type = 'button';
-    confirm.addEventListener('click', () => {
-      confirmedMarketVillage = true;
-      checkFeeding();
-    });
-    $('warnings').append(confirm);
-  }
   $('totalTroops').textContent = fmt(report.totals.troops);
   $('totalNeed').textContent = fmt(report.totals.needed);
   $('totalSupply').textContent = report.hasMarket ? fmt(report.totals.supplied) : '\u2014';
@@ -699,11 +677,10 @@ function checkFeeding() {
   try {
     const rally = Feeding.parseRally($('rallyPaste').value);
     const market = $('marketPaste').value.trim() ? Feeding.parseMarket($('marketPaste').value) : null;
-    renderReport(rally, Feeding.analyse(rally, market, { confirmMarketVillage: confirmedMarketVillage }));
+    renderReport(rally, Feeding.analyse(rally, market));
     $('status').textContent = '';
     $('status').dataset.state = '';
   } catch (error) {
-    confirmedMarketVillage = false;
     clearResults();
     $('status').textContent = error.message;
     $('status').dataset.state = 'error';
@@ -725,7 +702,6 @@ $('playerDialog').addEventListener('click', event => {
   if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) $('playerDialog').close();
 });
 $('clear').addEventListener('click', () => {
-  confirmedMarketVillage = false;
   $('rallyPaste').value = ''; $('marketPaste').value = '';
   clearResults();
   $('analyse').disabled = true;

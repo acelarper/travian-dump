@@ -3,206 +3,169 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://static.cloudflareinsights.com/beacon.min.js; style-src 'unsafe-inline'; connect-src https://raw.githubusercontent.com/acelarper/travian-dump/main/map.sql https://cloudflareinsights.com/cdn-cgi/rum; img-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://raw.githubusercontent.com/acelarper/travian-dump/main/map.sql; img-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<title>Travian Merchant Calculator</title>
+<title>Travian Merchants</title>
 <style>
 :root{
   color-scheme:dark;
-  --bg:#0d1017;--panel:#151a24;--field:#10151e;--line:#252c3b;
-  --text:#edf0f7;--dim:#939db1;--accent:#a5adff;--good:#6ee7b7;--bad:#fb929d;
+  --bg:#0e1013;--panel:#17191e;--field:#111318;--line:#2b2e36;
+  --text:#edf0f3;--dim:#989ea9;--accent:#b0dfcf;--bad:#f497a3;
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 "Segoe UI",system-ui,sans-serif}
-main{max-width:1000px;margin:auto;padding:40px 28px 48px}
-h1{font-size:30px;font-weight:650;letter-spacing:-.8px;margin:0}
-h2{font-size:18px;font-weight:600;letter-spacing:-.3px;margin:0}
-p{margin:0;color:var(--dim)}
-header{margin-bottom:24px}
-header p{margin-top:5px}
-a{color:var(--accent);text-decoration:none}
-a:hover{text-decoration:underline;text-underline-offset:3px}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px}
-.map-bar,.actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.map-bar{margin-bottom:20px}
-.map-bar strong{font-size:13px;font-weight:500;margin-right:auto}
-.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);font:14px/1.5 "Segoe UI",system-ui,sans-serif}
+main{max-width:860px;margin:auto;padding:48px 24px}
+h1,h2,p{margin:0}
+h1{font-size:25px;font-weight:600;letter-spacing:-.7px}
+header{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:22px}
+header span{font-size:12px;color:var(--dim)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:26px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
 .two{grid-template-columns:repeat(2,minmax(0,1fr))}
 .grid>div{min-width:0}
-.section{margin-top:22px;border-top:1px solid var(--line);padding-top:22px}
-label{display:block;font-size:12px;font-weight:500;color:var(--dim);margin-bottom:7px}
-input,select{width:100%;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--text);padding:10px 12px;font:14px "Segoe UI",system-ui,sans-serif;min-height:42px}
-input::placeholder{color:#707d94}
+.section{margin-top:24px;padding-top:24px;border-top:1px solid var(--line)}
+label{display:block;color:var(--dim);font-size:12px;font-weight:500;margin-bottom:8px}
+label .unit{font-weight:400;opacity:.8}
+input,select,button{font:inherit}
+input:not([type=range]),select{width:100%;min-width:0;height:44px;background:var(--field);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+input::placeholder{color:#777e8a}
 input:focus,select:focus{border-color:var(--accent)}
-input:disabled,select:disabled{opacity:.5}
-fieldset{margin:0;padding:0;border:0;min-width:0}
-button{border:0;border-radius:9px;padding:10px 20px;background:var(--accent);color:#11152b;font:600 14px "Segoe UI",system-ui,sans-serif;cursor:pointer}
-button:hover{background:#b6bdff}
-button:disabled{opacity:.45;cursor:not-allowed}
-button.secondary{padding:9px 12px;background:transparent;color:var(--dim)}
-button.secondary:hover{color:var(--text);background:var(--line)}
-.map-bar button{font-size:12px}
+input[aria-invalid=true]{border-color:var(--bad)}
+input:disabled,select:disabled{opacity:.55}
+fieldset{min-width:0;border:0;padding:0;margin:0}
+button{border:0;border-radius:8px;cursor:pointer;background:var(--accent);color:#14261f;font-weight:600;padding:11px 22px}
+button:hover{filter:brightness(1.08)}
+button:disabled{opacity:.5;cursor:wait}
+button.secondary{padding:9px 10px;background:transparent;color:var(--dim);font-size:12px;font-weight:500}
+button.secondary:hover{background:#24272e;color:var(--text)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-.hint{font-size:12px;color:var(--dim);margin-top:10px;overflow-wrap:anywhere}
-.hint:empty{display:none}
-.suggestion-hint{margin-top:5px;font-size:11px}
-.mode{max-width:290px;margin-bottom:16px}
-.actions{margin-top:24px}
-#status{font-size:13px;flex:1;min-width:190px;overflow-wrap:anywhere}
-[data-state="error"],.negative{color:var(--bad)}
-.positive{color:var(--good)}
-details{margin-top:18px}
-summary{cursor:pointer;color:var(--dim);font-size:13px}
-details[open]>summary{margin-bottom:14px;color:var(--text)}
-.options{display:grid;grid-template-columns:230px 1fr;gap:20px;align-items:end}
-.options p{font-size:12px}
-#results{margin-top:28px}
-.result-head{margin-bottom:18px}
-#routeLabel{overflow-wrap:anywhere;font-size:13px;margin-bottom:6px}
-#verdict{font-size:19px;font-weight:600;letter-spacing:-.3px}
-.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
-.stat{padding:17px;border:1px solid var(--line);border-radius:12px;background:var(--panel);min-width:0}
-.stat span{font-size:12px;color:var(--dim)}
-.stat strong{display:block;font-size:27px;font-weight:600;letter-spacing:-.6px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;margin-top:6px}
-.stat small{display:block;color:var(--dim);font-size:11px;margin-top:3px}
-.working{margin-top:18px}
-.working details:first-child{margin-top:0}
-ol{padding-left:22px;margin:0}
-li{padding:0 0 16px 5px}
-li:last-child{padding-bottom:0}
-li strong{font-weight:600}
-li p{margin-top:4px;font-size:13px}
-.scroll{overflow:auto;border:1px solid var(--line);border-radius:9px}
-table{width:100%;min-width:620px;border-collapse:collapse;font-variant-numeric:tabular-nums}
-th,td{text-align:right;padding:11px 13px;border-bottom:1px solid var(--line);white-space:nowrap}
-th{font-size:11px;font-weight:500;background:#191f2c;color:var(--dim)}
-th:first-child,td:first-child{text-align:left}
-tbody tr:last-child td{border-bottom:0}
-.shortfall td{color:var(--bad)}
-footer{margin-top:24px;color:var(--dim);font-size:11px}
-@media(max-width:680px){
-  main{padding:24px 16px 32px}
-  .panel{padding:18px}
-  .grid,.two{grid-template-columns:1fr}
-  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .stat{padding:14px}
-  .stat strong{font-size:23px}
-  .options{grid-template-columns:1fr;gap:10px}
-  .mode{max-width:none}
-  #status{flex-basis:100%}
-  .map-bar{gap:7px}
+.capacity-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}
+.capacity-head select{width:auto;max-width:100%;height:36px;font-size:12px;padding:6px 10px;background:transparent}
+#tribe{max-width:130px}
+.visually-hidden{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.slider-label{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.slider-label label{margin:0}
+output{color:var(--accent);font-variant-numeric:tabular-nums;font-weight:600}
+input[type=range]{--fill:60%;appearance:none;-webkit-appearance:none;width:100%;height:4px;padding:0;margin:20px 0;background:linear-gradient(to right,var(--accent) var(--fill),#343840 var(--fill));border:0;border-radius:4px;cursor:pointer}
+input[type=range]::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:16px;height:16px;border:3px solid var(--panel);border-radius:50%;background:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+input[type=range]::-moz-range-thumb{width:11px;height:11px;border:3px solid var(--panel);border-radius:50%;background:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.actions{display:flex;align-items:center;gap:10px;margin-top:26px}
+#distanceMode{margin-left:auto}
+.status{font-size:12px;color:var(--bad);margin-top:14px;overflow-wrap:anywhere}
+#mapNotice{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#mapNotice .status{margin-top:10px}
+.target-control{position:relative;min-width:0}
+.target-options{position:absolute;z-index:10;top:calc(100% + 6px);left:0;right:0;max-height:300px;overflow:auto;background:#1a2229;border:1px solid #49675f;border-radius:9px;box-shadow:0 12px 30px #0008}
+.target-option{padding:10px 12px;cursor:pointer;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.target-option:last-child{border-bottom:0}
+.target-option[aria-selected=true],.target-option:hover{background:#263a35}
+.option-name{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.option-name strong{font-size:13px;font-weight:600}
+.coords{white-space:nowrap;font-size:12px;color:var(--accent);font-variant-numeric:tabular-nums}
+.option-owner,.target-count{font-size:11px;color:var(--dim)}
+.option-owner{margin-top:3px}
+.target-count{padding:7px 12px}
+#results{margin-top:22px}
+.result-head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:18px}
+#verdict{font-size:15px;font-weight:600;letter-spacing:-.2px;color:var(--accent)}
+#results[data-state="shortfall"] #verdict{color:var(--bad)}
+#routeDistance{font-size:12px;color:var(--dim);text-align:right;overflow-wrap:anywhere}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.stat{min-width:0}
+.stat span{font-size:11px;color:var(--dim)}
+.stat strong{display:block;font-size:26px;font-weight:550;letter-spacing:-.6px;line-height:1.3;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;margin-top:7px}
+.stat small{display:block;font-size:11px;color:var(--dim);margin-top:5px}
+.timing{display:flex;gap:20px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:16px;margin-top:20px;font-size:12px;color:var(--dim)}
+.timing strong{font-weight:500;color:var(--text);margin-left:5px;font-variant-numeric:tabular-nums}
+@media(max-width:600px){
+  main{padding:26px 16px}
+  .panel{padding:20px}
+  .two{grid-template-columns:1fr;gap:18px}
+  .grid:not(.two){grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+  .wide{grid-column:1/-1}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+  .stat strong{font-size:25px}
+  .capacity-head{gap:8px}
+  .capacity-head select{font-size:11px;padding-left:8px;padding-right:6px}
+  #tribe{max-width:110px}
+  .result-head{align-items:flex-start}
+  .timing{gap:12px 20px}
 }
 </style>
 </head>
 <body>
 <main>
-  <header><h1>Merchants</h1><p>One shipment every hour. Check the route, or find your maximum range.</p></header>
+  <header><h1>Merchants</h1><span>Hourly delivery</span></header>
   <form id="settings" class="panel" novalidate>
-    <div class="map-bar">
-      <strong>EU12 &middot; <a href="https://github.com/acelarper/travian-dump/blob/main/map.sql" target="_blank" rel="noopener noreferrer">GitHub map.sql</a></strong>
-      <button id="loadMap" type="button" class="secondary">Load map</button>
-      <button id="openMap" type="button" class="secondary">Open .sql</button>
-      <button id="cancelMap" type="button" class="secondary" hidden>Cancel</button>
-      <input id="mapFile" type="file" accept=".sql,text/plain" aria-label="Open local map.sql" hidden>
-    </div>
-    <div class="grid two">
-      <div>
-        <label for="fromVillage">From &middot; your player / village</label>
-        <input id="fromVillage" type="text" list="fromChoices" placeholder="Search player, village or (x|y)" autocomplete="off" spellcheck="false" maxlength="2200" aria-describedby="fromHint routeHint">
-        <datalist id="fromChoices"></datalist>
-        <p id="fromHint" class="hint suggestion-hint"></p>
+    <fieldset id="villageFields" class="grid two" disabled aria-busy="true">
+      <div class="target-control">
+        <label for="fromVillage">From</label>
+        <input id="fromVillage" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="fromChoices" placeholder="Loading villages..." autocomplete="off" spellcheck="false" maxlength="2200">
+        <div id="fromChoices" class="target-options" role="listbox" aria-label="Sending villages" hidden></div>
       </div>
-      <div>
-        <label for="toVillage">To &middot; receiving player / village</label>
-        <input id="toVillage" type="text" list="toChoices" placeholder="Search player, village or (x|y)" autocomplete="off" spellcheck="false" maxlength="2200" aria-describedby="toHint routeHint">
-        <datalist id="toChoices"></datalist>
-        <p id="toHint" class="hint suggestion-hint"></p>
+      <div class="target-control">
+        <label for="toVillage">To</label>
+        <input id="toVillage" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="toChoices" placeholder="Loading villages..." autocomplete="off" spellcheck="false" maxlength="2200">
+        <div id="toChoices" class="target-options" role="listbox" aria-label="Receiving villages" hidden></div>
       </div>
-    </div>
-    <p id="routeHint" class="hint">Load the map to search. Coordinates also work without it. Leave both blank for maximum range only.</p>
-    <p id="mapStatus" class="hint" role="status" aria-live="polite"></p>
+    </fieldset>
+    <fieldset id="distanceFields" hidden disabled>
+      <label for="manualDistance">Distance <span class="unit">/ fields</span></label>
+      <input id="manualDistance" type="number" min="0" max="1000000000" step="any" placeholder="Maximum range">
+    </fieldset>
+    <div id="mapNotice" hidden><p id="mapStatus" class="status" role="alert"></p><button id="retryVillages" type="button" class="secondary">Retry</button></div>
 
-    <div class="section">
-      <div class="grid">
-        <div><label for="merchants">Merchants / Marketplace level</label><input id="merchants" type="number" min="0" max="1000000" step="1" value="20" required></div>
-        <div><label for="speed">Actual speed &middot; fields / h</label><input id="speed" type="number" min="0.000001" max="1000000" step="any" value="24" required></div>
-        <div><label for="target">Resources needed / h</label><input id="target" type="number" min="1" max="1000000000000" step="1" value="50000" required></div>
-      </div>
-      <p class="hint">One merchant per Marketplace level. Enter only those dedicated to this route, all initially at home. Use your actual speed, including world and speed bonuses.</p>
+    <div class="grid section">
+      <div><label for="merchants">Merchants <span class="unit">/ market lvl</span></label><input id="merchants" type="number" min="0" max="1000000" step="1" value="20" required></div>
+      <div><label for="speed">Speed <span class="unit">/ fields per h</span></label><input id="speed" type="number" min="0.000001" max="1000000" step="any" value="24" required></div>
+      <div class="wide"><label for="target">Resources <span class="unit">/ h</span></label><input id="target" type="number" min="1" max="1000000000000" step="1" value="50000" required></div>
     </div>
 
     <div class="section">
-      <div class="mode"><label for="capacityMode">Carrying capacity</label><select id="capacityMode">
-        <option value="bonuses">Base capacity + bonuses</option>
-        <option value="final">Enter final in-game capacity</option>
-        <option value="levels">Base capacity + Trade Office level</option>
-      </select></div>
+      <div class="capacity-head">
+        <label for="capacityMode" class="visually-hidden">Capacity method</label>
+        <select id="capacityMode"><option value="levels">Trade Office level</option><option value="bonuses">Trade Office bonus</option><option value="final">Final capacity</option></select>
+        <label for="tribe" class="visually-hidden">Sender tribe</label>
+        <select id="tribe"><option value="1">Romans</option><option value="2">Teutons</option><option value="3" selected>Gauls</option><option value="custom">Custom</option></select>
+      </div>
       <fieldset id="finalFields" hidden disabled>
-        <div class="mode"><label for="finalCapacity">Final resources per merchant</label><input id="finalCapacity" type="number" min="1" max="1000000000000" step="1" value="5985" required></div>
-        <p class="hint">Already includes all bonuses. They will not be added again.</p>
+        <label for="finalCapacity">Resources per merchant</label><input id="finalCapacity" type="number" min="1" max="1000000000000" step="1" value="5985" required>
       </fieldset>
       <fieldset id="bonusFields">
         <div class="grid">
-          <div><label for="baseCapacity">Base resources per merchant</label><input id="baseCapacity" type="number" min="1" max="1000000000" step="1" value="750" required></div>
-          <fieldset id="officeBonusFields"><label for="officeBonus">Trade Office bonus &middot; %</label><input id="officeBonus" type="number" min="0" max="10000" step="0.01" value="320" required></fieldset>
-          <fieldset id="officeLevelFields" hidden disabled>
-            <label for="officeLevel">Trade Office level</label><input id="officeLevel" type="number" min="0" max="20" step="1" value="16" required>
-          </fieldset>
-          <div><label for="allianceBonus">Alliance capacity bonus &middot; %</label><input id="allianceBonus" type="number" min="0" max="10000" step="0.01" value="90" required></div>
+          <div><label for="baseCapacity">Base capacity</label><input id="baseCapacity" type="number" min="1" max="1000000000" step="1" value="750" required></div>
+          <fieldset id="officeBonusFields" hidden disabled><label for="officeBonus">Trade Office <span class="unit">/ %</span></label><input id="officeBonus" type="number" min="0" max="10000" step="0.01" value="320" required></fieldset>
+          <fieldset id="officeLevelFields"><label for="officeLevel">Trade Office <span class="unit">/ lvl</span></label><input id="officeLevel" type="number" min="0" max="20" step="1" value="16" required></fieldset>
+          <div class="wide">
+            <div class="slider-label"><label for="allianceBonus">Alliance bonus</label><output id="allianceValue" for="allianceBonus">90%</output></div>
+            <input id="allianceBonus" type="range" min="0" max="150" step="30" value="90">
+          </div>
         </div>
-        <fieldset id="officeRuleFields" hidden disabled>
-          <div class="mode" style="margin-top:16px;margin-bottom:0"><label for="officePerLevel">Trade Office rule</label><select id="officePerLevel"><option value="20">Standard: +20% per level</option><option value="40">Romans: +40% per level</option></select></div>
-        </fieldset>
-        <p class="hint">The alliance bonus multiplies the capacity after Trade Office. The map does not contain building levels or merchant upgrades.</p>
       </fieldset>
     </div>
-
-    <details>
-      <summary>Manual distance &amp; assumptions</summary>
-      <div class="options">
-        <div><label for="manualDistance">Distance in fields &middot; optional</label><input id="manualDistance" type="number" min="0" max="1000000000" step="any" placeholder="Instead of village selection"></div>
-        <p>Clear both village fields to use a direct distance. EU12 coordinates use a 401 &times; 401 wrapped map; distances are not rounded to whole fields.</p>
-      </div>
-      <p class="hint">No loading delay. A return exactly at departure time is usable. Earlier returns wait until the next hourly slot. Ships, other trades, resource production, stock and storage limits are not modelled.</p>
-      <p class="hint">Standard 1x Gauls: 750 base capacity, 24 fields/h. Enter your world's values. Fractional calculated capacity is conservatively rounded down to whole resources after both bonuses; use final in-game capacity to override.</p>
-      <p class="hint"><a href="https://support.travian.com/en/articles/213-guide-the-marketplace-trading-resources" target="_blank" rel="noopener noreferrer">Marketplace rules</a> &middot; <a href="https://support.travian.com/en/articles/88-alliance-bonuses" target="_blank" rel="noopener noreferrer">Alliance bonuses</a></p>
-    </details>
     <div class="actions">
       <button id="calculate" type="submit">Calculate</button>
       <button id="resetInputs" type="button" class="secondary">Reset</button>
-      <p id="status" role="status" aria-live="polite" hidden></p>
+      <button id="distanceMode" type="button" class="secondary" aria-pressed="false">Use distance</button>
     </div>
+    <p id="status" class="status" role="alert" hidden></p>
   </form>
 
-  <section id="results" aria-labelledby="verdict" hidden>
-    <div class="result-head">
-      <p id="routeLabel"></p>
-      <h2 id="verdict"></h2>
-      <p id="resultNote" class="hint"></p>
-    </div>
+  <section id="results" class="panel" aria-labelledby="verdict" hidden>
+    <div class="result-head"><h2 id="verdict"></h2><span id="routeDistance"></span></div>
     <div class="stats">
-      <div class="stat"><span>Maximum hourly range</span><strong id="maxDistance"></strong><small>fields &middot; merchant limit</small></div>
-      <div class="stat"><span>Needed per shipment</span><strong id="needed"></strong><small>whole merchants</small></div>
-      <div class="stat"><span>Capacity per merchant</span><strong id="capacity"></strong><small>resources</small></div>
-      <div class="stat"><span>Average delivered / h</span><strong id="rate"></strong><small id="minimum"></small></div>
+      <div class="stat"><span>Max distance</span><strong id="maxDistance"></strong><small>fields</small></div>
+      <div class="stat"><span>Merchants / send</span><strong id="needed"></strong><small id="spare"></small></div>
+      <div class="stat"><span>Capacity / merchant</span><strong id="capacity"></strong><small>resources</small></div>
+      <div class="stat"><span>Delivered / h</span><strong id="rate"></strong><small id="minimum"></small></div>
     </div>
-    <div class="panel working">
-      <details id="calculationDetails">
-        <summary>Every calculation &middot; 6 steps</summary>
-        <ol id="steps"></ol>
-      </details>
-      <details id="scheduleDetails">
-        <summary>Hourly departures &amp; merchant availability</summary>
-        <p id="scheduleNote" class="hint" style="margin:0 0 12px"></p>
-        <div class="scroll" tabindex="0" role="region" aria-label="Hourly merchant schedule">
-          <table><thead><tr><th scope="col">Departure</th><th scope="col">At home</th><th scope="col">Sent</th><th scope="col">Resources</th><th scope="col">Back at</th><th scope="col">Reusable at</th></tr></thead><tbody id="scheduleRows"></tbody></table>
-        </div>
-        <p class="hint">Times are hours after the first departure. Every departure uses the same minute. If too few merchants are home, the table sends only those available, with a partial shipment or none.</p>
-      </details>
+    <div class="timing">
+      <span>Round trip<strong id="roundTrip"></strong></span>
+      <span>Fleet needed<strong id="rotation"></strong></span>
+      <span>First delivery<strong id="firstDelivery"></strong></span>
     </div>
   </section>
-  <footer>Calculations stay in your browser. No game requests, sending, autosave or polling. Map loads only on click.<br>Cloudflare Web Analytics records page visits and performance statistics; no form values are added to analytics.</footer>
 </main>
 <script id="travian-core">
 'use strict';
@@ -1076,6 +1039,11 @@ footer{margin-top:24px;color:var(--dim);font-size:11px}
 (() => {
   const shared = globalThis.TravianDefence;
   const MAP_URL = 'https://raw.githubusercontent.com/acelarper/travian-dump/main/map.sql';
+  const MERCHANT_TRIBES = Object.freeze({
+    1: Object.freeze({ name: 'Romans', baseCapacity: 500, speed: 16, officePerLevel: 40 }),
+    2: Object.freeze({ name: 'Teutons', baseCapacity: 1000, speed: 12, officePerLevel: 20 }),
+    3: Object.freeze({ name: 'Gauls', baseCapacity: 750, speed: 24, officePerLevel: 20 })
+  });
   const integer = shared.integer;
   function number(value, min, max, label) {
     if (!Number.isFinite(value) || value < min || value > max) {
@@ -1167,13 +1135,15 @@ footer{margin-top:24px;color:var(--dim);font-size:11px}
       return { distance: number(manualDistance, 0, 1e9, 'Distance'), label: 'Manual distance' };
     }
     if (!from && !to) return { distance: null, label: 'Maximum hourly range' };
-    if (!from || !to) throw new Error('Enter both the sending and receiving village, or leave both blank for maximum range.');
-    const origin = shared.resolveTarget(index, from), destination = shared.resolveTarget(index, to);
-    if (origin.x === destination.x && origin.y === destination.y) throw new Error('Choose two different villages.');
+    if (!from) throw new Error('Choose the sending village.');
+    const origin = shared.resolveTarget(index, from);
     const describe = point => {
       const village = index.find(entry => entry.village.x === point.x && entry.village.y === point.y)?.village;
       return village ? shared.targetLabel(village) : shared.coordText(point);
     };
+    if (!to) return { origin, distance: null, label: `${describe(origin)}: maximum range` };
+    const destination = shared.resolveTarget(index, to);
+    if (origin.x === destination.x && origin.y === destination.y) throw new Error('Choose two different villages.');
     return {
       origin, destination, distance: shared.distance(origin, destination),
       dx: Math.min(Math.abs(origin.x - destination.x), 401 - Math.abs(origin.x - destination.x)),
@@ -1181,7 +1151,7 @@ footer{margin-top:24px;color:var(--dim);font-size:11px}
       label: `${describe(origin)} -> ${describe(destination)}`
     };
   }
-  globalThis.TravianMerchants = Object.freeze({ MAP_URL, carryingCapacity, hourlySlots, calculate, route });
+  globalThis.TravianMerchants = Object.freeze({ MAP_URL, MERCHANT_TRIBES, carryingCapacity, hourlySlots, calculate, route });
 })();
 
 </script>
@@ -1191,207 +1161,286 @@ footer{margin-top:24px;color:var(--dim);font-size:11px}
   const shared = globalThis.TravianDefence, api = globalThis.TravianMerchants;
   const $ = id => document.getElementById(id);
   const fmt = value => value.toLocaleString('en-US', { maximumSignificantDigits: 17 });
-  let index = [], mapController = null;
-  function status(id, text, error = false) {
-    const element = $(id);
-    element.textContent = text;
-    element.dataset.state = error ? 'error' : 'info';
-    element.hidden = !text;
+  let index = [], suggestionIndex = [], villagesByPosition = new Map(), senderId = null, loading = false;
+  let useDistance = false;
+  function status(id, text) {
+    $(id).textContent = text;
+    $(id).hidden = !text;
   }
-  function invalidate() {
-    if (!$('results').hidden) status('status', 'Changed. Click Calculate again.');
-    $('results').hidden = true;
-  }
+  function invalidate() { $('results').hidden = true; }
   function capacityFields() {
     const mode = $('capacityMode').value;
     for (const [id, visible] of [
       ['finalFields', mode === 'final'], ['bonusFields', mode !== 'final'],
-      ['officeBonusFields', mode === 'bonuses'], ['officeLevelFields', mode === 'levels'],
-      ['officeRuleFields', mode === 'levels']
+      ['officeBonusFields', mode === 'bonuses'], ['officeLevelFields', mode === 'levels']
     ]) {
       $(id).hidden = !visible;
       $(id).disabled = !visible;
     }
   }
-  function suggestions(prefix) {
-    const input = $(prefix + 'Village'), list = $(prefix + 'Choices');
-    list.replaceChildren();
-    if (!index.length || !input.value.trim()) { status(prefix + 'Hint', ''); return; }
-    const result = shared.searchTargets(index, input.value, 30);
-    for (const village of result.matches) {
-      const option = document.createElement('option');
-      option.value = shared.targetLabel(village);
-      option.label = village.alliance || 'No alliance';
-      list.append(option);
+  function allianceSlider() {
+    const value = $('allianceBonus').valueAsNumber;
+    $('allianceValue').value = `${value}%`;
+    $('allianceBonus').style.setProperty('--fill', `${value / 150 * 100}%`);
+    $('allianceBonus').setAttribute('aria-valuetext', `${value}%`);
+  }
+  function applyTribe() {
+    const preset = api.MERCHANT_TRIBES[$('tribe').value];
+    $('baseCapacity').value = preset ? preset.baseCapacity : '';
+    $('speed').value = preset ? preset.speed : '';
+  }
+  function inferSender(village) {
+    if (!village) {
+      senderId = null;
+      $('tribe').disabled = false;
+      return;
     }
-    status(prefix + 'Hint', result.count > 30 ? `${fmt(result.count)} matches; showing 30. Keep typing to narrow them down.` : '');
+    if (senderId === village.did) return;
+    senderId = village.did;
+    const preset = api.MERCHANT_TRIBES[village.tribe];
+    $('tribe').value = preset ? String(village.tribe) : 'custom';
+    $('tribe').disabled = Boolean(preset);
+    applyTribe();
+    if (!preset) status('status', 'Enter the merchant capacity and speed for this tribe.');
   }
-  function busy(value, cancellable = false) {
-    $('loadMap').disabled = value;
-    $('openMap').disabled = value;
-    $('mapFile').disabled = value;
-    $('calculate').disabled = value;
-    $('cancelMap').hidden = !value || !cancellable;
-    $('loadMap').textContent = value ? 'Loading...' : index.length ? 'Reload map' : 'Load map';
+  function picker(prefix) {
+    const input = $(prefix + 'Village'), list = $(prefix + 'Choices');
+    let matches = [], active = -1;
+    function hide() {
+      matches = []; active = -1;
+      list.hidden = true;
+      list.replaceChildren();
+      input.setAttribute('aria-expanded', 'false');
+      input.removeAttribute('aria-activedescendant');
+    }
+    function suggest() {
+      hide();
+      const result = shared.searchTargets(suggestionIndex, input.value);
+      matches = result.matches;
+      if (!matches.length) return;
+      for (const [i, village] of matches.entries()) {
+        const option = document.createElement('div'), name = document.createElement('div');
+        const title = document.createElement('strong'), coords = document.createElement('span'), owner = document.createElement('div');
+        option.className = 'target-option';
+        option.id = `${prefix}-option-${i}`;
+        option.dataset.option = String(i);
+        option.setAttribute('role', 'option');
+        option.setAttribute('aria-selected', 'false');
+        name.className = 'option-name';
+        title.textContent = village.name;
+        coords.className = 'coords';
+        coords.textContent = shared.coordText(village);
+        owner.className = 'option-owner';
+        owner.textContent = `${village.player} [${village.alliance}]`;
+        name.append(title, coords); option.append(name, owner); list.append(option);
+      }
+      if (result.count > matches.length) {
+        const count = document.createElement('div');
+        count.className = 'target-count';
+        count.setAttribute('role', 'presentation');
+        count.textContent = `${matches.length} / ${fmt(result.count)} matches`;
+        list.append(count);
+      }
+      list.hidden = false;
+      input.setAttribute('aria-expanded', 'true');
+    }
+    function present(village) {
+      input.value = shared.targetLabel(village);
+      input.setAttribute('aria-invalid', 'false');
+      if (prefix === 'from') inferSender(village);
+      hide();
+    }
+    function commit() {
+      if (!input.value.trim()) {
+        input.setAttribute('aria-invalid', 'false');
+        if (prefix === 'from') inferSender(null);
+        return;
+      }
+      const point = shared.resolveTarget(index, input.value);
+      const village = villagesByPosition.get(`${point.x}|${point.y}`);
+      if (village) present(village);
+      else {
+        input.value = shared.coordText(point);
+        input.setAttribute('aria-invalid', 'false');
+        if (prefix === 'from') inferSender(null);
+        hide();
+      }
+    }
+    function commitWithError() {
+      try { commit(); }
+      catch (error) {
+        input.setAttribute('aria-invalid', 'true');
+        status('status', `${prefix === 'from' ? 'From' : 'To'}: ${error.message}`);
+      }
+    }
+    function pick(i) {
+      const village = matches[i];
+      if (!village) return;
+      status('status', '');
+      invalidate();
+      present(village);
+      input.focus();
+      hide();
+    }
+    input.addEventListener('input', () => {
+      input.setAttribute('aria-invalid', 'false');
+      invalidate();
+      suggest();
+    });
+    input.addEventListener('change', commitWithError);
+    input.addEventListener('focus', suggest);
+    input.addEventListener('blur', hide);
+    input.addEventListener('keydown', event => {
+      if (event.key === 'Escape') { hide(); return; }
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        if (list.hidden) suggest();
+        if (!matches.length) return;
+        event.preventDefault();
+        active = event.key === 'ArrowDown' ? (active + 1) % matches.length
+          : active < 0 ? matches.length - 1 : (active - 1 + matches.length) % matches.length;
+        for (const [i, option] of [...list.querySelectorAll('[role=option]')].entries()) {
+          option.setAttribute('aria-selected', String(i === active));
+        }
+        const option = $(`${prefix}-option-${active}`);
+        input.setAttribute('aria-activedescendant', option.id);
+        option.scrollIntoView({ block: 'nearest' });
+      } else if (event.key === 'Enter') {
+        event.preventDefault();
+        if (active >= 0 || matches.length === 1) pick(active >= 0 ? active : 0);
+        else commitWithError();
+      }
+    });
+    list.addEventListener('pointerdown', event => {
+      if (event.target.closest('[data-option]')) event.preventDefault();
+    });
+    list.addEventListener('click', event => {
+      const option = event.target.closest('[data-option]');
+      if (option) pick(Number(option.dataset.option));
+    });
+    return { hide, suggest, commit };
   }
-  function installMap(text, source) {
-    const villages = shared.parseMapSql(text);
-    const nextIndex = shared.createTargetIndex(villages);
-    index = nextIndex;
-    suggestions('from'); suggestions('to');
-    invalidate();
-    status('mapStatus', `${fmt(villages.length)} villages loaded from ${source}. Daily snapshot, not live game data.`);
+  const fromPicker = picker('from'), toPicker = picker('to');
+  function routeFields() {
+    $('villageFields').hidden = useDistance;
+    $('villageFields').disabled = loading || useDistance;
+    $('distanceFields').hidden = !useDistance;
+    $('distanceFields').disabled = !useDistance;
+    $('distanceMode').textContent = useDistance ? 'Use villages' : 'Use distance';
+    $('distanceMode').setAttribute('aria-pressed', String(useDistance));
+    $('tribe').disabled = !useDistance && senderId !== null && $('tribe').value !== 'custom';
   }
-  $('loadMap').addEventListener('click', async () => {
-    const controller = new AbortController();
-    mapController = controller;
-    busy(true, true);
-    status('mapStatus', 'Loading public map.sql from GitHub...');
+  async function loadVillages() {
+    if (loading) return;
+    loading = true;
+    $('settings').dataset.mapState = 'loading';
+    $('villageFields').setAttribute('aria-busy', 'true');
+    $('mapNotice').hidden = true;
+    $('retryVillages').disabled = true;
+    routeFields();
     try {
       const response = await fetch(api.MAP_URL, {
-        credentials: 'omit', cache: 'no-store', redirect: 'error', signal: controller.signal
+        credentials: 'omit', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(20000)
       });
-      if (!response.ok) throw new Error(`GitHub returned HTTP ${response.status}.`);
-      if (Number(response.headers.get('content-length')) > shared.MAP_LIMIT) throw new Error('Map exceeds the 40 MB limit.');
-      installMap(await response.text(), 'GitHub');
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      if (Number(response.headers.get('content-length')) > shared.MAP_LIMIT) throw new Error('Village data exceeds 40 MB.');
+      const villages = shared.parseMapSql(await response.text());
+      const nextIndex = shared.createTargetIndex(villages);
+      const nextSuggestions = nextIndex.filter(entry => shared.ALLIANCES.includes(entry.village.alliance));
+      index = nextIndex;
+      suggestionIndex = nextSuggestions;
+      villagesByPosition = new Map(villages.map(village => [`${village.x}|${village.y}`, village]));
+      senderId = null;
+      invalidate();
+      $('settings').dataset.mapState = 'ready';
+      for (const [prefix, control] of [['from', fromPicker], ['to', toPicker]]) {
+        if (document.activeElement === $(prefix + 'Village')) control.suggest();
+      }
     } catch (error) {
-      const reason = controller.signal.aborted ? 'Map load cancelled.' : `Map load failed: ${error.message}`;
-      status('mapStatus', `${reason} ${index.length ? 'Previous map kept. ' : ''}You can also open a local .sql file.`, true);
+      console.error('Village search unavailable:', error);
+      $('settings').dataset.mapState = 'error';
+      const reason = /^HTTP \d+$/.test(error.message) ? ` (${error.message})` : error.name === 'TimeoutError' ? ' (timed out)' : '';
+      status('mapStatus', `Village search unavailable${reason}.`);
+      $('mapNotice').hidden = false;
     } finally {
-      mapController = null;
-      busy(false);
+      loading = false;
+      $('villageFields').setAttribute('aria-busy', 'false');
+      $('fromVillage').placeholder = 'Player or village';
+      $('toVillage').placeholder = 'Destination (optional)';
+      $('retryVillages').disabled = false;
+      routeFields();
     }
-  });
-  $('cancelMap').addEventListener('click', () => mapController?.abort());
-  $('openMap').addEventListener('click', () => $('mapFile').click());
-  $('mapFile').addEventListener('change', async () => {
-    const file = $('mapFile').files[0];
-    if (!file) return;
-    busy(true);
-    try {
-      if (file.size > shared.MAP_LIMIT) throw new Error('Map exceeds the 40 MB limit.');
-      installMap(await file.text(), file.name);
-    } catch (error) {
-      status('mapStatus', `Map import failed: ${error.message}${index.length ? ' Previous map kept.' : ''}`, true);
-    } finally {
-      $('mapFile').value = '';
-      busy(false);
-    }
-  });
-  for (const prefix of ['from', 'to']) {
-    $(prefix + 'Village').addEventListener('input', () => suggestions(prefix));
   }
-  $('settings').addEventListener('input', invalidate);
+  $('retryVillages').addEventListener('click', loadVillages);
+  $('distanceMode').addEventListener('click', () => {
+    useDistance = !useDistance;
+    fromPicker.hide(); toPicker.hide();
+    routeFields();
+    status('status', '');
+    if (!useDistance) {
+      try { fromPicker.commit(); }
+      catch (error) { status('status', error.message); }
+    }
+    invalidate();
+  });
+  $('settings').addEventListener('input', () => { invalidate(); status('status', ''); });
   $('settings').addEventListener('change', invalidate);
   $('capacityMode').addEventListener('change', capacityFields);
+  $('allianceBonus').addEventListener('input', allianceSlider);
+  $('tribe').addEventListener('change', () => { senderId = null; status('status', ''); applyTribe(); });
   $('resetInputs').addEventListener('click', () => {
     $('settings').reset();
-    capacityFields();
-    $('results').hidden = true;
-    suggestions('from'); suggestions('to');
-    status('status', index.length ? 'Inputs reset. Loaded map kept.' : '');
+    senderId = null; useDistance = false;
+    $('tribe').disabled = false;
+    $('fromVillage').removeAttribute('aria-invalid');
+    $('toVillage').removeAttribute('aria-invalid');
+    fromPicker.hide(); toPicker.hide();
+    capacityFields(); allianceSlider(); routeFields();
+    invalidate();
+    status('status', '');
   });
-  function addStep(title, paragraphs) {
-    const li = document.createElement('li'), heading = document.createElement('strong');
-    heading.textContent = title;
-    li.append(heading);
-    for (const text of paragraphs) {
-      const p = document.createElement('p');
-      p.textContent = text;
-      li.append(p);
-    }
-    $('steps').append(li);
-  }
-  function show(report, route) {
-    const r = report, c = r.carrying;
-    $('routeLabel').textContent = route.label;
-    $('verdict').textContent = r.meetsTarget
-      ? `${fmt(r.distance)} fields: target met every hour.`
-      : r.maxDistance === null ? 'Not enough merchants, even with no travel.'
-        : `${fmt(r.distance)} fields: the hourly target cannot be sustained.`;
-    $('verdict').className = r.meetsTarget ? 'positive' : 'negative';
-    $('resultNote').textContent = r.meetsTarget
-      ? `Send ${fmt(r.needed)} merchants with ${fmt(r.target)} resources each hour. ${fmt(r.used)} merchants rotate; ${fmt(r.spare)} stay spare. First delivery arrives after ${fmt(r.oneWay)} h.`
-      : `At this distance, a departure can carry as little as ${fmt(r.minimumCargo)} resources. ${fmt(r.requiredFleet)} merchants are needed in rotation; only ${fmt(r.merchants)} are available.`;
+  function show(r) {
+    $('results').dataset.state = r.meetsTarget ? 'ready' : 'shortfall';
+    $('verdict').textContent = r.meetsTarget ? 'Hourly target met' : 'Not enough merchants';
+    $('routeDistance').textContent = r.maxDistance === null && !r.specifiedDistance ? '' : `${fmt(r.distance)} fields`;
     $('maxDistance').textContent = r.maxDistance === null ? 'None' : fmt(r.maxDistance);
     $('needed').textContent = fmt(r.needed);
+    $('spare').textContent = `${fmt(r.spare)} spare`;
     $('capacity').textContent = fmt(r.capacity);
     $('rate').textContent = fmt(r.rate);
-    $('minimum').textContent = `${fmt(r.minimumCargo)} minimum / shipment`;
-    $('steps').replaceChildren();
-    const capacityMath = c.mode === 'final' ? [
-      `C = ${fmt(r.capacity)} resources per merchant, taken directly from the game. No bonuses are applied again.`
-    ] : [
-      ...(c.mode === 'levels' ? [`Trade Office: level ${c.officeLevel} x ${c.officePerLevel}% = +${fmt(c.officeBonus)}%.`] : []),
-      `${fmt(c.base)} x (1 + ${fmt(c.officeBonus)} / 100) = ${fmt(c.afterOffice)} after Trade Office.`,
-      `${fmt(c.afterOffice)} x (1 + ${fmt(c.allianceBonus)} / 100) = ${fmt(c.exact)} after the alliance bonus. C = ${fmt(r.capacity)}.${c.rounded ? ' Rounded down conservatively to whole resources; use final in-game capacity to override.' : ''}`
-    ];
-    addStep('Capacity per merchant', capacityMath);
-    addStep('Minimum merchants per hourly shipment', [
-      `m = ceil(${fmt(r.target)} / ${fmt(r.capacity)}) = ${fmt(r.needed)}. ${fmt(r.needed - 1)} merchants carry only ${fmt((r.needed - 1) * r.capacity)}; ${fmt(r.needed)} can carry ${fmt(r.shipmentCapacity)}.`,
-      `To send exactly ${fmt(r.target)}, load ${fmt(r.needed - 1)} merchants fully and the last with ${fmt(r.lastLoad)}. Do not send extra merchants or assume every merchant must be full.`
-    ]);
-    addStep('Travel and the next usable departure', [
-      `Round-trip time R(d) = 2 x d / ${fmt(r.speed)} hours. One-way time is d / ${fmt(r.speed)}.`,
-      ...(route.origin ? [`Wrapped distance = sqrt(${route.dx}^2 + ${route.dy}^2) = ${fmt(r.distance)} fields on the 401 x 401 map.`] : []),
-      `At d = ${fmt(r.distance)}, R = ${fmt(r.roundTrip)} h. K = max(1, ceil(R / 1 h)) = ${fmt(r.slots)} hourly slots. A merchant waits ${fmt(r.wait)} h after returning. Only one departure per hour is allowed, even at zero distance.`
-    ]);
-    addStep('Maximum sustainable distance', r.maxDistance === null ? [
-      `floor(${fmt(r.merchants)} / ${fmt(r.needed)}) = 0 complete shipment groups. The target is impossible at any distance with this fleet.`
-    ] : [
-      `Available complete groups = floor(${fmt(r.merchants)} / ${fmt(r.needed)}) = ${fmt(r.waves)}. Sustaining every departure needs m x K <= ${fmt(r.merchants)}, so R <= ${fmt(r.waves)} h.`,
-      `d_max = speed x floor(merchants / m) / 2 = ${fmt(r.speed)} x ${fmt(r.waves)} / 2 = ${fmt(r.maxDistance)} fields. This is a travel limit, not a rounding to whole fields.`,
-      `Any greater distance needs at least ${fmt(r.waves + 1)} groups: ${fmt(r.needed)} x ${fmt(r.waves + 1)} = ${fmt(r.needed * (r.waves + 1))} merchants, more than ${fmt(r.merchants)}.`
-    ]);
-    const partialText = r.partialMerchants ? ` + ${fmt(r.partialMerchants)} x ${fmt(r.capacity)} in one partial shipment` : '';
-    addStep('Effective resources per hour at the checked distance', [
-      `The departure pattern repeats every ${fmt(r.slots)} h: ${fmt(r.fullShipments)} full target shipments${r.partialMerchants ? ', one partial shipment' : ''}, and ${fmt(r.slots - r.fullShipments - Number(r.partialMerchants > 0))} empty departures.`,
-      `Cycle cargo = ${fmt(r.fullShipments)} x ${fmt(r.target)}${partialText} = ${fmt(r.cycleCargo)}. Average delivery = ${fmt(r.cycleCargo)} / ${fmt(r.slots)} = ${fmt(r.rate)} resources/h.`,
-      `This counts only merchants actually home at each departure. Arrivals have the same repeating pattern, shifted by the ${fmt(r.oneWay)} h outbound trip; nothing arrives before the first delivery.`
-    ]);
-    addStep('Verify the target at every departure', [
-      r.meetsTarget
-        ? `Every departure has at least ${fmt(r.needed)} merchants available. Each sends ${fmt(r.target)}, so the minimum and average are both ${fmt(r.target)} resources per hourly shipment. The target is met after the initial travel delay.`
-        : `The minimum is ${fmt(r.minimumCargo)} < ${fmt(r.target)} per departure. The average is ${fmt(r.rate)} resources/h, so this route fails. Merchants still on a round trip are never reused.`,
-      ...(r.specifiedDistance && r.maxDistance !== null && r.distance !== r.maxDistance
-        ? [`At the maximum distance ${fmt(r.maxDistance)}, ${fmt(r.waves)} groups of ${fmt(r.needed)} use ${fmt(r.waves * r.needed)} of ${fmt(r.merchants)} merchants. Every group returns after ${fmt(r.waves)} h, giving exactly ${fmt(r.target)} resources/h.`] : [])
-    ]);
-    $('scheduleRows').replaceChildren();
-    for (const row of r.rows) {
-      const tr = document.createElement('tr');
-      if (row.cargo < r.target) tr.className = 'shortfall';
-      for (const value of [`+${fmt(row.hour)} h`, fmt(row.available), fmt(row.sent), fmt(row.cargo),
-        row.sent ? `+${fmt(row.returnAt)} h` : '-', row.sent ? `+${fmt(row.readyAt)} h` : '-']) {
-        const td = document.createElement('td');
-        td.textContent = value;
-        tr.append(td);
-      }
-      $('scheduleRows').append(tr);
-    }
-    $('scheduleNote').textContent = `First ${r.rows.length} departures, starting with all ${fmt(r.merchants)} merchants at home. The average above uses the entire ${fmt(r.slots)}-hour cycle, not just this preview.`;
+    $('minimum').textContent = `Min / send: ${fmt(r.minimumCargo)}`;
+    $('roundTrip').textContent = `${fmt(r.roundTrip)} h`;
+    $('rotation').textContent = `${fmt(r.requiredFleet)} / ${fmt(r.merchants)}`;
+    $('firstDelivery').textContent = r.used ? `${fmt(r.oneWay)} h` : '-';
     $('results').hidden = false;
   }
   $('settings').addEventListener('submit', event => {
     event.preventDefault();
-    $('results').hidden = true;
+    invalidate();
+    status('status', '');
     try {
-      if ($('manualDistance').validity.badInput) throw new Error('Enter a valid distance, or clear the manual distance field.');
-      const direct = $('manualDistance').value.trim() ? $('manualDistance').valueAsNumber : null;
-      const selectedRoute = api.route($('fromVillage').value, $('toVillage').value, direct, index);
+      let selectedRoute;
+      if (useDistance) {
+        if ($('manualDistance').validity.badInput) throw new Error('Enter a valid distance.');
+        const direct = $('manualDistance').value.trim() ? $('manualDistance').valueAsNumber : null;
+        selectedRoute = api.route('', '', direct, index);
+      } else {
+        fromPicker.commit(); toPicker.commit();
+        selectedRoute = api.route($('fromVillage').value, $('toVillage').value, null, index);
+      }
       const input = { capacityMode: $('capacityMode').value, distance: selectedRoute.distance };
       for (const key of ['merchants', 'speed', 'target', 'baseCapacity', 'officeBonus', 'officeLevel',
         'allianceBonus', 'finalCapacity']) input[key] = $(key).valueAsNumber;
-      input.officePerLevel = Number($('officePerLevel').value);
-      show(api.calculate(input), selectedRoute);
-      status('status', '');
+      input.officePerLevel = api.MERCHANT_TRIBES[$('tribe').value]?.officePerLevel ?? 20;
+      show(api.calculate(input));
     } catch (error) {
-      status('status', error.message, true);
+      status('status', error.message);
     }
   });
   capacityFields();
+  allianceSlider();
+  loadVillages();
 })();
 
 </script>
-<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"340927ebc211466b92ab0a2bde9e1496"}'></script>
 </body>
 </html>

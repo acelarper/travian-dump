@@ -54,9 +54,12 @@ legend{margin-bottom:5px}summary{cursor:pointer}
 .ts{display:flex;align-items:center;gap:10px;margin-bottom:10px}.ts input{margin-top:0!important;padding:4px 8px;max-width:65px}
 .hero{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
 .hero-equipment{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+#setup-panel.setup-collapsed #setup-status:not(.error):not(.warn){display:none}
+#speed-artefacts{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}#speed-artefacts>label{max-width:380px}
 .result-views{display:flex;gap:6px;flex-wrap:wrap}.result-views button[aria-pressed=true]{color:var(--green);border-color:#437e70;background:#0e2823}
 .send-order{margin-top:14px}.send-order td:first-child{min-width:145px}.send-order td{overflow-wrap:anywhere}.send-order .route{min-width:150px}.send-order .troops{min-width:210px}
 .send-order tr.with-hero{background:#172722}.hero-flag{color:var(--gold);font-size:11px}.call-choice{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px}
+.artefact-effect{white-space:normal}
 .call-destination{margin-bottom:5px;font-size:11px}.result-hero-choice{display:flex;gap:6px;align-items:center;font-size:11px}.village-filter{flex-wrap:wrap}
 #travco-setup-panel{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}#troop-overview-paste{display:block;min-height:145px;resize:vertical;font-size:12px}#import-travco[aria-expanded=true]{color:var(--green);border-color:#437e70;background:#0e2823}
 .attack-grid{display:grid;grid-template-columns:1.1fr 1fr;gap:18px;margin-top:14px}
@@ -151,6 +154,12 @@ a.send-wait{color:var(--green);text-underline-offset:3px}
         <div class="section-heading"><h3>Hero</h3></div>
         <div id="hero-equipment" class="hero-equipment"></div>
         <label class="check spaced"><input id="hero-only" type="checkbox">Include hero-only options</label>
+        <fieldset id="speed-artefacts">
+          <legend>Speed artefacts</legend>
+          <label>Account-wide<select id="account-speed-artefact"><option value="1">None</option><option value="1.5">Large: +50% speed (1.5x)</option><option value="2">Unique: +100% speed (2x)</option></select></label>
+          <details class="spaced"><summary>Small: +100% speed in its village (2x)</summary><div id="village-speed-artefacts" class="checks spaced"></div></details>
+          <p class="muted spaced">Select only active artefacts. Small overrides account-wide; they do not stack. No hero needed.</p>
+        </fieldset>
         <div class="actions"><button id="setup-collapse-bottom" type="button" class="small" aria-expanded="true" aria-controls="manual-panel">Minimize setup</button></div>
       </div>
     </div>
@@ -236,8 +245,8 @@ a.send-wait{color:var(--green);text-underline-offset:3px}
     message.hidden = false; message.classList.add('error');
     return;
   }
-  const {SERVER,TRIBES,HERO_ITEMS,parseMapSql,playersFromMap,createTargetIndex,searchTargets,resolveTarget,targetLabel,normalizeClockTime,parseUTC,formatUTC,formatClock,parseTravcoDefenceCalls,makeProfile,buildPlan,buildCallPlans,availablePlanGroups,restoreSetup,restoreVillageOverview,MAP_LIMIT,integer,isoTime,formatDay,coordText,validateSettings} = globalThis.TravianDefence;
-  if (!HERO_ITEMS || !buildCallPlans || !restoreVillageOverview) {
+  const {SERVER,TRIBES,HERO_ITEMS,SETUP_VERSION,parseMapSql,playersFromMap,createTargetIndex,searchTargets,resolveTarget,targetLabel,normalizeClockTime,parseUTC,formatUTC,formatClock,parseTravcoDefenceCalls,makeProfile,validateProfile,buildPlan,buildCallPlans,availablePlanGroups,restoreSetup,restoreVillageOverview,MAP_LIMIT,integer,isoTime,formatDay,coordText,validateSettings} = globalThis.TravianDefence;
+  if (!HERO_ITEMS || !buildCallPlans || !restoreVillageOverview || SETUP_VERSION !== 9) {
     const message = document.getElementById('map-status');
     message.textContent = 'Update travian-planner-core.js beside this page to use the latest defence planner.';
     message.hidden = false; message.classList.add('error');
@@ -439,6 +448,7 @@ a.send-wait{color:var(--green);text-underline-offset:3px}
     $('setup-summary').textContent = player ? `${player.name} - ${profile.villages.filter(v => v.enabled).length} anvils / ${player.villages.length} villages` : '';
     $('setup-summary').hidden = !player || !setupCollapsed;
     $('manual-panel').hidden = setupCollapsed && !!player;
+    $('setup-panel').classList.toggle('setup-collapsed',$('manual-panel').hidden);
     for (const id of ['setup-collapse','setup-collapse-bottom']) {
       $(id).setAttribute('aria-expanded',String(!$('manual-panel').hidden));
       $(id).textContent = $('manual-panel').hidden ? 'Expand setup' : 'Minimize setup';
@@ -479,8 +489,28 @@ a.send-wait{color:var(--green);text-underline-offset:3px}
       </article>`;
     }).join('');
     $('hero-panel').hidden = false;
-    renderHero();
+    renderHero(); renderSpeedArtefacts();
   }
+  function renderSpeedArtefacts() {
+    const profile = currentProfile();
+    if (!profile) return;
+    $('account-speed-artefact').value = profile.speedArtefacts.account;
+    $('village-speed-artefacts').innerHTML = currentPlayer().villages.map(village =>
+      `<label class="chip"><input type="checkbox" data-speed-artefact-village="${village.did}"${profile.speedArtefacts.villages.includes(village.did) ? ' checked' : ''}>${escape(village.name)} ${coordText(village)}</label>`
+    ).join('');
+  }
+  function changeSpeedArtefacts() {
+    const profile = currentProfile();
+    if (!profile) return;
+    try {
+      const next = {...profile,speedArtefacts:{account:Number($('account-speed-artefact').value),
+        villages:[...$('village-speed-artefacts').querySelectorAll('input:checked')].map(input => Number(input.dataset.speedArtefactVillage))}};
+      validateProfile(next,villages);
+      profiles.set(selectedId,next); invalidate(); status('setup-status',''); saveBrowserSetup();
+    } catch (error) { renderSpeedArtefacts(); status('setup-status',error.message,true); }
+  }
+  $('account-speed-artefact').addEventListener('change',changeSpeedArtefacts);
+  $('village-speed-artefacts').addEventListener('change',changeSpeedArtefacts);
   function renderHero() {
     const profile = currentProfile();
     if (!profile) return;
@@ -494,14 +524,15 @@ a.send-wait{color:var(--green);text-underline-offset:3px}
     const nextPlayers = playersFromMap(parsed), nextProfiles = new Map();
     let discarded = 0;
     for (const player of nextPlayers) {
-      const fresh = makeProfile(player), old = profiles.get(player.id);
+      const fresh = makeProfile(player), old = profiles.get(player.id), retained = new Set();
       if (old) {
         for (const config of old.villages) {
           const index = fresh.villages.findIndex(v => v.did === config.did && v.tribe === config.tribe && v.x === config.x && v.y === config.y);
-          if (index >= 0) fresh.villages[index] = config;
+          if (index >= 0) { fresh.villages[index] = config; retained.add(config.did); }
           else if (config.enabled) discarded++;
         }
         fresh.hero = {...old.hero};
+        fresh.speedArtefacts = {account:old.speedArtefacts.account,villages:old.speedArtefacts.villages.filter(did => retained.has(did))};
       }
       nextProfiles.set(player.id,fresh);
     }
@@ -542,7 +573,7 @@ a.send-wait{color:var(--green);text-underline-offset:3px}
       status('map-status',cancelled ? 'Loading cancelled.' : location.protocol === 'file:'
         ? 'Open this page through localhost. Your browser blocks automatic map.sql reads from file://.'
         : `Map load failed: ${error.message}. Reload the page to try again.`,!cancelled);
-      if (browserStorageReady && browserSetupValue && browserSetupValue !== BROWSER_SETUP_OFF) {
+      if (browserStorageReady && browserSetupValue !== null && browserSetupValue !== BROWSER_SETUP_OFF) {
         status('browser-storage-status','Saved setup kept on this device. It will be restored after map.sql loads.',true);
       }
     } finally { fetchController = null; setMapBusy(false); }
@@ -733,8 +764,8 @@ a.send-wait{color:var(--green);text-underline-offset:3px}
     return validateSettings({buffer:$('buffer-seconds').valueAsNumber});
   }
   function setupValue() {
-    const saved = restoreSetup({version:8,server:SERVER,profile:currentProfile(),settings:defenceSettings()},villages);
-    return {version:8,server:SERVER,savedAt:new Date().toISOString(),...saved};
+    const saved = restoreSetup({version:SETUP_VERSION,server:SERVER,profile:currentProfile(),settings:defenceSettings()},villages);
+    return {version:SETUP_VERSION,server:SERVER,savedAt:new Date().toISOString(),...saved};
   }
   function pauseBrowserSaving() {
     browserStorageReady = false; $('remember-setup').checked = false;
@@ -746,7 +777,7 @@ a.send-wait{color:var(--green);text-underline-offset:3px}
       browserStorageReady = true;
       $('remember-setup').checked = browserSetupValue !== BROWSER_SETUP_OFF;
       status('browser-storage-status',browserSetupValue === BROWSER_SETUP_OFF ? 'Browser saving is off.'
-        : browserSetupValue ? 'Waiting for map.sql to check the saved setup.' : 'Select an account to save its setup on this device.');
+        : browserSetupValue !== null ? 'Waiting for map.sql to check the saved setup.' : 'Select an account to save its setup on this device.');
     } catch (error) {
       $('remember-setup').checked = false;
       status('browser-storage-status',`Browser storage unavailable: ${error.message} Use Export to keep a backup.`,true);
@@ -776,7 +807,7 @@ a.send-wait{color:var(--green);text-underline-offset:3px}
   function restoreBrowserSetup() {
     if (!browserRestorePending) return;
     browserRestorePending = false;
-    if (!browserStorageReady || !$('remember-setup').checked || !browserSetupValue) return;
+    if (!browserStorageReady || !$('remember-setup').checked || browserSetupValue === null) return;
     try {
       if (browserSetupValue.length > MAP_LIMIT) throw new Error('Stored setup exceeds 40 MB.');
       const value = JSON.parse(browserSetupValue), saved = restoreSetup(value,villages,{reconcile:true});
@@ -789,7 +820,7 @@ a.send-wait{color:var(--green);text-underline-offset:3px}
         removed ? `${removed} lost or missing ${removed === 1 ? 'village removed' : 'villages removed'}.` : '',
         reset ? `${reset} changed ${reset === 1 ? 'village reset' : 'villages reset'}; review settings.` : ''
       ].filter(Boolean).join(' ');
-      if (added || removed || reset || value.version !== 8) saveBrowserSetup(message);
+      if (added || removed || reset || value.version !== SETUP_VERSION) saveBrowserSetup(message);
       else status('browser-storage-status',message);
     } catch (error) {
       browserStorageReady = false; $('remember-setup').checked = false;
@@ -882,6 +913,7 @@ a.send-wait{color:var(--green);text-underline-offset:3px}
     return `${days ? days+'d ' : ''}${String(hours).padStart(2,'0')}:${String(minutes).padStart(2,'0')}:${String(secs).padStart(2,'0')}`;
   }
   const armyDetail = option => option.load.requiredIds.length ? option.load.detail : '';
+  const artefactText = multiplier => `Speed artefact: +${(multiplier-1)*100}% (${multiplier}x)`;
   const heroItemsKey = group => `${lastPlan.playerId}:${group.origin.did}`;
   const resultVillageSelected = group => !resultVillageSelections.has(lastPlan.playerId)
     || resultVillageSelections.get(lastPlan.playerId).has(group.origin.did);
@@ -914,7 +946,7 @@ a.send-wait{color:var(--green);text-underline-offset:3px}
   function resultGroups() {
     const grouped = new Map();
     for (const [planIndex,plan] of lastPlan.plans.entries()) for (const [groupIndex,source] of plan.groups.entries()) {
-      if (!grouped.has(source.origin.did)) grouped.set(source.origin.did,{origin:source.origin,ts:source.ts,fields:source.fields,calls:0,entries:[]});
+      if (!grouped.has(source.origin.did)) grouped.set(source.origin.did,{origin:source.origin,ts:source.ts,fields:source.fields,artefact:source.artefact,calls:0,entries:[]});
       const group = grouped.get(source.origin.did);
       group.calls++;
       group.entries.push(...visibleOptions(source).map(choice => ({...choice,plan,planIndex,groupIndex})));
@@ -952,7 +984,7 @@ a.send-wait{color:var(--green);text-underline-offset:3px}
         <td class="route" data-label="From"><strong>${escape(option.origin.name)}</strong> ${coordinateLink(option.origin)}</td>
         <td class="route" data-label="To / landing">${destinationHtml(plan)}</td>
         <td class="troops" data-label="Troops / hero"><span class="army">${escape(option.load.label)}</span>${detail ? `<span class="sub">${escape(detail)}</span>` : ''}${equipmentHtml(entry)}</td>
-        <td class="mono" data-label="Travel">${duration(option.seconds)}<span class="sub">${option.speed} fields/h base</span></td><td>${copyHtml(entry)}</td></tr>`;
+        <td class="mono" data-label="Travel">${duration(option.seconds)}<span class="sub">${option.speed} fields/h base</span>${option.artefact > 1 ? `<span class="sub artefact-effect">${artefactText(option.artefact)}</span>` : ''}</td><td>${copyHtml(entry)}</td></tr>`;
     }).join('')}</tbody></table></div>`;
   }
   function renderPlan(resetCopy = true,now = Date.now()) {
@@ -1002,7 +1034,7 @@ a.send-wait{color:var(--green);text-underline-offset:3px}
       $('result-list').innerHTML = groups.map(group => {
         if (!resultVillageSelected(group)) return '';
         const options = group.entries, head = options.slice(0,3), rest = options.slice(3);
-        return `<article class="result-village" data-result-village="${group.origin.did}"><div class="result-heading"><div class="section-heading"><h3>${escape(group.origin.name)} ${coordinateLink(group.origin)}</h3><label class="check" title="Use the hero equipment selected in Setup"><input type="checkbox" data-hero-items="${group.origin.did}"${heroItemVillages.has(heroItemsKey(group)) ? ' checked' : ''}>Include hero items</label></div><span class="muted">${multiple ? group.calls+' calls' : group.fields.toFixed(2)+' fields'} &middot; TS ${group.ts} &middot; ${options.length} options</span></div>
+        return `<article class="result-village" data-result-village="${group.origin.did}"><div class="result-heading"><div class="section-heading"><h3>${escape(group.origin.name)} ${coordinateLink(group.origin)}</h3><label class="check" title="Use the hero equipment selected in Setup"><input type="checkbox" data-hero-items="${group.origin.did}"${heroItemVillages.has(heroItemsKey(group)) ? ' checked' : ''}>Include hero items</label></div><span class="muted">${multiple ? group.calls+' calls' : group.fields.toFixed(2)+' fields'} &middot; TS ${group.ts} &middot; ${options.length} options${group.artefact > 1 ? ' &middot; '+artefactText(group.artefact) : ''}</span></div>
           ${options.length ? optionTable(head,now) : '<div class="result-empty muted">Hero items required</div>'}
           ${rest.length ? `<details data-details-key="alternatives-${group.origin.did}"><summary class="alternative-summary">${rest.length} more options</summary>${optionTable(rest,now)}</details>` : ''}</article>`;
       }).join('') || (groups.length ? '<p class="muted spaced">No villages selected.</p>' : '');
@@ -1151,6 +1183,7 @@ a.send-wait{color:var(--green);text-underline-offset:3px}
       `Send: ${formatUTC(option.sendAt)}`,
       `Arrival: ${formatUTC(plan.cutoff)}; ${plan.isCallDeadline ? 'call deadline' : 'attack'}: ${formatUTC(plan.settings.attackMs)}`,
       `Travel: ${duration(option.seconds)}`,
+      option.artefact > 1 ? artefactText(option.artefact) : '',
       callForPlan(plan)?.filled ? 'Filled call - no more troops needed.' : '',
       !plan.target ? 'Target not found in the map; check coordinates.' : ''
     ].filter(Boolean).join('\n');

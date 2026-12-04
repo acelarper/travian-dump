@@ -3,6 +3,7 @@
   const SERVER = 'https://ts12.x1.europe.travian.com';
   const ALLIANCES = ['L!', 'L#', 'L*'];
   const MAP_LIMIT = 40 * 1024 * 1024;
+  const SETUP_VERSION = 9;
   const TRIBES = {
     1: {name:'Romans', units:[['Legionnaire',6],['Praetorian',5],['Imperian',7],['Equites Legati',16],['Equites Imperatoris',14],['Equites Caesaris',10],['Battering Ram',4],['Fire Catapult',3],['Senator',4],['Settler',5]]},
     2: {name:'Teutons', units:[['Clubswinger',7],['Spearman',7],['Axeman',6],['Scout',9],['Paladin',10],['Teutonic Knight',9],['Ram',4],['Catapult',3],['Chief',4],['Settler',5]]},
@@ -306,6 +307,7 @@
         return saved ? {...saved,defenders:[...saved.defenders],escorts:[...saved.escorts]} : config;
       });
       profile.hero = {...previous.hero,standards:[...previous.hero.standards],boots:[...previous.hero.boots]};
+      profile.speedArtefacts = {account:previous.speedArtefacts.account,villages:[...previous.speedArtefacts.villages]};
     }
     for (const {row,village} of matched) {
       const config = profile.villages.find(value => value.did === village.did);
@@ -627,9 +629,10 @@
     // Keep item/artefact multiplication order stable at half-second boundaries.
     return 3600*weightedDistance/(speed*itemMultiplier*artefact);
   }
-  function travelSeconds(fields,speed,ts,boots = 0,hand = 1) {
+  function travelSeconds(fields,speed,ts,boots = 0,hand = 1,artefact = 1) {
     if (![1,1.15,1.2,1.25].includes(hand)) throw new Error('Unsupported movement bonus.');
-    return Math.round(movementSeconds(fields,speed,ts,boots,hand));
+    if (![1,1.5,2].includes(artefact)) throw new Error('Unsupported speed artefact.');
+    return Math.round(movementSeconds(fields,speed,ts,boots,hand,artefact));
   }
   function returnSeconds(fields,speed,ts,boots = 0,mapBonus = 0,artefact = 1) {
     if (![0,30,40,50].includes(mapBonus)) throw new Error('Unsupported return map bonus.');
@@ -642,8 +645,9 @@
     boots:Object.freeze([{name:'Mercenary boots',bonus:25},{name:'Warrior boots',bonus:50},{name:'Archon boots',bonus:75}].map(Object.freeze))
   });
   const emptyHero = () => ({solo:false,standards:[15],boots:[25]});
+  const emptySpeedArtefacts = () => ({account:1,villages:[]});
   const emptyVillage = village => ({did:village.did,tribe:village.tribe,x:village.x,y:village.y,enabled:false,ts:0,defenders:[],escorts:[]});
-  const makeProfile = player => ({playerId:player.id,villages:player.villages.map(emptyVillage),hero:emptyHero()});
+  const makeProfile = player => ({playerId:player.id,villages:player.villages.map(emptyVillage),hero:emptyHero(),speedArtefacts:emptySpeedArtefacts()});
   function validateProfileData(profile) {
     if (!profile || typeof profile !== 'object' || Array.isArray(profile)) throw new Error('Invalid saved account settings.');
     integer(profile.playerId,1,1e12,'Account ID');
@@ -672,6 +676,11 @@
       if (!Array.isArray(values) || values.length > items.length || new Set(values).size !== values.length
         || values.some(value => !items.some(item => item.bonus === value))) throw new Error(`Invalid available hero ${kind}.`);
     }
+    const artefacts = profile.speedArtefacts;
+    if (!artefacts || typeof artefacts !== 'object' || Array.isArray(artefacts) || ![1,1.5,2].includes(artefacts.account)
+      || !Array.isArray(artefacts.villages) || new Set(artefacts.villages).size !== artefacts.villages.length
+      || artefacts.villages.some(did => !seen.has(did))) throw new Error('Invalid speed artefact settings.');
+    if (artefacts.villages.length+Number(artefacts.account !== 1) > 3) throw new Error('At most three artefacts can be active, including at most one account-wide artefact.');
     return profile;
   }
   function validateProfile(profile,villages) {
@@ -766,19 +775,20 @@
       const loads = makeLoads(config,profile.hero);
       if (!loads.length) throw new Error(`Select available defenders for ${origin.name}, enable hero-only options, or unmark this anvil.`);
       const relation = relationship(origin,target);
+      const artefact = profile.speedArtefacts.villages.includes(origin.did) ? 2 : profile.speedArtefacts.account;
       const grouped = new Map();
       for (const load of loads) for (const variant of heroVariants(origin,relation,profile.hero)) {
         if (load.requiresHero && !variant.withHero) continue;
         // Planner assumption: a mounted hero never slows a troop march.
         const speed = Number.isFinite(load.speed) ? load.speed : variant.speed;
-        const seconds = travelSeconds(fields,speed,config.ts,variant.boots,variant.hand);
+        const seconds = travelSeconds(fields,speed,config.ts,variant.boots,variant.hand,artefact);
         const key = `${load.key}:${variant.withHero}:${seconds}`;
         if (grouped.has(key)) { grouped.get(key).equipment.push(variant); continue; }
         const sendAt = cutoff-seconds*1000, arrival = settings.referenceMs+seconds*1000;
-        grouped.set(key,{load,withHero:variant.withHero,equipment:[variant],seconds,speed,sendAt,arrival,
+        grouped.set(key,{load,withHero:variant.withHero,equipment:[variant],seconds,speed,artefact,sendAt,arrival,
           feasible:sendAt >= settings.referenceMs,earlySeconds:(settings.attackMs-arrival)/1000,origin,relation});
       }
-      groups.push({origin,fields,ts:config.ts,relation,options:[...grouped.values()].sort(compareOptions)});
+      groups.push({origin,fields,ts:config.ts,relation,artefact,options:[...grouped.values()].sort(compareOptions)});
     }
     groups.sort((a,b) => compareOptions(a.options[0],b.options[0]) || a.origin.name.localeCompare(b.origin.name));
     return {kind:'players',settings,cutoff,target,groups,notices,playerId:profile.playerId};
@@ -857,26 +867,30 @@
     return {buffer:settings.buffer};
   }
   function restoreSetup(value,villages = [],{reconcile = false} = {}) {
-    if (!value || ![1,2,3,4,5,6,7,8].includes(value.version) || value.server !== SERVER || !value.profile) throw new Error('Not a supported TS12 defence setup.');
+    if (!value || ![1,2,3,4,5,6,7,8,9].includes(value.version) || value.server !== SERVER || !value.profile) throw new Error('Not a supported TS12 defence setup.');
     if (!villages.length) throw new Error('The current map.sql is not loaded. Reload the hosted page, then import your settings.');
     const player = playersFromMap(villages).find(p => p.id === value.profile.playerId);
     if (!player) throw new Error('The saved account is not in L!, L# or L* in this map.');
-    const savedProfile = value.version >= 8 ? value.profile
-      : {...value.profile,hero:{...emptyHero(),solo:value.profile.hero?.solo}};
+    const savedProfile = {...value.profile,
+      hero:value.version >= 8 ? value.profile.hero : {...emptyHero(),solo:value.profile.hero?.solo},
+      speedArtefacts:value.version >= 9 ? value.profile.speedArtefacts : emptySpeedArtefacts()};
     if (reconcile) validateProfileData(savedProfile);
     else validateProfile(savedProfile,villages);
     const profile = makeProfile(player);
     const savedById = new Map(savedProfile.villages.map(config => [config.did,config]));
     const currentIds = new Set(profile.villages.map(config => config.did));
+    const retainedIds = new Set();
     const changes = {added:0,removed:savedProfile.villages.filter(config => !currentIds.has(config.did)).length,reset:0};
     profile.villages = profile.villages.map(current => {
       const config = savedById.get(current.did);
       if (!config) { changes.added++; return current; }
       if (config.tribe !== current.tribe || config.x !== current.x || config.y !== current.y) { changes.reset++; return current; }
+      retainedIds.add(current.did);
       return {...current,enabled:config.enabled,ts:config.ts,defenders:[...config.defenders],escorts:[...config.escorts]};
     });
     profile.hero = {solo:savedProfile.hero.solo,standards:[...savedProfile.hero.standards],boots:[...savedProfile.hero.boots]};
+    profile.speedArtefacts = {account:savedProfile.speedArtefacts.account,villages:savedProfile.speedArtefacts.villages.filter(did => retainedIds.has(did))};
     return {profile,settings:validateSettings(value.version >= 7 ? value.settings : value.draft),...(reconcile ? {changes} : {})};
   }
-  globalThis.TravianDefence = Object.freeze({SERVER,ALLIANCES,TRIBES,HERO_ITEMS,parseMapSql,playersFromMap,parseCsvTable,parseTravcoCsv,makeLeaderRoster,parseTravcoVillageOverview,restoreVillageOverview,parseCoordinates,createTargetIndex,searchTargets,resolveTarget,targetLabel,normalizeClockTime,parseUTC,formatUTC,formatClock,travcoCallTimestamp,parseTravcoDefenceCalls,distance,travelSeconds,returnSeconds,makeProfile,validateProfile,relationship,heroVariants,makeLoads,buildPlan,buildCallPlans,buildLeaderPlan,leaderChoices,leaderTotal,leaderScore,availablePlanGroups,restoreSetup,MAP_LIMIT,integer,isoTime,formatDay,coordText,validateSettings});
+  globalThis.TravianDefence = Object.freeze({SERVER,ALLIANCES,TRIBES,HERO_ITEMS,SETUP_VERSION,parseMapSql,playersFromMap,parseCsvTable,parseTravcoCsv,makeLeaderRoster,parseTravcoVillageOverview,restoreVillageOverview,parseCoordinates,createTargetIndex,searchTargets,resolveTarget,targetLabel,normalizeClockTime,parseUTC,formatUTC,formatClock,travcoCallTimestamp,parseTravcoDefenceCalls,distance,travelSeconds,returnSeconds,makeProfile,validateProfile,relationship,heroVariants,makeLoads,buildPlan,buildCallPlans,buildLeaderPlan,leaderChoices,leaderTotal,leaderScore,availablePlanGroups,restoreSetup,MAP_LIMIT,integer,isoTime,formatDay,coordText,validateSettings});
 })();

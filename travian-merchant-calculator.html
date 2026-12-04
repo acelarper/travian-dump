@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://raw.githubusercontent.com/acelarper/travian-dump/main/map.sql; img-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://raw.githubusercontent.com/acelarper/travian-dump/main/map.sql; img-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Travian Merchants</title>
 <style>
@@ -112,66 +112,11 @@ input[type=range]::-moz-range-thumb{width:11px;height:11px;border:3px solid var(
   .timing{gap:12px 20px}
 }
 </style>
-<!-- travian-tools:style -->
-<style id="travian-tools-style">
-body[data-travian-navigation]{padding-left:216px}
-.travian-tools-sidebar,.travian-tools-mobile{box-sizing:border-box;color:#edf2f5;font:13px/1.5 "Segoe UI",system-ui,sans-serif}
-.travian-tools-sidebar{position:fixed;inset:0 auto 0 0;z-index:80;width:216px;padding:28px 16px;background:#10161c;border-right:1px solid #29323b;overflow-y:auto}
-.travian-tools-brand{display:flex;align-items:center;gap:11px;padding:0 10px 28px}
-.travian-tools-mark{display:grid;place-items:center;width:34px;height:34px;border:1px solid #3c5a50;border-radius:10px;background:#1a3028;color:#b0dfcf;font-size:18px;font-weight:650}
-.travian-tools-brand strong{display:block;color:#edf2f5;font-size:15px;font-weight:600;letter-spacing:-.3px}
-.travian-tools-brand small{display:block;color:#8995a2;font-size:11px;letter-spacing:.04em}
-.travian-tools-links{display:flex;flex-direction:column;gap:5px;margin:0;padding:0}
-.travian-tools-links a{box-sizing:border-box;display:flex;align-items:center;gap:12px;min-height:44px;padding:11px 13px;border:1px solid transparent;border-radius:9px;color:#a8b3bf;background:transparent;font:500 13px/1.5 "Segoe UI",system-ui,sans-serif;text-decoration:none;white-space:nowrap}
-.travian-tools-links a:hover{color:#f0f5f7;background:#1b252e;text-decoration:none}
-.travian-tools-links a[aria-current="page"]{color:#b0dfcf;background:#1c3028;border-color:#335246}
-.travian-tools-links svg{display:block;width:18px;height:18px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.travian-tools-links a:focus-visible,.travian-tools-mobile summary:focus-visible{outline:2px solid #b0dfcf;outline-offset:3px}
-.travian-tools-mobile{display:none}
-@media(max-width:1100px){
-  body[data-travian-navigation]{padding-left:0}
-  .travian-tools-sidebar{display:none}
-  .travian-tools-mobile{display:block;position:sticky;top:0;z-index:80;margin:0;background:#10161c;border-bottom:1px solid #29323b}
-  .travian-tools-mobile>summary{box-sizing:border-box;display:flex;align-items:center;gap:11px;min-height:56px;padding:13px 20px;list-style:none;color:#edf2f5;font:600 13px/1.5 "Segoe UI",system-ui,sans-serif;cursor:pointer}
-  .travian-tools-mobile>summary::-webkit-details-marker{display:none}
-  .travian-tools-mobile>summary::marker{content:""}
-  .travian-tools-mobile>summary svg{width:18px;height:18px;fill:none;stroke:#b0dfcf;stroke-width:1.6;stroke-linecap:round}
-  .travian-tools-current{margin-left:auto;color:#9eacb9;font-size:12px;font-weight:400}
-  .travian-tools-mobile[open]>summary{margin-bottom:0}
-  .travian-tools-mobile>.travian-tools-links{position:absolute;top:100%;left:0;right:0;max-height:calc(100dvh - 56px);overflow-y:auto;padding:10px 12px 14px;background:#10161c;border-bottom:1px solid #334039;box-shadow:0 16px 30px #0006}
-}
-@media print{
-  body[data-travian-navigation]{padding-left:0}
-  .travian-tools-sidebar,.travian-tools-mobile{display:none!important}
-}
-</style>
-<!-- /travian-tools:style -->
+<!-- travian-tools:loader -->
+<script id="travian-tools-script" src="travian-navigation.js" data-page="travian-merchant-calculator.html" defer></script>
+<!-- /travian-tools:loader -->
 </head>
-<body data-travian-navigation="true">
-<!-- travian-tools:navigation -->
-<aside class="travian-tools-sidebar" aria-label="Travian tools sidebar">
-  <div class="travian-tools-brand"><span class="travian-tools-mark" aria-hidden="true">T</span><div><strong>Travian</strong><small>Tools</small></div></div>
-  <nav class="travian-tools-links" aria-label="Travian tools">
-<a href="artifact-preview.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 3 6 6 3-6 3-3 6-3-6-6-3 6-3Z"/></svg><span>Artefacts</span></a>
-<a href="leaders.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 4v3"/></svg><span>Leaders</span></a>
-<a href="travian-clock.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Clock</span></a>
-<a href="travian-defence-planner.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6Z"/><path d="m8 12 3 3 5-6"/></svg><span>Defence</span></a>
-<a href="travian-merchant-calculator.html" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h2l2 11h11l3-8H6"/><circle cx="9" cy="20" r="1"/><circle cx="17" cy="20" r="1"/></svg><span>Merchants</span></a>
-<a href="travian-feeding-checker.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V4m0 7c-5 0-7-3-7-7 5 0 7 3 7 7Zm0 6c5 0 7-3 7-7-5 0-7 3-7 7Z"/></svg><span>Feeding</span></a>
-  </nav>
-</aside>
-<details class="travian-tools-mobile">
-  <summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Travian tools</span><span class="travian-tools-current">Merchants</span></summary>
-  <nav class="travian-tools-links" aria-label="Travian tools">
-<a href="artifact-preview.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 3 6 6 3-6 3-3 6-3-6-6-3 6-3Z"/></svg><span>Artefacts</span></a>
-<a href="leaders.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 4v3"/></svg><span>Leaders</span></a>
-<a href="travian-clock.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Clock</span></a>
-<a href="travian-defence-planner.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6Z"/><path d="m8 12 3 3 5-6"/></svg><span>Defence</span></a>
-<a href="travian-merchant-calculator.html" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h2l2 11h11l3-8H6"/><circle cx="9" cy="20" r="1"/><circle cx="17" cy="20" r="1"/></svg><span>Merchants</span></a>
-<a href="travian-feeding-checker.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V4m0 7c-5 0-7-3-7-7 5 0 7 3 7 7Zm0 6c5 0 7-3 7-7-5 0-7 3-7 7Z"/></svg><span>Feeding</span></a>
-  </nav>
-</details>
-<!-- /travian-tools:navigation -->
+<body>
 <main>
   <header><h1>Merchants</h1><span>Hourly delivery</span></header>
   <form id="settings" class="panel" novalidate>

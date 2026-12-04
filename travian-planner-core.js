@@ -644,22 +644,24 @@
   const emptyHero = () => ({solo:false,standards:[15],boots:[25]});
   const emptyVillage = village => ({did:village.did,tribe:village.tribe,x:village.x,y:village.y,enabled:false,ts:0,defenders:[],escorts:[]});
   const makeProfile = player => ({playerId:player.id,villages:player.villages.map(emptyVillage),hero:emptyHero()});
-  function validateProfile(profile,villages) {
+  function validateProfileData(profile) {
+    if (!profile || typeof profile !== 'object' || Array.isArray(profile)) throw new Error('Invalid saved account settings.');
     integer(profile.playerId,1,1e12,'Account ID');
     if (!Array.isArray(profile.villages) || profile.villages.length > 1000) throw new Error('Invalid saved village settings.');
-    const owned = new Map(villages.filter(v => v.uid === profile.playerId).map(v => [v.did,v]));
     const seen = new Set();
     for (const config of profile.villages) {
-      if (!config || !owned.has(config.did) || seen.has(config.did)) throw new Error('A saved village is missing, duplicated or no longer owned by this account. No settings were replaced.');
+      if (!config || typeof config !== 'object' || Array.isArray(config)) throw new Error('Invalid saved village settings.');
+      integer(config.did,1,1e12,'Village ID');
+      integer(config.tribe,1,9,'Village tribe');
+      integer(config.x,-200,200,'Village X'); integer(config.y,-200,200,'Village Y');
+      if (seen.has(config.did)) throw new Error('A saved village is duplicated. No settings were replaced.');
       seen.add(config.did);
-      const village = owned.get(config.did);
-      if (config.tribe !== village.tribe || config.x !== village.x || config.y !== village.y) throw new Error(`Saved village ${village.name} no longer matches this map.`);
       if (typeof config.enabled !== 'boolean') throw new Error('Invalid anvil selection.');
-      integer(config.ts,0,20,`Tournament Square for ${village.name}`);
-      if (config.enabled && !Object.hasOwn(TRIBES,village.tribe)) throw new Error(`Tribe ${village.tribe} is not supported on this TS12 planner.`);
+      integer(config.ts,0,20,`Tournament Square for ${coordText(config)}`);
+      if (config.enabled && !Object.hasOwn(TRIBES,config.tribe)) throw new Error(`Tribe ${config.tribe} is not supported on this TS12 planner.`);
       for (const [key,max] of [['defenders',6],['escorts',10]]) {
         const values = config[key];
-        if (!Array.isArray(values) || values.length > max || new Set(values).size !== values.length) throw new Error(`Invalid ${key} for ${village.name}.`);
+        if (!Array.isArray(values) || values.length > max || new Set(values).size !== values.length) throw new Error(`Invalid ${key} for ${coordText(config)}.`);
         values.forEach(id => integer(id,1,max,'Troop slot'));
       }
     }
@@ -669,6 +671,16 @@
       const values = hero[kind];
       if (!Array.isArray(values) || values.length > items.length || new Set(values).size !== values.length
         || values.some(value => !items.some(item => item.bonus === value))) throw new Error(`Invalid available hero ${kind}.`);
+    }
+    return profile;
+  }
+  function validateProfile(profile,villages) {
+    validateProfileData(profile);
+    const owned = new Map(villages.filter(v => v.uid === profile.playerId).map(v => [v.did,v]));
+    for (const config of profile.villages) {
+      const village = owned.get(config.did);
+      if (!village) throw new Error('A saved village is missing or no longer owned by this account. No settings were replaced.');
+      if (config.tribe !== village.tribe || config.x !== village.x || config.y !== village.y) throw new Error(`Saved village ${village.name} no longer matches this map.`);
     }
     return profile;
   }
@@ -844,21 +856,27 @@
     integer(settings.buffer,1,86400,'Safety margin (seconds)');
     return {buffer:settings.buffer};
   }
-  function restoreSetup(value,villages = []) {
+  function restoreSetup(value,villages = [],{reconcile = false} = {}) {
     if (!value || ![1,2,3,4,5,6,7,8].includes(value.version) || value.server !== SERVER || !value.profile) throw new Error('Not a supported TS12 defence setup.');
     if (!villages.length) throw new Error('The current map.sql is not loaded. Reload the hosted page, then import your settings.');
     const player = playersFromMap(villages).find(p => p.id === value.profile.playerId);
     if (!player) throw new Error('The saved account is not in L!, L# or L* in this map.');
     const savedProfile = value.version >= 8 ? value.profile
       : {...value.profile,hero:{...emptyHero(),solo:value.profile.hero?.solo}};
-    validateProfile(savedProfile,villages);
+    if (reconcile) validateProfileData(savedProfile);
+    else validateProfile(savedProfile,villages);
     const profile = makeProfile(player);
-    for (const config of value.profile.villages) {
-      const index = profile.villages.findIndex(v => v.did === config.did);
-      profile.villages[index] = {...emptyVillage(config),enabled:config.enabled,ts:config.ts,defenders:[...config.defenders],escorts:[...config.escorts]};
-    }
+    const savedById = new Map(savedProfile.villages.map(config => [config.did,config]));
+    const currentIds = new Set(profile.villages.map(config => config.did));
+    const changes = {added:0,removed:savedProfile.villages.filter(config => !currentIds.has(config.did)).length,reset:0};
+    profile.villages = profile.villages.map(current => {
+      const config = savedById.get(current.did);
+      if (!config) { changes.added++; return current; }
+      if (config.tribe !== current.tribe || config.x !== current.x || config.y !== current.y) { changes.reset++; return current; }
+      return {...current,enabled:config.enabled,ts:config.ts,defenders:[...config.defenders],escorts:[...config.escorts]};
+    });
     profile.hero = {solo:savedProfile.hero.solo,standards:[...savedProfile.hero.standards],boots:[...savedProfile.hero.boots]};
-    return {profile,settings:validateSettings(value.version >= 7 ? value.settings : value.draft)};
+    return {profile,settings:validateSettings(value.version >= 7 ? value.settings : value.draft),...(reconcile ? {changes} : {})};
   }
   globalThis.TravianDefence = Object.freeze({SERVER,ALLIANCES,TRIBES,HERO_ITEMS,parseMapSql,playersFromMap,parseCsvTable,parseTravcoCsv,makeLeaderRoster,parseTravcoVillageOverview,restoreVillageOverview,parseCoordinates,createTargetIndex,searchTargets,resolveTarget,targetLabel,normalizeClockTime,parseUTC,formatUTC,formatClock,travcoCallTimestamp,parseTravcoDefenceCalls,distance,travelSeconds,returnSeconds,makeProfile,validateProfile,relationship,heroVariants,makeLoads,buildPlan,buildCallPlans,buildLeaderPlan,leaderChoices,leaderTotal,leaderScore,availablePlanGroups,restoreSetup,MAP_LIMIT,integer,isoTime,formatDay,coordText,validateSettings});
 })();

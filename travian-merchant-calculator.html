@@ -1,0 +1,1397 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://static.cloudflareinsights.com/beacon.min.js; style-src 'unsafe-inline'; connect-src https://raw.githubusercontent.com/acelarper/travian-dump/main/map.sql https://cloudflareinsights.com/cdn-cgi/rum; img-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Travian Merchant Calculator</title>
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#0d1017;--panel:#151a24;--field:#10151e;--line:#252c3b;
+  --text:#edf0f7;--dim:#939db1;--accent:#a5adff;--good:#6ee7b7;--bad:#fb929d;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 "Segoe UI",system-ui,sans-serif}
+main{max-width:1000px;margin:auto;padding:40px 28px 48px}
+h1{font-size:30px;font-weight:650;letter-spacing:-.8px;margin:0}
+h2{font-size:18px;font-weight:600;letter-spacing:-.3px;margin:0}
+p{margin:0;color:var(--dim)}
+header{margin-bottom:24px}
+header p{margin-top:5px}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline;text-underline-offset:3px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px}
+.map-bar,.actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.map-bar{margin-bottom:20px}
+.map-bar strong{font-size:13px;font-weight:500;margin-right:auto}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.grid>div{min-width:0}
+.section{margin-top:22px;border-top:1px solid var(--line);padding-top:22px}
+label{display:block;font-size:12px;font-weight:500;color:var(--dim);margin-bottom:7px}
+input,select{width:100%;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--text);padding:10px 12px;font:14px "Segoe UI",system-ui,sans-serif;min-height:42px}
+input::placeholder{color:#707d94}
+input:focus,select:focus{border-color:var(--accent)}
+input:disabled,select:disabled{opacity:.5}
+fieldset{margin:0;padding:0;border:0;min-width:0}
+button{border:0;border-radius:9px;padding:10px 20px;background:var(--accent);color:#11152b;font:600 14px "Segoe UI",system-ui,sans-serif;cursor:pointer}
+button:hover{background:#b6bdff}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.secondary{padding:9px 12px;background:transparent;color:var(--dim)}
+button.secondary:hover{color:var(--text);background:var(--line)}
+.map-bar button{font-size:12px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.hint{font-size:12px;color:var(--dim);margin-top:10px;overflow-wrap:anywhere}
+.hint:empty{display:none}
+.suggestion-hint{margin-top:5px;font-size:11px}
+.mode{max-width:290px;margin-bottom:16px}
+.actions{margin-top:24px}
+#status{font-size:13px;flex:1;min-width:190px;overflow-wrap:anywhere}
+[data-state="error"],.negative{color:var(--bad)}
+.positive{color:var(--good)}
+details{margin-top:18px}
+summary{cursor:pointer;color:var(--dim);font-size:13px}
+details[open]>summary{margin-bottom:14px;color:var(--text)}
+.options{display:grid;grid-template-columns:230px 1fr;gap:20px;align-items:end}
+.options p{font-size:12px}
+#results{margin-top:28px}
+.result-head{margin-bottom:18px}
+#routeLabel{overflow-wrap:anywhere;font-size:13px;margin-bottom:6px}
+#verdict{font-size:19px;font-weight:600;letter-spacing:-.3px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.stat{padding:17px;border:1px solid var(--line);border-radius:12px;background:var(--panel);min-width:0}
+.stat span{font-size:12px;color:var(--dim)}
+.stat strong{display:block;font-size:27px;font-weight:600;letter-spacing:-.6px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;margin-top:6px}
+.stat small{display:block;color:var(--dim);font-size:11px;margin-top:3px}
+.working{margin-top:18px}
+.working details:first-child{margin-top:0}
+ol{padding-left:22px;margin:0}
+li{padding:0 0 16px 5px}
+li:last-child{padding-bottom:0}
+li strong{font-weight:600}
+li p{margin-top:4px;font-size:13px}
+.scroll{overflow:auto;border:1px solid var(--line);border-radius:9px}
+table{width:100%;min-width:620px;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:11px 13px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-size:11px;font-weight:500;background:#191f2c;color:var(--dim)}
+th:first-child,td:first-child{text-align:left}
+tbody tr:last-child td{border-bottom:0}
+.shortfall td{color:var(--bad)}
+footer{margin-top:24px;color:var(--dim);font-size:11px}
+@media(max-width:680px){
+  main{padding:24px 16px 32px}
+  .panel{padding:18px}
+  .grid,.two{grid-template-columns:1fr}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stat{padding:14px}
+  .stat strong{font-size:23px}
+  .options{grid-template-columns:1fr;gap:10px}
+  .mode{max-width:none}
+  #status{flex-basis:100%}
+  .map-bar{gap:7px}
+}
+</style>
+</head>
+<body>
+<main>
+  <header><h1>Merchants</h1><p>One shipment every hour. Check the route, or find your maximum range.</p></header>
+  <form id="settings" class="panel" novalidate>
+    <div class="map-bar">
+      <strong>EU12 &middot; <a href="https://github.com/acelarper/travian-dump/blob/main/map.sql" target="_blank" rel="noopener noreferrer">GitHub map.sql</a></strong>
+      <button id="loadMap" type="button" class="secondary">Load map</button>
+      <button id="openMap" type="button" class="secondary">Open .sql</button>
+      <button id="cancelMap" type="button" class="secondary" hidden>Cancel</button>
+      <input id="mapFile" type="file" accept=".sql,text/plain" aria-label="Open local map.sql" hidden>
+    </div>
+    <div class="grid two">
+      <div>
+        <label for="fromVillage">From &middot; your player / village</label>
+        <input id="fromVillage" type="text" list="fromChoices" placeholder="Search player, village or (x|y)" autocomplete="off" spellcheck="false" maxlength="2200" aria-describedby="fromHint routeHint">
+        <datalist id="fromChoices"></datalist>
+        <p id="fromHint" class="hint suggestion-hint"></p>
+      </div>
+      <div>
+        <label for="toVillage">To &middot; receiving player / village</label>
+        <input id="toVillage" type="text" list="toChoices" placeholder="Search player, village or (x|y)" autocomplete="off" spellcheck="false" maxlength="2200" aria-describedby="toHint routeHint">
+        <datalist id="toChoices"></datalist>
+        <p id="toHint" class="hint suggestion-hint"></p>
+      </div>
+    </div>
+    <p id="routeHint" class="hint">Load the map to search. Coordinates also work without it. Leave both blank for maximum range only.</p>
+    <p id="mapStatus" class="hint" role="status" aria-live="polite"></p>
+
+    <div class="section">
+      <div class="grid">
+        <div><label for="merchants">Merchants / Marketplace level</label><input id="merchants" type="number" min="0" max="1000000" step="1" value="20" required></div>
+        <div><label for="speed">Actual speed &middot; fields / h</label><input id="speed" type="number" min="0.000001" max="1000000" step="any" value="24" required></div>
+        <div><label for="target">Resources needed / h</label><input id="target" type="number" min="1" max="1000000000000" step="1" value="50000" required></div>
+      </div>
+      <p class="hint">One merchant per Marketplace level. Enter only those dedicated to this route, all initially at home. Use your actual speed, including world and speed bonuses.</p>
+    </div>
+
+    <div class="section">
+      <div class="mode"><label for="capacityMode">Carrying capacity</label><select id="capacityMode">
+        <option value="bonuses">Base capacity + bonuses</option>
+        <option value="final">Enter final in-game capacity</option>
+        <option value="levels">Base capacity + Trade Office level</option>
+      </select></div>
+      <fieldset id="finalFields" hidden disabled>
+        <div class="mode"><label for="finalCapacity">Final resources per merchant</label><input id="finalCapacity" type="number" min="1" max="1000000000000" step="1" value="5985" required></div>
+        <p class="hint">Already includes all bonuses. They will not be added again.</p>
+      </fieldset>
+      <fieldset id="bonusFields">
+        <div class="grid">
+          <div><label for="baseCapacity">Base resources per merchant</label><input id="baseCapacity" type="number" min="1" max="1000000000" step="1" value="750" required></div>
+          <fieldset id="officeBonusFields"><label for="officeBonus">Trade Office bonus &middot; %</label><input id="officeBonus" type="number" min="0" max="10000" step="0.01" value="320" required></fieldset>
+          <fieldset id="officeLevelFields" hidden disabled>
+            <label for="officeLevel">Trade Office level</label><input id="officeLevel" type="number" min="0" max="20" step="1" value="16" required>
+          </fieldset>
+          <div><label for="allianceBonus">Alliance capacity bonus &middot; %</label><input id="allianceBonus" type="number" min="0" max="10000" step="0.01" value="90" required></div>
+        </div>
+        <fieldset id="officeRuleFields" hidden disabled>
+          <div class="mode" style="margin-top:16px;margin-bottom:0"><label for="officePerLevel">Trade Office rule</label><select id="officePerLevel"><option value="20">Standard: +20% per level</option><option value="40">Romans: +40% per level</option></select></div>
+        </fieldset>
+        <p class="hint">The alliance bonus multiplies the capacity after Trade Office. The map does not contain building levels or merchant upgrades.</p>
+      </fieldset>
+    </div>
+
+    <details>
+      <summary>Manual distance &amp; assumptions</summary>
+      <div class="options">
+        <div><label for="manualDistance">Distance in fields &middot; optional</label><input id="manualDistance" type="number" min="0" max="1000000000" step="any" placeholder="Instead of village selection"></div>
+        <p>Clear both village fields to use a direct distance. EU12 coordinates use a 401 &times; 401 wrapped map; distances are not rounded to whole fields.</p>
+      </div>
+      <p class="hint">No loading delay. A return exactly at departure time is usable. Earlier returns wait until the next hourly slot. Ships, other trades, resource production, stock and storage limits are not modelled.</p>
+      <p class="hint">Standard 1x Gauls: 750 base capacity, 24 fields/h. Enter your world's values. Fractional calculated capacity is conservatively rounded down to whole resources after both bonuses; use final in-game capacity to override.</p>
+      <p class="hint"><a href="https://support.travian.com/en/articles/213-guide-the-marketplace-trading-resources" target="_blank" rel="noopener noreferrer">Marketplace rules</a> &middot; <a href="https://support.travian.com/en/articles/88-alliance-bonuses" target="_blank" rel="noopener noreferrer">Alliance bonuses</a></p>
+    </details>
+    <div class="actions">
+      <button id="calculate" type="submit">Calculate</button>
+      <button id="resetInputs" type="button" class="secondary">Reset</button>
+      <p id="status" role="status" aria-live="polite" hidden></p>
+    </div>
+  </form>
+
+  <section id="results" aria-labelledby="verdict" hidden>
+    <div class="result-head">
+      <p id="routeLabel"></p>
+      <h2 id="verdict"></h2>
+      <p id="resultNote" class="hint"></p>
+    </div>
+    <div class="stats">
+      <div class="stat"><span>Maximum hourly range</span><strong id="maxDistance"></strong><small>fields &middot; merchant limit</small></div>
+      <div class="stat"><span>Needed per shipment</span><strong id="needed"></strong><small>whole merchants</small></div>
+      <div class="stat"><span>Capacity per merchant</span><strong id="capacity"></strong><small>resources</small></div>
+      <div class="stat"><span>Average delivered / h</span><strong id="rate"></strong><small id="minimum"></small></div>
+    </div>
+    <div class="panel working">
+      <details id="calculationDetails">
+        <summary>Every calculation &middot; 6 steps</summary>
+        <ol id="steps"></ol>
+      </details>
+      <details id="scheduleDetails">
+        <summary>Hourly departures &amp; merchant availability</summary>
+        <p id="scheduleNote" class="hint" style="margin:0 0 12px"></p>
+        <div class="scroll" tabindex="0" role="region" aria-label="Hourly merchant schedule">
+          <table><thead><tr><th scope="col">Departure</th><th scope="col">At home</th><th scope="col">Sent</th><th scope="col">Resources</th><th scope="col">Back at</th><th scope="col">Reusable at</th></tr></thead><tbody id="scheduleRows"></tbody></table>
+        </div>
+        <p class="hint">Times are hours after the first departure. Every departure uses the same minute. If too few merchants are home, the table sends only those available, with a partial shipment or none.</p>
+      </details>
+    </div>
+  </section>
+  <footer>Calculations stay in your browser. No game requests, sending, autosave or polling. Map loads only on click.<br>Cloudflare Web Analytics records page visits and performance statistics; no form values are added to analytics.</footer>
+</main>
+<script id="travian-core">
+'use strict';
+(() => {
+  const SERVER = 'https://ts12.x1.europe.travian.com';
+  const ALLIANCES = ['L!', 'L#', 'L*'];
+  const MAP_LIMIT = 40 * 1024 * 1024;
+  const TRIBES = {
+    1: {name:'Romans', units:[['Legionnaire',6],['Praetorian',5],['Imperian',7],['Equites Legati',16],['Equites Imperatoris',14],['Equites Caesaris',10],['Battering Ram',4],['Fire Catapult',3],['Senator',4],['Settler',5]]},
+    2: {name:'Teutons', units:[['Clubswinger',7],['Spearman',7],['Axeman',6],['Scout',9],['Paladin',10],['Teutonic Knight',9],['Ram',4],['Catapult',3],['Chief',4],['Settler',5]]},
+    3: {name:'Gauls', units:[['Phalanx',7],['Swordsman',6],['Pathfinder',17],['Theutates Thunder',19],['Druidrider',16],['Haeduan',13],['Ram',4],['Trebuchet',3],['Chieftain',5],['Settler',5]]}
+  };
+  for (const tribe of Object.values(TRIBES)) {
+    tribe.units = tribe.units.map(([name, speed], index) => ({id:index + 1, name, speed}));
+  }
+  const DEFENCE_SLOTS = {
+    1:{infantry:[3,2],cavalry:[]},
+    2:{infantry:[2],cavalry:[5]},
+    3:{infantry:[1],cavalry:[5]}
+  };
+  const integer = (n, min, max, name) => {
+    if (!Number.isSafeInteger(n) || n < min || n > max) throw new Error(`${name} must be an integer from ${min} to ${max}.`);
+    return n;
+  };
+  function parseMapSql(text) {
+    if (typeof text !== 'string' || text.length > MAP_LIMIT) throw new Error('Map must be a text file smaller than 40 MB.');
+    let pos = 0;
+    const villages = [], ids = new Set(), tiles = new Set();
+    const fail = message => { throw new Error(`Invalid map.sql near character ${pos + 1}: ${message}. No data was replaced.`); };
+    const space = () => {
+      for (;;) {
+        while (pos < text.length && /\s/.test(text[pos])) pos++;
+        if (text.startsWith('--', pos) || text[pos] === '#') {
+          while (pos < text.length && text[pos] !== '\n') pos++;
+        } else if (text.startsWith('/*', pos)) {
+          const end = text.indexOf('*/', pos + 2);
+          if (end < 0) fail('unfinished comment');
+          pos = end + 2;
+        } else break;
+      }
+    };
+    const token = () => {
+      space();
+      if (text[pos] === "'") {
+        pos++;
+        let value = '';
+        while (pos < text.length) {
+          const ch = text[pos++];
+          if (ch === "'") {
+            if (text[pos] === "'") { value += "'"; pos++; }
+            else return value;
+          } else if (ch === '\\') {
+            if (pos >= text.length) fail('unfinished string escape');
+            const escaped = text[pos++];
+            const escapes = {'0':'\0', b:'\b', n:'\n', r:'\r', t:'\t', Z:'\x1a'};
+            value += Object.hasOwn(escapes, escaped) ? escapes[escaped] : escaped;
+          } else value += ch;
+        }
+        fail('unfinished quoted name');
+      }
+      const start = pos;
+      while (pos < text.length && !/[\s,)]/.test(text[pos])) pos++;
+      const value = text.slice(start, pos);
+      if (/^-?\d+$/.test(value)) {
+        const n = Number(value);
+        if (!Number.isSafeInteger(n)) fail('integer is out of range');
+        return n;
+      }
+      if (/^NULL$/i.test(value)) return null;
+      if (/^(TRUE|FALSE)$/i.test(value)) return value.toUpperCase() === 'TRUE';
+      fail('unsupported value');
+    };
+    const insert = /INSERT\s+INTO\s+(?:`x_world`|x_world)\s+VALUES\s*/iy;
+    space();
+    while (pos < text.length) {
+      insert.lastIndex = pos;
+      const match = insert.exec(text);
+      if (!match) fail('expected INSERT INTO x_world VALUES');
+      pos = insert.lastIndex;
+      for (;;) {
+        space();
+        if (text[pos++] !== '(') fail('expected a village row');
+        const row = [];
+        for (;;) {
+          row.push(token());
+          if (row.length > 40) fail('too many columns');
+          space();
+          const separator = text[pos++];
+          if (separator === ')') break;
+          if (separator !== ',') fail('expected comma or closing parenthesis');
+        }
+        if (row.length < 11) fail('at least 11 village columns are required');
+        const [tileId,x,y,tribe,did,name,uid,player,aid,alliance,population] = row;
+        integer(tileId,1,160801,'Map tile ID');
+        integer(x,-200,200,'Village X'); integer(y,-200,200,'Village Y');
+        integer(tribe,1,9,'Tribe'); integer(did,1,1e12,'Village ID');
+        integer(uid,0,1e12,'Player ID'); integer(aid,0,1e12,'Alliance ID');
+        integer(population,0,1e9,'Population');
+        if ([name,player,alliance].some(value => typeof value !== 'string')) fail('village, player and alliance names must be quoted');
+        if (!name || !player || [name,player,alliance].some(value => value.length > 1000)) fail('invalid name');
+        if (ids.has(did) || tiles.has(`${x}|${y}`)) fail('duplicate village ID or coordinates');
+        ids.add(did); tiles.add(`${x}|${y}`);
+        villages.push({tileId,x,y,tribe,did,name,uid,player,aid,alliance,population});
+        if (villages.length > 160801) fail('too many villages for TS12');
+        space();
+        if (text[pos] !== ',') break;
+        pos++;
+      }
+      if (text[pos++] !== ';') fail('expected semicolon');
+      space();
+    }
+    if (!villages.length) throw new Error('No villages found. Select the TS12 map.sql export, not an HTML login or error page.');
+    return villages;
+  }
+  function playersFromMap(villages) {
+    const players = new Map();
+    for (const village of villages) {
+      if (!ALLIANCES.includes(village.alliance) || !village.uid) continue;
+      if (!players.has(village.uid)) players.set(village.uid, {id:village.uid, name:village.player, alliances:new Set(), villages:[]});
+      const player = players.get(village.uid);
+      player.alliances.add(village.alliance);
+    }
+    for (const village of villages) {
+      const player = players.get(village.uid);
+      if (player) player.villages.push(village);
+    }
+    return [...players.values()].sort((a,b) => a.name.localeCompare(b.name,undefined,{numeric:true}));
+  }
+  function parseCsvTable(text,required) {
+    if (typeof text !== 'string' || text.length > MAP_LIMIT) throw new Error('CSV must be a text file smaller than 40 MB.');
+    text = text.replace(/^\uFEFF/,'');
+    const records = [];
+    let fields = [], field = '', quoted = false, closed = false;
+    const endField = () => { fields.push(field); field = ''; closed = false; };
+    const endRow = () => {
+      endField();
+      if (fields.some(value => value.trim())) records.push(fields);
+      fields = [];
+    };
+    for (let i=0;i<text.length;i++) {
+      const ch = text[i];
+      if (quoted) {
+        if (ch === '"') {
+          if (text[i+1] === '"') { field += '"'; i++; }
+          else { quoted = false; closed = true; }
+        } else field += ch;
+        continue;
+      }
+      if (closed && (ch === ' ' || ch === '\t')) continue;
+      if (closed && ![',','\r','\n'].includes(ch)) throw new Error(`Invalid CSV near character ${i+1}: unexpected text after a quote.`);
+      if (ch === '"') {
+        if (field) throw new Error(`Invalid CSV near character ${i+1}: unexpected quote.`);
+        quoted = true;
+      } else if (ch === ',') endField();
+      else if (ch === '\r' || ch === '\n') {
+        endRow();
+        if (ch === '\r' && text[i+1] === '\n') i++;
+      } else field += ch;
+    }
+    if (quoted) throw new Error('Invalid CSV: unfinished quoted field.');
+    if (field || closed || fields.length) endRow();
+    if (records.length < 2) throw new Error('CSV must contain a header and at least one village.');
+    const headers = records[0].map(value => value.trim().toLowerCase());
+    if (new Set(headers).size !== headers.length || headers.some(value => !value)) throw new Error('CSV contains empty or duplicate column names.');
+    const missing = required.filter(name => !headers.includes(name));
+    if (missing.length) throw new Error(`Missing CSV columns: ${missing.join(', ')}.`);
+    const columns = new Map(headers.map((name,index) => [name,index]));
+    return records.slice(1).map((record,index) => {
+      const row = index+2;
+      if (record.length !== headers.length) throw new Error(`CSV row ${row}: expected ${headers.length} columns, found ${record.length}.`);
+      return {row,cell:name => columns.has(name) ? record[columns.get(name)].trim() : ''};
+    });
+  }
+  function parseTravcoCsv(text) {
+    const required = ['travian_account','village_name','x','y','ts_percentage','troop_count1','troop_count2','troop_count3','troop_count5'];
+    const seen = new Set();
+    return parseCsvTable(text,required).map(({row,cell}) => {
+      const number = (name,min,max) => {
+        const value = cell(name);
+        if (!/^[+-]?\d+$/.test(value)) throw new Error(`CSV row ${row}: ${name} must be a whole number.`);
+        return integer(Number(value),min,max,`CSV row ${row}: ${name}`);
+      };
+      const player = cell('travian_account'), name = cell('village_name');
+      if (!player || !name || player.length > 200 || name.length > 200) throw new Error(`CSV row ${row}: invalid player or village name.`);
+      const x = number('x',-200,200), y = number('y',-200,200);
+      const key = `${x}|${y}`;
+      if (seen.has(key)) throw new Error(`CSV row ${row}: duplicate village at (${key}).`);
+      seen.add(key);
+      const tsPercentage = number('ts_percentage',100,500);
+      if ((tsPercentage-100)%20) throw new Error(`CSV row ${row}: TS percentage must be 100, 120, ... 500.`);
+      const counts = {};
+      for (const slot of [1,2,3,5]) counts[slot] = number(`troop_count${slot}`,0,1e9);
+      return {row,player,name,x,y,ts:(tsPercentage-100)/20,tsPercentage,counts};
+    });
+  }
+  const accountKey = name => name.normalize('NFC').toLocaleLowerCase();
+  function qualifyingDefenders(counts,tribe) {
+    const troops = [], slots = DEFENCE_SLOTS[tribe];
+    if (!slots) return troops;
+    for (const [category,minimum] of [['infantry',1000],['cavalry',500]]) {
+      const total = slots[category].reduce((sum,id) => sum+counts[id],0);
+      if (total < minimum) continue;
+      for (const id of slots[category]) {
+        if (counts[id]) troops.push({...TRIBES[tribe].units[id-1],count:counts[id]});
+      }
+    }
+    return troops;
+  }
+  function makeLeaderRoster(rows,villages) {
+    const byCoordinates = new Map(villages.map(v => [`${v.x}|${v.y}`,v]));
+    const accounts = new Map();
+    for (const village of villages) {
+      const key = accountKey(village.player), previous = accounts.get(key);
+      if (!accounts.has(key)) accounts.set(key,village);
+      else if (previous && (previous.uid !== village.uid || previous.tribe !== village.tribe)) accounts.set(key,null);
+    }
+    const candidates = [], warnings = [];
+    for (const row of rows) {
+      const origin = byCoordinates.get(`${row.x}|${row.y}`);
+      const description = `CSV row ${row.row}, ${row.player} / ${row.name} ${coordText(row)}`;
+      if (!origin) { warnings.push(`${description}: missing from map.sql; skipped.`); continue; }
+      const sameOwner = accountKey(origin.player) === accountKey(row.player);
+      const account = sameOwner ? origin : accounts.get(accountKey(row.player));
+      const tribe = account ? account.tribe : origin.tribe;
+      if (!sameOwner) warnings.push(`${description}: owner differs from map.sql; verify the CSV/map match.${!account ? ' Player link unavailable; tribe taken from the coordinates.' : ''}`);
+      const slots = DEFENCE_SLOTS[tribe];
+      if (!slots) { warnings.push(`${description}: unsupported tribe ${tribe}; skipped.`); continue; }
+      const troops = qualifyingDefenders(row.counts,tribe);
+      if (troops.length) candidates.push({origin:{...origin,tribe,uid:account ? account.uid : null,aid:account ? account.aid : 0,name:row.name,player:row.player,mapOwnerMismatch:!sameOwner},ts:row.ts,
+        tsPercentage:row.tsPercentage,troops,total:troops.reduce((sum,troop) => sum+troop.count,0)});
+    }
+    candidates.sort((a,b) => b.total-a.total || a.origin.player.localeCompare(b.origin.player) || a.origin.did-b.origin.did);
+    return {candidates,warnings,rowCount:rows.length};
+  }
+  function parseTravcoVillageOverview(input) {
+    if (typeof input !== 'string' || input.length > 1024*1024) throw new Error('Village overview must be text smaller than 1 MB.');
+    const lines = input.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').replace(/\u2212/g,'-').split('\n');
+    const start = lines.findIndex(line => /^\s*Village overview\s+\d+\s*$/i.test(line));
+    if (start < 0) throw new Error('Paste the Village overview heading, village rows and Total troops row.');
+    const reportedCount = integer(Number(lines[start].match(/\d+\s*$/)[0]),1,1000,'Overview village count');
+    const totalAt = lines.findIndex((line,index) => index > start && /^\s*Total troops(?:\t|$)/i.test(line));
+    if (totalAt < 0) throw new Error('The Total troops row is missing. Copy the complete Village overview.');
+    const rowPattern = /^\s*(.+?)\s*\[\s*([+-]?\d+)\s*\/\s*([+-]?\d+)\s*\](.*)$/;
+    const anchors = [];
+    for (let index=start+1;index<totalAt;index++) {
+      const match = rowPattern.exec(lines[index]);
+      if (match) anchors.push({index,match});
+    }
+    if (!anchors.length || anchors.length > reportedCount) throw new Error('Village rows do not match the overview heading.');
+    const number = (raw,name) => {
+      const value = callTroops(raw).troopsNeeded;
+      if (value === null) throw new Error(`${name} is missing.`);
+      return integer(value,0,1e12,name);
+    };
+    const cells = value => value.split(/[\t\n]/).map(cell => cell.trim()).filter(Boolean);
+    const seen = new Set(), rows = anchors.map(({index,match},position) => {
+      const name = match[1].trim(), x = integer(Number(match[2]),-200,200,'Village X'), y = integer(Number(match[3]),-200,200,'Village Y');
+      if (!name || name.length > 200) throw new Error('Invalid overview village name.');
+      const key = `${x}|${y}`;
+      if (seen.has(key)) throw new Error(`Duplicate overview village ${coordText({x,y})}.`);
+      seen.add(key);
+      const values = cells([match[4],...lines.slice(index+1,anchors[position+1]?.index ?? totalAt)].join('\n'));
+      if (values.length !== 13) throw new Error(`${name}: expected 9 unit counts, 3 totals and TS. Copy the complete table without changing its columns.`);
+      const numbers = values.map((value,column) => number(value,`${name}, column ${column+1}`));
+      return {row:position+1,name,x,y,ts:integer(numbers[12],0,20,`${name} TS`),
+        counts:Object.fromEntries(numbers.slice(0,9).map((count,slot) => [slot+1,count])),totals:numbers.slice(9,12)};
+    });
+    const totals = cells([lines[totalAt].replace(/^\s*Total troops/i,''),...lines.slice(totalAt+1)].join('\n'));
+    if (totals.length < 12) throw new Error('The Total troops row is incomplete.');
+    const expected = totals.slice(0,12).map((value,index) => number(value,`Total troops, column ${index+1}`));
+    for (let column=0;column<12;column++) {
+      const actual = rows.reduce((sum,row) => sum+(column < 9 ? row.counts[column+1] : row.totals[column-9]),0);
+      if (actual > expected[column] || rows.length === reportedCount && actual !== expected[column]) {
+        throw new Error('Village counts disagree with Total troops. Copy one complete, current overview.');
+      }
+    }
+    const userAt = lines.findIndex((line,index) => index < start && line.trim() === 'user_img');
+    const accountHint = userAt < 0 ? '' : lines.slice(userAt+1,start).find(line => line.trim())?.trim() || '';
+    return {rows,reportedCount,accountHint};
+  }
+  function restoreVillageOverview(input,villages,previousProfiles = []) {
+    if (!villages.length) throw new Error('Load the current map.sql before importing troops.');
+    const overview = parseTravcoVillageOverview(input), byPoint = new Map(villages.map(village => [`${village.x}|${village.y}`,village])), warnings = [];
+    const located = overview.rows.flatMap(row => {
+      const village = byPoint.get(`${row.x}|${row.y}`);
+      if (!village) { warnings.push(`${row.name} ${coordText(row)} is missing from map.sql; skipped. Update the map to include it.`); return []; }
+      return [{row,village}];
+    });
+    if (!located.length) throw new Error('None of these villages are in map.sql. Update the map before importing.');
+    const players = playersFromMap(villages), hinted = players.filter(player => accountKey(player.name) === accountKey(overview.accountHint));
+    if (hinted.length > 1) throw new Error('The overview account name is ambiguous in map.sql.');
+    const owners = new Set(located.map(({village}) => village.uid));
+    const playerId = hinted[0]?.id ?? (owners.size === 1 ? located[0].village.uid : null);
+    if (playerId === null) throw new Error('These villages have different owners in map.sql and the overview account could not be identified.');
+    const player = players.find(value => value.id === playerId);
+    if (!player) throw new Error('The overview account is not in L!, L# or L* in this map.');
+    const matched = located.filter(({row,village}) => {
+      if (village.uid === playerId) return true;
+      warnings.push(`${row.name} ${coordText(row)} belongs to ${village.player} in map.sql; skipped. Verify the map is current.`);
+      return false;
+    });
+    if (!matched.length) throw new Error('None of the listed villages belong to the overview account in map.sql. Verify the account and map.');
+    for (const {row,village} of matched) if (!Object.hasOwn(TRIBES,village.tribe)) throw new Error(`${row.name}: tribe ${village.tribe} is not supported.`);
+    const previous = previousProfiles.find(profile => profile.playerId === playerId), profile = makeProfile(player);
+    if (previous) {
+      profile.villages = profile.villages.map(config => {
+        const saved = previous.villages.find(value => value.did === config.did);
+        return saved ? {...saved,defenders:[...saved.defenders],escorts:[...saved.escorts]} : config;
+      });
+      profile.hero = {...previous.hero,standards:[...previous.hero.standards],boots:[...previous.hero.boots]};
+    }
+    for (const {row,village} of matched) {
+      const config = profile.villages.find(value => value.did === village.did);
+      const troops = qualifyingDefenders(row.counts,village.tribe);
+      Object.assign(config,{enabled:troops.length > 0,ts:row.ts,defenders:troops.map(troop => troop.id),
+        escorts:TRIBES[village.tribe].units.filter(unit => row.counts[unit.id] > 0).map(unit => unit.id)});
+      if (accountKey(row.name) !== accountKey(village.name)) warnings.push(`${coordText(row)}: overview name differs; using ${village.name} from map.sql.`);
+    }
+    if (overview.accountHint && accountKey(overview.accountHint) !== accountKey(player.name)) warnings.push('Travco profile name differs from the game account; account identified by village ownership.');
+    const unlisted = profile.villages.length-matched.length;
+    if (overview.rows.length < overview.reportedCount) warnings.push(`Partial overview: ${overview.rows.length}/${overview.reportedCount} villages.`);
+    if (unlisted) warnings.push(`${unlisted} villages were not listed; their setup was kept.`);
+    return {profile:validateProfile(profile,villages),playerName:player.name,rowCount:overview.rows.length,imported:matched.length,
+      anvils:matched.filter(({village}) => profile.villages.find(config => config.did === village.did).enabled).length,warnings};
+  }
+  function parseCoordinates(value) {
+    const normalized = value.trim().replace(/\u2212/g,'-');
+    const bare = normalized.startsWith('(') && normalized.endsWith(')') ? normalized.slice(1,-1) : normalized;
+    const match = /^([+-]?\d+)(?:\s*[|,]\s*|\s+)([+-]?\d+)$/.exec(bare.trim());
+    if (!match) throw new Error('Enter target coordinates as (x|y), x,y or x y.');
+    return {x:integer(Number(match[1]),-200,200,'Target X'), y:integer(Number(match[2]),-200,200,'Target Y')};
+  }
+  const fold = text => text.normalize('NFKD').replace(/\p{M}/gu,'').toLocaleLowerCase().trim();
+  const isCoordinateQuery = text => /^[+\-\d|,()\s]+$/.test(text) && /[|,\s]/.test(text);
+  const targetLabel = village => `${village.player} / ${village.name} (${village.x}|${village.y})`;
+  function createTargetIndex(villages) {
+    return villages.map(village => ({village,name:fold(village.name),player:fold(village.player),
+      label:fold(targetLabel(village)),alliance:fold(village.alliance),coords:`${village.x}|${village.y}`}));
+  }
+  function searchTargets(index,query,limit = 12) {
+    const text = fold(query).replace(/\u2212/g,'-');
+    if (!text) return {matches:[],count:0};
+    const tokens = text.split(/\s+/);
+    const coordinateSearch = isCoordinateQuery(text);
+    let coordinates = text.replace(/[()]/g,'').trim().replace(/\s*[|,]\s*|\s+/g,'|').replace(/(^|\|)\+/g,'$1');
+    const parts = coordinates.split('|');
+    if (parts.length === 2 && parts.every(p => /^-?\d+$/.test(p))) coordinates = parts.map(Number).join('|');
+    const matches = [];
+    for (const entry of index) {
+      if (coordinateSearch ? !entry.coords.startsWith(coordinates) : !tokens.every(token => entry.label.includes(token) || entry.alliance.includes(token))) continue;
+      const score = entry.coords === coordinates ? 0 : entry.name === text || entry.player === text ? 1
+        : entry.name.startsWith(text) || entry.player.startsWith(text) ? 2 : 3;
+      matches.push({entry,score});
+    }
+    matches.sort((a,b) => a.score-b.score || a.entry.player.localeCompare(b.entry.player)
+      || a.entry.name.localeCompare(b.entry.name,undefined,{numeric:true}) || a.entry.village.did-b.entry.village.did);
+    return {matches:matches.slice(0,limit).map(match => match.entry.village),count:matches.length};
+  }
+  function resolveTarget(index,query) {
+    const text = query.trim().replace(/\u2212/g,'-');
+    if (isCoordinateQuery(text)) return parseCoordinates(text);
+    const normalized = fold(text);
+    const matches = index.filter(entry => entry.name === normalized || entry.player === normalized || entry.label === normalized);
+    if (matches.length !== 1) throw new Error(matches.length ? 'Choose a village from the target suggestions.' : 'Select a target village or enter (x|y).');
+    const {x,y} = matches[0].village;
+    return {x,y};
+  }
+  function normalizeClockTime(value) {
+    let text = value.trim();
+    if (/[^\d\s:.,+\-\u2212]/.test(text)) {
+      const candidates = text.match(/(?:[+\-\u2212]\s*)?[.,]?\d[\d:.,]*/g) || [];
+      if (candidates.length !== 1) throw new Error('Enter one attack time, such as 13:10:01.');
+      text = candidates[0];
+    }
+    const match = /^(\d+)(?::([0-5]?\d)(?::([0-5]?\d)(?:\.(\d{1,3}))?)?)?$/.exec(text);
+    if (!match) throw new Error('Use H, H:MM or H:MM:SS. Minutes and seconds must be 00-59.');
+    const hour = integer(Number(match[1]),0,23,'Attack hour');
+    const clock = [hour,Number(match[2] || 0),Number(match[3] || 0)].map(n => String(n).padStart(2,'0')).join(':');
+    const fraction = (match[4] || '').padEnd(3,'0');
+    return clock + (Number(fraction) ? '.'+fraction : '');
+  }
+  function parseUTC(value, name = 'UTC time') {
+    const match = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?$/.exec(value);
+    if (!match) throw new Error(`${name}: enter a full UTC date and time.`);
+    const [,year,month,day,hour,minute,seconds = '0',fraction = ''] = match;
+    const parts = [year,month,day,hour,minute,seconds].map(Number);
+    if (parts[0] < 1000 || parts[0] > 9999) throw new Error(`${name}: invalid year.`);
+    const ms = Date.UTC(parts[0],parts[1]-1,parts[2],parts[3],parts[4],parts[5]);
+    const date = new Date(ms);
+    const actual = [date.getUTCFullYear(),date.getUTCMonth()+1,date.getUTCDate(),date.getUTCHours(),date.getUTCMinutes(),date.getUTCSeconds()];
+    if (parts.some((part,index) => part !== actual[index])) throw new Error(`${name}: invalid calendar date or time.`);
+    return ms + Number(fraction.padEnd(3,'0'));
+  }
+  const isoTime = ms => new Date(ms).toISOString().replace(/\.000Z$/,'').replace(/Z$/,'');
+  const formatUTC = ms => isoTime(ms).replace('T',' ') + ' UTC';
+  const formatClock = ms => isoTime(ms).slice(11);
+  const dayFormatter = new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'});
+  const formatDay = ms => dayFormatter.format(new Date(ms));
+  const coordText = village => `(${village.x}|${village.y})`;
+  function travcoCallTimestamp(day,month,year,time,sourceMs,offsetMinutes = 0) {
+    day = integer(Number(day),1,31,'Call day'); month = integer(Number(month),1,12,'Call month');
+    const timestamp = y => parseUTC(`${y}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}T${time}`,'Call time')-offsetMinutes*60000;
+    if (year) {
+      if (!/^\d{4}$/.test(year)) throw new Error('Use a four-digit year, or omit the year.');
+      return integer(timestamp(year),0,253402300799999,'Call time');
+    }
+    if (sourceMs === null) throw new Error('Include the Travco page clock so the year is known, or use deadlines with a four-digit year.');
+    const currentYear = new Date(sourceMs).getUTCFullYear();
+    const candidates = [currentYear,currentYear-1,currentYear+1]
+      .filter(y => y >= 1970 && y <= 9999 && day <= new Date(Date.UTC(y,month,0)).getUTCDate())
+      .map(timestamp).filter(ms => ms >= 0 && ms <= 253402300799999)
+      .sort((a,b) => Math.abs(a-sourceMs)-Math.abs(b-sourceMs) || a-b);
+    if (!candidates.length) throw new Error('Invalid call calendar date.');
+    return candidates[0];
+  }
+  const troopToken = value => /^(?:[+\-\u2212]?\d[\d,. \u00a0\u202f]*(?:\s*\(\s*filled\s*\))?|\(?filled\)?|[-?]|unknown)$/i.test((value || '').trim());
+  function callTroops(needed = '',missing = '') {
+    const number = (raw,negative,name) => {
+      const value = raw.trim().replace(/\u2212/g,'-').replace(/[\u00a0\u202f]/g,' ');
+      if (!value || /^(?:[-?]|unknown)$/i.test(value)) return null;
+      if (value.length > 100 || !/^[+-]?(?:\d+|\d{1,3}(?:,\d{3})+|\d{1,3}(?:\.\d{3})+|\d{1,3}(?: \d{3})+)$/.test(value)) throw new Error(`Invalid ${name}.`);
+      return integer(Number(value.replace(/[ ,.]/g,'')),negative ? -1e12 : 0,1e12,name);
+    };
+    const marked = /^\(?filled\)?$/i.test(missing.trim()) || /\(\s*filled\s*\)\s*$/i.test(missing);
+    const rawMissing = missing.replace(/\(\s*filled\s*\)\s*$/i,'').replace(/^filled$/i,'').trim();
+    const troopsNeeded = number(needed,false,'troops needed'), troopsMissing = number(rawMissing,true,'troops missing');
+    if (marked && troopsMissing !== null && troopsMissing > 0) throw new Error('Filled status conflicts with a positive missing-troop count.');
+    return {troopsNeeded,troopsMissing,filled:marked || troopsMissing !== null && troopsMissing <= 0};
+  }
+  class DefenceCallConflict extends Error {}
+  function addDefenceCall(calls,call) {
+    const previous = calls.get(call.key);
+    if (!previous) { calls.set(call.key,call); return; }
+    const conflict = ['troopsNeeded','troopsMissing'].some(key => previous[key] !== null && call[key] !== null && previous[key] !== call[key]);
+    const troopsNeeded = previous.troopsNeeded ?? call.troopsNeeded, troopsMissing = previous.troopsMissing ?? call.troopsMissing;
+    const filled = previous.filled || call.filled;
+    if (conflict || filled && troopsMissing !== null && troopsMissing > 0) throw new DefenceCallConflict(`Conflicting troop requirements for duplicate call ${coordText(call)}. Paste one current snapshot.`);
+    calls.set(call.key,{...previous,troopsNeeded,troopsMissing,filled});
+  }
+  const compareDefenceCalls = (a,b) => Number(a.filled)-Number(b.filled) || a.deadlineMs-b.deadlineMs || a.key.localeCompare(b.key);
+  function parseDiscordDefenceCalls(text,referenceMs) {
+    integer(referenceMs,0,253402300799999,'Current UTC time');
+    const clean = text.replace(/\*\*|__|`/g,'').replace(/\u2212/g,'-').replace(/[^\S\n]+/g,' ')
+      .replace(/^[> ]+/gm,'').replace(/ *\n */g,'\n').replace(/\n{2,}/g,'\n');
+    const coordinates = /(?:^|\b(?:Defender )?Village[: *_]*\n?)[ *_]*\(? ?([+-]?\d{1,4}) ?[/|,] ?([+-]?\d{1,4}) ?\)?(?![\d/|,])(?=$|[\s:*_\u2013\u2014-])/gim;
+    const impact = /\b(\d{1,2}):(\d{2})(?::(\d{2}(?:\.\d{1,3})?))?(?:[ \n]*,[ \n]*|[ \n]+)(\d{1,2})\.(\d{1,2})(?:\.(\d{1,4}))?\.?(?![\d.])/g;
+    const blocks = clean.split(/\bNew\s+defen[sc]e\s+call\b/i,1002);
+    if (blocks.length > 1001) throw new Error('At most 1,000 calls can be pasted at once.');
+    if (blocks.length > 1 && blocks[0].search(coordinates) < 0 && blocks[0].search(impact) < 0
+      && !/^(?:Village|Impact time)\b/im.test(blocks[0])) blocks.shift();
+    if (blocks.length > 1000) throw new Error('At most 1,000 calls can be pasted at once.');
+    const oneMatch = (value,pattern,name) => {
+      const matches = value.matchAll(pattern), first = matches.next();
+      if (first.done) throw new Error(`Missing ${name}.`);
+      if (!matches.next().done) throw new Error(`More than one ${name}; keep each call's New defense call heading.`);
+      return first.value;
+    };
+    const calls = new Map(), warnings = [];
+    let rows = 0;
+    for (const [index,block] of blocks.entries()) {
+      try {
+        const footer = /^(?:Troops needed|Troops missing|Send troops|Defen[sc]e calls|Confirm troops sent|Note)\b/im.exec(block);
+        const body = footer ? block.slice(0,footer.index) : block;
+        const location = oneMatch(body,coordinates,'village coordinates');
+        const match = oneMatch(body,impact,'impact date/time');
+        if (/[\d:+-]/.test(body[match.index-1] || '')) throw new Error('Invalid impact time.');
+        const point = parseCoordinates(`${location[1]}|${location[2]}`);
+        const time = normalizeClockTime(`${match[1]}:${match[2]}:${match[3] || '00'}`);
+        const suffix = body.slice(match.index+match[0].length).trimStart()
+          .replace(/^[-\u2013\u2014] *(?=[A-Za-z])/,'');
+        let offset = 0;
+        if (/^(?:UTC|GMT|Z\b|[+-]\d)/i.test(suffix)) {
+          const zone = /^(?:(?:UTC|GMT)\s*)?([+-])\s*(\d{1,2})(?::?(\d{2}))?(?=$|[\s*_),;])/i.exec(suffix);
+          const zero = /^(?:UTC|GMT|Z)(?=$|[\s*_),;])/i.exec(suffix);
+          if (zone) {
+            const hours = integer(Number(zone[2]),0,14,'UTC offset hour'), minutes = integer(Number(zone[3] || 0),0,59,'UTC offset minute');
+            if (hours === 14 && minutes) throw new Error('UTC offset exceeds 14 hours.');
+            offset = (hours*60+minutes)*(zone[1] === '-' ? -1 : 1);
+          } else if (!zero || /^[+-]/.test(suffix.slice(zero[0].length).trimStart())
+            || /^[\d:]/.test(suffix.slice(zero[0].length).split('\n')[0].trim())) {
+            throw new Error('Invalid UTC offset.');
+          }
+        } else if (/^(?:CET|CEST|EET|EEST|BST|PST|PDT|EST|EDT|CST|CDT|MSK)\b/i.test(suffix)) {
+          throw new Error('Use UTC or an explicit UTC offset.');
+        }
+        const deadlineMs = travcoCallTimestamp(match[4],match[5],match[6],time,referenceMs,offset);
+        const end = location.index+location[0].length;
+        const nameEnd = match.index >= end ? match.index : body.length;
+        const villageName = body.slice(end,nameEnd).split('\n')[0].split(/\bImpact\s+time\b/i)[0]
+          .replace(/^[ :\-\u2013\u2014]+/,'').trim().replace(/^\*(.*)\*$/,'$1').replace(/^_(.*)_$/,'$1');
+        if (villageName.length > 200) throw new Error('Village name is too long.');
+        const requirementBlock = block.split(/^Note\b/im)[0];
+        const requirement = name => {
+          const field = new RegExp('^Troops '+name+'[ :]*(?:\\n([^\\n]*)|([^\\n]+))$','im').exec(requirementBlock);
+          const value = (field?.[1] || field?.[2] || '').trim();
+          return troopToken(value) ? value : '';
+        };
+        const troops = callTroops(requirement('needed'),requirement('missing'));
+        const key = `impact:${point.x}|${point.y}@${deadlineMs}`;
+        // The Discord footer can name the caller, not the village owner.
+        addDefenceCall(calls,{key,player:'',alliance:'',villageName,...point,deadlineMs,isImpact:true,...troops});
+        rows++;
+      } catch (error) {
+        if (error instanceof DefenceCallConflict) throw error;
+        warnings.push(`Call ${index+1}: ${error.message}`);
+      }
+    }
+    if (!calls.size) throw new Error(warnings[0] || 'Include village coordinates and an impact date/time.');
+    return {calls:[...calls.values()].sort(compareDefenceCalls),
+      rows,duplicates:rows-calls.size,reportedCount:null,sourceMs:null,warnings};
+  }
+  function parseTravcoDefenceCalls(input,referenceMs = Date.now()) {
+    if (typeof input !== 'string' || input.length > MAP_LIMIT) throw new Error('Travco text must be smaller than 40 MB.');
+    const text = input.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').replace(/\u00a0/g,' ')
+      .replace(/[\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\uFEFF]/g,'');
+    const section = /^[ \t]*Defen[sc]e[ \t]+calls(?:[ \t]*\(?(\d+)\)?)?[ \t]*$/im.exec(text);
+    const pageHeadings = /Defender\s+alliance\s+Defender\s+village\b/i.test(text);
+    if (!pageHeadings && (section?.[1] === undefined || /\bNew\s+defen[sc]e\s+call\b|\bImpact\s+time\b/i.test(text))) {
+      return parseDiscordDefenceCalls(text,referenceMs);
+    }
+    if (!section) throw new Error('Paste the Travco Defense calls page, including its table headings.');
+    const reportedCount = section[1] === undefined ? null : integer(Number(section[1]),0,100000,'Reported call count');
+    const pad = value => String(value).padStart(2,'0');
+    const clock = (hour,minute,second,meridian) => {
+      let h = Number(hour);
+      if (meridian) h = integer(h,1,12,'Clock hour')%12+(meridian.toLowerCase() === 'p' ? 12 : 0);
+      return normalizeClockTime(`${pad(h)}:${minute}:${second || '00'}`);
+    };
+    let sourceMs = null;
+    for (const line of text.slice(0,section.index).split('\n')) {
+      if (line.trim().length > 100) continue;
+      const us = /^\s*(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(?:([ap])\.?\s*m\.?)?\s*(?:UTC)?\s*$/i.exec(line);
+      const iso = /^\s*(\d{4}-\d{2}-\d{2})[ T](\d{1,2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?)\s*(?:Z|UTC)?\s*$/i.exec(line);
+      if (us) sourceMs = parseUTC(`${us[3]}-${pad(us[1])}-${pad(us[2])}T${clock(us[4],us[5],us[6],us[7])}`,'Travco page clock');
+      else if (iso) sourceMs = parseUTC(`${iso[1]}T${normalizeClockTime(iso[2])}`,'Travco page clock');
+    }
+    if (sourceMs !== null) integer(sourceMs,0,253402300799999,'Travco page clock');
+    let body = text.slice(section.index+section[0].length);
+    const footer = /^[ \t]*results on page[ \t]*:/im.exec(body);
+    if (footer) body = body.slice(0,footer.index);
+    const header = /Defender\s+Defender\s+alliance\s+Defender\s+village\s+Send\s+defen[sc]e\s+before\b/i.exec(body);
+    if (!header) {
+      if (reportedCount === 0) return {calls:[],rows:0,duplicates:0,reportedCount,sourceMs};
+      throw new Error('The Defender / Defender village / Send defense before headings are missing.');
+    }
+    const deadline = value => {
+      if (value.trim().length > 100) throw new Error('Invalid call deadline text.');
+      const match = /^(\d{1,2}):(\d{2})(?::(\d{2}(?:\.\d{1,3})?))?\s*(?:([ap])\.?\s*m\.?)?\s*,\s*(\d{1,2})\.(\d{1,2})\.(?:(\d{4})\.?)?\s*(?:UTC|Z)?$/i.exec(value.trim());
+      if (!match) throw new Error('Use a Travco deadline such as 09:53:33, 09.11.');
+      const time = clock(match[1],match[2],match[3],match[4]);
+      return travcoCallTimestamp(match[5],match[6],match[7],time,sourceMs);
+    };
+    const coordinate = /^\(?\s*[+\-\u2212]?\d+\s*[/|,]\s*[+\-\u2212]?\d+\s*\)?$/;
+    const startsTime = /^\d{1,2}:\d{2}/;
+    const dateOnly = /^\d{1,2}\.\d{1,2}\.(?:\d{4}\.?)?\s*(?:UTC|Z)?$/i;
+    const calls = new Map();
+    let rows = 0;
+    const add = (name,alliance,coords,time,row,needed = '',missing = '') => {
+      try {
+        const player = name.replace(/^tribe icon\s*/i,'').trim();
+        if (!player || player.length > 200 || alliance.length > 200) throw new Error('Invalid defender name or alliance.');
+        const point = parseCoordinates(coords.replace(/\//g,'|')), deadlineMs = deadline(time);
+        const key = `${point.x}|${point.y}@${deadlineMs}`;
+        addDefenceCall(calls,{key,player,alliance,...point,deadlineMs,...callTroops(needed,missing)});
+        rows++;
+        if (rows > 1000) throw new Error('At most 1,000 calls can be pasted at once.');
+      } catch (error) { throw new Error(`Call row ${row}: ${error.message}`); }
+    };
+    const lines = body.split('\n');
+    const headerLine = lines.findIndex(line => /Defender\s+village/i.test(line) && /Send\s+defen[sc]e\s+before/i.test(line));
+    const columns = headerLine < 0 ? [] : lines[headerLine].split('\t').map(cell => cell.trim().toLowerCase().replace(/\s+/g,' '));
+    const playerColumn = columns.indexOf('defender'), allianceColumn = columns.indexOf('defender alliance');
+    const coordinateColumn = columns.indexOf('defender village'), timeColumn = columns.findIndex(cell => /^send defen[sc]e before$/.test(cell));
+    const neededColumn = columns.indexOf('troops needed'), missingColumn = columns.indexOf('troops missing');
+    if ([playerColumn,allianceColumn,coordinateColumn,timeColumn].every(index => index >= 0)) {
+      for (let i=headerLine+1;i<lines.length;i++) {
+        const cells = lines[i].split('\t').map(cell => cell.trim());
+        const name = cells[playerColumn] || '', coords = cells[coordinateColumn] || '';
+        let time = cells[timeColumn] || '';
+        if (name.toLowerCase() === 'tribe icon') continue;
+        if (!coordinate.test(coords) && !startsTime.test(time) && !/^tribe icon\s+\S/i.test(name)) continue;
+        const row = i+1, next = (lines[i+1] || '').split('\t').map(cell => cell.trim());
+        if (/,\s*$/.test(time) && dateOnly.test(next[0])) {
+          time += ' '+next[0]; i++;
+          if (!cells.slice(timeColumn+1).some(Boolean)) cells.splice(timeColumn+1,cells.length,...next.slice(1));
+        }
+        add(name,cells[allianceColumn] || '',coords,time,row,cells[neededColumn] || '',cells[missingColumn] || '');
+      }
+    } else {
+      const tokens = body.slice(header.index+header[0].length).split(/[\t\n]+/).map(value => value.trim())
+        .filter(value => value && value.toLowerCase() !== 'tribe icon');
+      const anchors = [];
+      for (let i=2;i<tokens.length;i++) if (coordinate.test(tokens[i]) && (startsTime.test(tokens[i+1] || '') || /^tribe icon\s+\S/i.test(tokens[i-2]))) anchors.push(i);
+      const extraHeaders = tokens.slice(0,Math.max(0,(anchors[0] ?? 2)-2)).join(' ').toLowerCase().replace(/\s+/g,' ');
+      const troopColumns = [...extraHeaders.matchAll(/\btroops (needed|missing)\b/g)].map(match => match[1]);
+      if (troopColumns.length > 2 || new Set(troopColumns).size !== troopColumns.length
+        || troopColumns.length && !extraHeaders.startsWith(troopColumns.map(name => 'troops '+name).join(' '))) throw new Error('Keep the troop columns beside the deadline when pasting flattened calls.');
+      for (const [row,i] of anchors.entries()) {
+        let time = tokens[i+1], consumed = 1;
+        time = time || '';
+        if (/,\s*$/.test(time) && dateOnly.test(tokens[i+2] || '')) { time += ' '+tokens[i+2]; consumed++; }
+        const values = tokens.slice(i+consumed+1,anchors[row+1] === undefined ? tokens.length : anchors[row+1]-2);
+        const counts = {needed:'',missing:''};
+        // Flattened copies lose empty cells; do not mistake a lone total for missing troops.
+        if (troopColumns.length && troopColumns.every((name,index) => troopToken(values[index]))) {
+          troopColumns.forEach((name,index) => { counts[name] = values[index]; });
+        } else if (troopColumns.includes('missing') && troopToken(values[0]) && /^(?:[-\u2212]\d|\(?filled)|\(\s*filled\s*\)$/i.test(values[0] || '')) {
+          counts.missing = values[0];
+        }
+        add(tokens[i-2],tokens[i-1],tokens[i],time,row+1,counts.needed,counts.missing);
+      }
+    }
+    if (!rows && reportedCount !== 0) throw new Error('No readable defence calls found. Include the complete table rows.');
+    return {calls:[...calls.values()].sort(compareDefenceCalls),
+      rows,duplicates:rows-calls.size,reportedCount,sourceMs};
+  }
+  function distance(a,b) {
+    for (const point of [a,b]) {
+      integer(point.x,-200,200,'X'); integer(point.y,-200,200,'Y');
+    }
+    const dx = Math.abs(a.x-b.x), dy = Math.abs(a.y-b.y);
+    return Math.hypot(Math.min(dx,401-dx),Math.min(dy,401-dy));
+  }
+  function movementSeconds(fields,speed,ts,boots,itemMultiplier,artefact = 1) {
+    if (!Number.isFinite(fields) || fields < 0 || !Number.isFinite(speed) || speed <= 0) throw new Error('Invalid distance or troop speed.');
+    integer(ts,0,20,'Tournament Square');
+    if (![0,0.25,0.5,0.75].includes(boots)) throw new Error('Unsupported movement bonus.');
+    const weightedDistance = Math.min(fields,20) + Math.max(fields-20,0)/(1+0.2*ts+boots);
+    // Keep item/artefact multiplication order stable at half-second boundaries.
+    return 3600*weightedDistance/(speed*itemMultiplier*artefact);
+  }
+  function travelSeconds(fields,speed,ts,boots = 0,hand = 1) {
+    if (![1,1.15,1.2,1.25].includes(hand)) throw new Error('Unsupported movement bonus.');
+    return Math.round(movementSeconds(fields,speed,ts,boots,hand));
+  }
+  function returnSeconds(fields,speed,ts,boots = 0,mapBonus = 0,artefact = 1) {
+    if (![0,30,40,50].includes(mapBonus)) throw new Error('Unsupported return map bonus.');
+    if (![1,1.5,2].includes(artefact)) throw new Error('Unsupported return speed artefact.');
+    // Maps multiply return speed, not reduce time by the displayed percentage.
+    return Math.round(movementSeconds(fields,speed,ts,boots,1+mapBonus/100,artefact));
+  }
+  const HERO_ITEMS = Object.freeze({
+    standards:Object.freeze([{name:'Small Standard',bonus:15},{name:'Standard',bonus:20},{name:'Great Standard',bonus:25}].map(Object.freeze)),
+    boots:Object.freeze([{name:'Mercenary boots',bonus:25},{name:'Warrior boots',bonus:50},{name:'Archon boots',bonus:75}].map(Object.freeze))
+  });
+  const emptyHero = () => ({solo:false,standards:[15],boots:[25]});
+  const emptyVillage = village => ({did:village.did,tribe:village.tribe,x:village.x,y:village.y,enabled:false,ts:0,defenders:[],escorts:[]});
+  const makeProfile = player => ({playerId:player.id,villages:player.villages.map(emptyVillage),hero:emptyHero()});
+  function validateProfile(profile,villages) {
+    integer(profile.playerId,1,1e12,'Account ID');
+    if (!Array.isArray(profile.villages) || profile.villages.length > 1000) throw new Error('Invalid saved village settings.');
+    const owned = new Map(villages.filter(v => v.uid === profile.playerId).map(v => [v.did,v]));
+    const seen = new Set();
+    for (const config of profile.villages) {
+      if (!config || !owned.has(config.did) || seen.has(config.did)) throw new Error('A saved village is missing, duplicated or no longer owned by this account. No settings were replaced.');
+      seen.add(config.did);
+      const village = owned.get(config.did);
+      if (config.tribe !== village.tribe || config.x !== village.x || config.y !== village.y) throw new Error(`Saved village ${village.name} no longer matches this map.`);
+      if (typeof config.enabled !== 'boolean') throw new Error('Invalid anvil selection.');
+      integer(config.ts,0,20,`Tournament Square for ${village.name}`);
+      if (config.enabled && !Object.hasOwn(TRIBES,village.tribe)) throw new Error(`Tribe ${village.tribe} is not supported on this TS12 planner.`);
+      for (const [key,max] of [['defenders',6],['escorts',10]]) {
+        const values = config[key];
+        if (!Array.isArray(values) || values.length > max || new Set(values).size !== values.length) throw new Error(`Invalid ${key} for ${village.name}.`);
+        values.forEach(id => integer(id,1,max,'Troop slot'));
+      }
+    }
+    const hero = profile.hero;
+    if (!hero || typeof hero.solo !== 'boolean') throw new Error('Invalid hero-only setting.');
+    for (const [kind,items] of Object.entries(HERO_ITEMS)) {
+      const values = hero[kind];
+      if (!Array.isArray(values) || values.length > items.length || new Set(values).size !== values.length
+        || values.some(value => !items.some(item => item.bonus === value))) throw new Error(`Invalid available hero ${kind}.`);
+    }
+    return profile;
+  }
+  function relationship(origin,target) {
+    if (target && target.uid === origin.uid) return 'own';
+    if (target && origin.aid !== 0 && origin.aid === target.aid) return 'alliance';
+    return 'confederacy';
+  }
+  function heroVariants(origin,relation,hero = emptyHero()) {
+    const variants = [{withHero:false,label:'No hero',speed:Infinity,boots:0,hand:1}];
+    const heroSpeed = 14 + (origin.tribe === 3 ? 5 : 0);
+    const boots = [{name:'',bonus:0},...HERO_ITEMS.boots.filter(item => hero.boots.includes(item.bonus))
+      .map(item => ({name:item.name,bonus:item.bonus/100}))];
+    const hands = [{name:'',bonus:1}];
+    if (['alliance','confederacy'].includes(relation)) hands.push(...HERO_ITEMS.standards.filter(item => hero.standards.includes(item.bonus))
+      .map(item => ({name:item.name,bonus:1+item.bonus/100})));
+    for (const boot of boots) for (const hand of hands) {
+      const items = [boot.name,hand.name].filter(Boolean);
+      variants.push({withHero:true,label:items.join(' + ') || 'No speed items',speed:heroSpeed,boots:boot.bonus,hand:hand.bonus});
+    }
+    return variants;
+  }
+  function makeLoads(config,hero) {
+    const units = TRIBES[config.tribe].units;
+    const defenders = units.filter(u => config.defenders.includes(u.id));
+    const escorts = units.filter(u => config.escorts.includes(u.id));
+    const loads = [];
+    for (const speed of new Set(defenders.map(u => u.speed))) {
+      const anchors = defenders.filter(u => u.speed === speed);
+      const faster = defenders.filter(u => u.speed > speed);
+      loads.push({key:`def-${speed}`,speed,label:anchors.map(u => u.name).join(' or '),
+        detail:faster.length ? `Can add: ${faster.map(u => u.name).join(', ')}.` : '',
+        defenderIds:[...anchors,...faster].map(u => u.id),requiredIds:anchors.map(u => u.id),escortIds:[],requiresHero:false});
+    }
+    for (const speed of new Set(escorts.map(u => u.speed))) {
+      const faster = defenders.filter(u => u.speed > speed);
+      if (!faster.length) continue;
+      const choices = escorts.filter(u => u.speed === speed);
+      loads.push({key:`escort-${speed}`,speed,label:`${faster.map(u => u.name).join(' / ')} + 1 ${choices.map(u => u.name).join(' or 1 ')}`,
+        detail:'Any mix of these defenders, plus one escort.',
+        defenderIds:faster.map(u => u.id),requiredIds:[],escortIds:choices.map(u => u.id),requiresHero:false});
+    }
+    if (hero.solo) {
+      loads.push({key:'hero',speed:Infinity,label:'Hero only',detail:'No other troops.',defenderIds:[],requiredIds:[],escortIds:[],requiresHero:true});
+      for (const speed of new Set(escorts.map(u => u.speed))) {
+        const choices = escorts.filter(u => u.speed === speed);
+        loads.push({key:`hero-escort-${speed}`,speed,label:`Hero + 1 ${choices.map(u => u.name).join(' or 1 ')}`,
+          detail:'One escort; no defence pack.',defenderIds:[],requiredIds:[],escortIds:choices.map(u => u.id),requiresHero:true});
+      }
+    }
+    return loads;
+  }
+  function compareOptions(a,b) {
+    return Number(b.feasible)-Number(a.feasible)
+      || (a.feasible ? a.sendAt-b.sendAt : b.sendAt-a.sendAt)
+      || Number(a.withHero)-Number(b.withHero)
+      || a.load.escortIds.length-b.load.escortIds.length
+      || a.load.key.localeCompare(b.load.key);
+  }
+  function planContext(villages,settings) {
+    integer(settings.attackMs,0,253402300799999,'Attack time');
+    integer(settings.referenceMs,0,253402300799999,'Reference time');
+    integer(settings.buffer,1,86400,'Safety margin (seconds)');
+    if (settings.attackMs <= settings.referenceMs) throw new Error('The attack must land later than now. Check its UTC date and time.');
+    distance(settings.target,settings.target);
+    const cutoff = settings.attackMs-settings.buffer*1000;
+    const target = villages.find(v => v.x === settings.target.x && v.y === settings.target.y) || null;
+    return {cutoff,target};
+  }
+  function buildPlan(villages,profile,settings) {
+    validateProfile(profile,villages);
+    const {cutoff,target} = planContext(villages,settings);
+    const enabled = profile.villages.filter(v => v.enabled);
+    if (!enabled.length) throw new Error('Select at least one anvil village.');
+    const groups = [], notices = [];
+    for (const config of enabled) {
+      const origin = villages.find(v => v.did === config.did);
+      const fields = distance(origin,settings.target);
+      if (!fields) {
+        notices.push(`${origin.name} ${coordText(origin)} is already at the target.`);
+        continue;
+      }
+      const loads = makeLoads(config,profile.hero);
+      if (!loads.length) throw new Error(`Select available defenders for ${origin.name}, enable hero-only options, or unmark this anvil.`);
+      const relation = relationship(origin,target);
+      const grouped = new Map();
+      for (const load of loads) for (const variant of heroVariants(origin,relation,profile.hero)) {
+        if (load.requiresHero && !variant.withHero) continue;
+        // Planner assumption: a mounted hero never slows a troop march.
+        const speed = Number.isFinite(load.speed) ? load.speed : variant.speed;
+        const seconds = travelSeconds(fields,speed,config.ts,variant.boots,variant.hand);
+        const key = `${load.key}:${variant.withHero}:${seconds}`;
+        if (grouped.has(key)) { grouped.get(key).equipment.push(variant); continue; }
+        const sendAt = cutoff-seconds*1000, arrival = settings.referenceMs+seconds*1000;
+        grouped.set(key,{load,withHero:variant.withHero,equipment:[variant],seconds,speed,sendAt,arrival,
+          feasible:sendAt >= settings.referenceMs,earlySeconds:(settings.attackMs-arrival)/1000,origin,relation});
+      }
+      groups.push({origin,fields,ts:config.ts,relation,options:[...grouped.values()].sort(compareOptions)});
+    }
+    groups.sort((a,b) => compareOptions(a.options[0],b.options[0]) || a.origin.name.localeCompare(b.origin.name));
+    return {kind:'players',settings,cutoff,target,groups,notices,playerId:profile.playerId};
+  }
+  function buildCallPlans(villages,profile,calls,settings) {
+    if (!Array.isArray(calls) || !calls.length || calls.length > 50) throw new Error('Select between 1 and 50 defence calls.');
+    const seen = new Set();
+    return calls.map(call => {
+      if (!call || typeof call.key !== 'string' || !call.key || seen.has(call.key)) throw new Error('Missing or duplicate defence call.');
+      seen.add(call.key);
+      const plan = buildPlan(villages,profile,{...settings,target:{x:call.x,y:call.y},attackMs:call.deadlineMs});
+      return {...plan,callKey:call.key,call,isCallDeadline:!call.isImpact};
+    });
+  }
+  function buildLeaderPlan(villages,roster,settings) {
+    const {cutoff,target} = planContext(villages,settings);
+    if (!roster.candidates.length) throw new Error('No CSV villages meet the troop thresholds.');
+    const groups = [], notices = [];
+    for (const candidate of roster.candidates) {
+      const {origin,ts,tsPercentage,troops} = candidate;
+      const fields = distance(origin,settings.target);
+      if (!fields) { notices.push(`${origin.name} ${coordText(origin)} is already at the target.`); continue; }
+      const relation = relationship(origin,target), options = [];
+      for (const troop of troops) for (const variant of heroVariants(origin,relation)) {
+        const seconds = travelSeconds(fields,troop.speed,ts,variant.boots,variant.hand);
+        const sendAt = cutoff-seconds*1000;
+        options.push({unitId:troop.id,count:troop.count,
+          load:{key:`leader-${troop.id}`,label:troop.name,detail:'',escortIds:[]},
+          withHero:variant.withHero,equipment:[variant],seconds,speed:troop.speed,sendAt,
+          feasible:sendAt >= settings.referenceMs,origin,relation});
+      }
+      groups.push({origin,fields,ts,tsPercentage,options});
+    }
+    return {kind:'leaders',settings,cutoff,target,groups,notices};
+  }
+  function leaderChoices(group) {
+    const choices = new Map();
+    const itemCount = option => Number(option.equipment[0].boots > 0)+Number(option.equipment[0].hand > 1);
+    for (const [index,option] of group.options.entries()) {
+      const old = choices.get(option.unitId);
+      if (!old || Number(option.withHero)-Number(old.option.withHero) < 0
+        || (option.withHero === old.option.withHero && (itemCount(option) < itemCount(old.option)
+          || (itemCount(option) === itemCount(old.option) && option.sendAt > old.option.sendAt)))) {
+        choices.set(option.unitId,{option,index});
+      }
+    }
+    return [...choices.values()];
+  }
+  const leaderTotal = group => leaderChoices(group).reduce((sum,choice) => sum+choice.option.count,0);
+  const leaderScore = group => leaderChoices(group).reduce((sum,{option}) =>
+    sum+option.count*(DEFENCE_SLOTS[group.origin.tribe].cavalry.includes(option.unitId) ? 2 : 1),0);
+  function availablePlanGroups(plan,now) {
+    const groups = plan.groups.map(group => ({...group,options:group.options.filter(option => option.sendAt >= now)}))
+      .filter(group => group.options.length > 0);
+    if (plan.kind === 'leaders') {
+      const byPlayer = new Map();
+      for (const group of groups) {
+        const key = group.origin.uid ? `uid:${group.origin.uid}` : `name:${accountKey(group.origin.player)}`;
+        if (!byPlayer.has(key)) byPlayer.set(key,{key,name:group.origin.player,score:0,total:0,groups:[]});
+        const player = byPlayer.get(key), score = leaderScore(group), troopTotal = leaderTotal(group);
+        player.score += score; player.total += troopTotal;
+        player.groups.push({...group,score,troopTotal,playerKey:key});
+      }
+      return [...byPlayer.values()].sort((a,b) => b.score-a.score || b.total-a.total
+        || a.name.localeCompare(b.name,undefined,{numeric:true}) || a.key.localeCompare(b.key))
+        .flatMap(player => player.groups.sort((a,b) => b.score-a.score || b.troopTotal-a.troopTotal
+          || a.origin.name.localeCompare(b.origin.name,undefined,{numeric:true}) || a.origin.did-b.origin.did)
+          .map(group => ({...group,playerScore:player.score})));
+    }
+    return groups.sort((a,b) => compareOptions(a.options[0],b.options[0])
+      || a.origin.player.localeCompare(b.origin.player) || a.origin.did-b.origin.did);
+  }
+  function validateSettings(settings) {
+    if (!settings || typeof settings !== 'object') throw new Error('Invalid saved defence settings.');
+    integer(settings.buffer,1,86400,'Safety margin (seconds)');
+    return {buffer:settings.buffer};
+  }
+  function restoreSetup(value,villages = []) {
+    if (!value || ![1,2,3,4,5,6,7,8].includes(value.version) || value.server !== SERVER || !value.profile) throw new Error('Not a supported TS12 defence setup.');
+    if (!villages.length) throw new Error('The current map.sql is not loaded. Reload the hosted page, then import your settings.');
+    const player = playersFromMap(villages).find(p => p.id === value.profile.playerId);
+    if (!player) throw new Error('The saved account is not in L!, L# or L* in this map.');
+    const savedProfile = value.version >= 8 ? value.profile
+      : {...value.profile,hero:{...emptyHero(),solo:value.profile.hero?.solo}};
+    validateProfile(savedProfile,villages);
+    const profile = makeProfile(player);
+    for (const config of value.profile.villages) {
+      const index = profile.villages.findIndex(v => v.did === config.did);
+      profile.villages[index] = {...emptyVillage(config),enabled:config.enabled,ts:config.ts,defenders:[...config.defenders],escorts:[...config.escorts]};
+    }
+    profile.hero = {solo:savedProfile.hero.solo,standards:[...savedProfile.hero.standards],boots:[...savedProfile.hero.boots]};
+    return {profile,settings:validateSettings(value.version >= 7 ? value.settings : value.draft)};
+  }
+  globalThis.TravianDefence = Object.freeze({SERVER,ALLIANCES,TRIBES,HERO_ITEMS,parseMapSql,playersFromMap,parseCsvTable,parseTravcoCsv,makeLeaderRoster,parseTravcoVillageOverview,restoreVillageOverview,parseCoordinates,createTargetIndex,searchTargets,resolveTarget,targetLabel,normalizeClockTime,parseUTC,formatUTC,formatClock,travcoCallTimestamp,parseTravcoDefenceCalls,distance,travelSeconds,returnSeconds,makeProfile,validateProfile,relationship,heroVariants,makeLoads,buildPlan,buildCallPlans,buildLeaderPlan,leaderChoices,leaderTotal,leaderScore,availablePlanGroups,restoreSetup,MAP_LIMIT,integer,isoTime,formatDay,coordText,validateSettings});
+})();
+
+</script>
+<script id="merchant-core">
+'use strict';
+(() => {
+  const shared = globalThis.TravianDefence;
+  const MAP_URL = 'https://raw.githubusercontent.com/acelarper/travian-dump/main/map.sql';
+  const integer = shared.integer;
+  function number(value, min, max, label) {
+    if (!Number.isFinite(value) || value < min || value > max) {
+      throw new Error(`${label} must be a number from ${min} to ${max}.`);
+    }
+    return value;
+  }
+  function percent(value, label) {
+    number(value, 0, 10000, label);
+    if (Number(value.toFixed(2)) !== value) throw new Error(`${label}: use at most two decimal places.`);
+    return value;
+  }
+  function carryingCapacity(input) {
+    if (input.capacityMode === 'final') {
+      return { capacity: integer(input.finalCapacity, 1, 1e12, 'Final capacity'), mode: 'final', rounded: false };
+    }
+    if (!['bonuses', 'levels'].includes(input.capacityMode)) throw new Error('Choose a capacity method.');
+    const base = integer(input.baseCapacity, 1, 1e9, 'Base capacity');
+    let officeBonus;
+    if (input.capacityMode === 'levels') {
+      integer(input.officeLevel, 0, 20, 'Trade Office level');
+      if (![20, 40].includes(input.officePerLevel)) throw new Error('Choose the standard or Roman Trade Office rule.');
+      officeBonus = input.officeLevel * input.officePerLevel;
+    } else officeBonus = percent(input.officeBonus, 'Trade Office bonus');
+    const allianceBonus = percent(input.allianceBonus, 'Alliance capacity bonus');
+    // Integer arithmetic prevents an exact capacity from rounding down one resource.
+    const officeFactor = BigInt(10000 + Math.round(officeBonus * 100));
+    const allianceFactor = BigInt(10000 + Math.round(allianceBonus * 100));
+    const numerator = BigInt(base) * officeFactor * allianceFactor;
+    const denominator = 100000000n;
+    const capacity = integer(Number(numerator / denominator), 1, 1e12, 'Calculated capacity');
+    return {
+      mode: input.capacityMode, base, officeBonus, allianceBonus, capacity,
+      officeLevel: input.officeLevel, officePerLevel: input.officePerLevel,
+      afterOffice: Number(BigInt(base) * officeFactor) / 10000,
+      exact: Number(numerator) / Number(denominator), rounded: numerator % denominator !== 0n
+    };
+  }
+  function hourlySlots(distance, speed) {
+    const ratio = 2 * distance / speed;
+    if (!Number.isFinite(ratio) || ratio > Number.MAX_SAFE_INTEGER - 2) throw new Error('Travel time is too large to calculate safely.');
+    let slots = Math.max(1, Math.floor(ratio));
+    // Compare distances to the actual slot boundary; do not forgive a late return with an epsilon.
+    while (slots > 1 && distance <= speed * (slots - 1) / 2) slots--;
+    while (distance > speed * slots / 2) slots++;
+    return slots;
+  }
+  function calculate(input) {
+    const carrying = carryingCapacity(input), capacity = carrying.capacity;
+    const merchants = integer(input.merchants, 0, 1e6, 'Available merchants');
+    const speed = number(input.speed, 0.000001, 1e6, 'Actual merchant speed');
+    const target = integer(input.target, 1, 1e12, 'Resources per hour');
+    const needed = Number((BigInt(target) + BigInt(capacity) - 1n) / BigInt(capacity));
+    const waves = Math.floor(merchants / needed);
+    const maxDistance = waves ? speed * waves / 2 : null;
+    const specifiedDistance = input.distance !== null && input.distance !== undefined;
+    const distance = specifiedDistance ? number(input.distance, 0, 1e9, 'Distance') : maxDistance ?? 0;
+    const slots = hourlySlots(distance, speed);
+    const roundTrip = distance === speed * slots / 2 ? slots : 2 * distance / speed;
+    const requiredFleet = integer(needed * slots, 1, Number.MAX_SAFE_INTEGER, 'Merchants needed in rotation');
+    const fullShipments = Math.min(slots, waves);
+    const partialMerchants = fullShipments < slots ? merchants - fullShipments * needed : 0;
+    const cycleCargo = integer(fullShipments * target + partialMerchants * capacity, 0, Number.MAX_SAFE_INTEGER, 'Resources per repeating cycle');
+    const used = Math.min(merchants, requiredFleet), spare = merchants - used;
+    const minimumSent = fullShipments === slots ? needed : fullShipments + 1 === slots ? partialMerchants : 0;
+    const rows = [];
+    for (let hour = 0; hour < Math.min(24, Math.max(6, slots + 2)); hour++) {
+      const phase = hour % slots;
+      const sent = Math.min(needed, Math.max(0, merchants - phase * needed));
+      const available = hour < slots ? Math.max(0, merchants - hour * needed) : spare + sent;
+      rows.push({
+        hour, available, sent, cargo: Math.min(target, sent * capacity),
+        arrivalAt: hour + roundTrip / 2, returnAt: hour + roundTrip, readyAt: hour + slots
+      });
+    }
+    return {
+      carrying, capacity, merchants, speed, target, needed, waves, maxDistance, specifiedDistance,
+      distance, slots, roundTrip, oneWay: roundTrip / 2, wait: slots - roundTrip,
+      requiredFleet, used, spare, fullShipments, partialMerchants, cycleCargo,
+      rate: cycleCargo / slots, minimumCargo: Math.min(target, minimumSent * capacity),
+      meetsTarget: waves >= slots, lastLoad: target - (needed - 1) * capacity,
+      shipmentCapacity: needed * capacity, rows
+    };
+  }
+  function route(fromText, toText, manualDistance, index) {
+    const from = fromText.trim(), to = toText.trim();
+    if (manualDistance !== null && manualDistance !== undefined) {
+      if (from || to) throw new Error('Use either two villages or a manual distance, not both. Clear the unused route fields.');
+      return { distance: number(manualDistance, 0, 1e9, 'Distance'), label: 'Manual distance' };
+    }
+    if (!from && !to) return { distance: null, label: 'Maximum hourly range' };
+    if (!from || !to) throw new Error('Enter both the sending and receiving village, or leave both blank for maximum range.');
+    const origin = shared.resolveTarget(index, from), destination = shared.resolveTarget(index, to);
+    if (origin.x === destination.x && origin.y === destination.y) throw new Error('Choose two different villages.');
+    const describe = point => {
+      const village = index.find(entry => entry.village.x === point.x && entry.village.y === point.y)?.village;
+      return village ? shared.targetLabel(village) : shared.coordText(point);
+    };
+    return {
+      origin, destination, distance: shared.distance(origin, destination),
+      dx: Math.min(Math.abs(origin.x - destination.x), 401 - Math.abs(origin.x - destination.x)),
+      dy: Math.min(Math.abs(origin.y - destination.y), 401 - Math.abs(origin.y - destination.y)),
+      label: `${describe(origin)} -> ${describe(destination)}`
+    };
+  }
+  globalThis.TravianMerchants = Object.freeze({ MAP_URL, carryingCapacity, hourlySlots, calculate, route });
+})();
+
+</script>
+<script id="merchant-ui">
+'use strict';
+(() => {
+  const shared = globalThis.TravianDefence, api = globalThis.TravianMerchants;
+  const $ = id => document.getElementById(id);
+  const fmt = value => value.toLocaleString('en-US', { maximumSignificantDigits: 17 });
+  let index = [], mapController = null;
+  function status(id, text, error = false) {
+    const element = $(id);
+    element.textContent = text;
+    element.dataset.state = error ? 'error' : 'info';
+    element.hidden = !text;
+  }
+  function invalidate() {
+    if (!$('results').hidden) status('status', 'Changed. Click Calculate again.');
+    $('results').hidden = true;
+  }
+  function capacityFields() {
+    const mode = $('capacityMode').value;
+    for (const [id, visible] of [
+      ['finalFields', mode === 'final'], ['bonusFields', mode !== 'final'],
+      ['officeBonusFields', mode === 'bonuses'], ['officeLevelFields', mode === 'levels'],
+      ['officeRuleFields', mode === 'levels']
+    ]) {
+      $(id).hidden = !visible;
+      $(id).disabled = !visible;
+    }
+  }
+  function suggestions(prefix) {
+    const input = $(prefix + 'Village'), list = $(prefix + 'Choices');
+    list.replaceChildren();
+    if (!index.length || !input.value.trim()) { status(prefix + 'Hint', ''); return; }
+    const result = shared.searchTargets(index, input.value, 30);
+    for (const village of result.matches) {
+      const option = document.createElement('option');
+      option.value = shared.targetLabel(village);
+      option.label = village.alliance || 'No alliance';
+      list.append(option);
+    }
+    status(prefix + 'Hint', result.count > 30 ? `${fmt(result.count)} matches; showing 30. Keep typing to narrow them down.` : '');
+  }
+  function busy(value, cancellable = false) {
+    $('loadMap').disabled = value;
+    $('openMap').disabled = value;
+    $('mapFile').disabled = value;
+    $('calculate').disabled = value;
+    $('cancelMap').hidden = !value || !cancellable;
+    $('loadMap').textContent = value ? 'Loading...' : index.length ? 'Reload map' : 'Load map';
+  }
+  function installMap(text, source) {
+    const villages = shared.parseMapSql(text);
+    const nextIndex = shared.createTargetIndex(villages);
+    index = nextIndex;
+    suggestions('from'); suggestions('to');
+    invalidate();
+    status('mapStatus', `${fmt(villages.length)} villages loaded from ${source}. Daily snapshot, not live game data.`);
+  }
+  $('loadMap').addEventListener('click', async () => {
+    const controller = new AbortController();
+    mapController = controller;
+    busy(true, true);
+    status('mapStatus', 'Loading public map.sql from GitHub...');
+    try {
+      const response = await fetch(api.MAP_URL, {
+        credentials: 'omit', cache: 'no-store', redirect: 'error', signal: controller.signal
+      });
+      if (!response.ok) throw new Error(`GitHub returned HTTP ${response.status}.`);
+      if (Number(response.headers.get('content-length')) > shared.MAP_LIMIT) throw new Error('Map exceeds the 40 MB limit.');
+      installMap(await response.text(), 'GitHub');
+    } catch (error) {
+      const reason = controller.signal.aborted ? 'Map load cancelled.' : `Map load failed: ${error.message}`;
+      status('mapStatus', `${reason} ${index.length ? 'Previous map kept. ' : ''}You can also open a local .sql file.`, true);
+    } finally {
+      mapController = null;
+      busy(false);
+    }
+  });
+  $('cancelMap').addEventListener('click', () => mapController?.abort());
+  $('openMap').addEventListener('click', () => $('mapFile').click());
+  $('mapFile').addEventListener('change', async () => {
+    const file = $('mapFile').files[0];
+    if (!file) return;
+    busy(true);
+    try {
+      if (file.size > shared.MAP_LIMIT) throw new Error('Map exceeds the 40 MB limit.');
+      installMap(await file.text(), file.name);
+    } catch (error) {
+      status('mapStatus', `Map import failed: ${error.message}${index.length ? ' Previous map kept.' : ''}`, true);
+    } finally {
+      $('mapFile').value = '';
+      busy(false);
+    }
+  });
+  for (const prefix of ['from', 'to']) {
+    $(prefix + 'Village').addEventListener('input', () => suggestions(prefix));
+  }
+  $('settings').addEventListener('input', invalidate);
+  $('settings').addEventListener('change', invalidate);
+  $('capacityMode').addEventListener('change', capacityFields);
+  $('resetInputs').addEventListener('click', () => {
+    $('settings').reset();
+    capacityFields();
+    $('results').hidden = true;
+    suggestions('from'); suggestions('to');
+    status('status', index.length ? 'Inputs reset. Loaded map kept.' : '');
+  });
+  function addStep(title, paragraphs) {
+    const li = document.createElement('li'), heading = document.createElement('strong');
+    heading.textContent = title;
+    li.append(heading);
+    for (const text of paragraphs) {
+      const p = document.createElement('p');
+      p.textContent = text;
+      li.append(p);
+    }
+    $('steps').append(li);
+  }
+  function show(report, route) {
+    const r = report, c = r.carrying;
+    $('routeLabel').textContent = route.label;
+    $('verdict').textContent = r.meetsTarget
+      ? `${fmt(r.distance)} fields: target met every hour.`
+      : r.maxDistance === null ? 'Not enough merchants, even with no travel.'
+        : `${fmt(r.distance)} fields: the hourly target cannot be sustained.`;
+    $('verdict').className = r.meetsTarget ? 'positive' : 'negative';
+    $('resultNote').textContent = r.meetsTarget
+      ? `Send ${fmt(r.needed)} merchants with ${fmt(r.target)} resources each hour. ${fmt(r.used)} merchants rotate; ${fmt(r.spare)} stay spare. First delivery arrives after ${fmt(r.oneWay)} h.`
+      : `At this distance, a departure can carry as little as ${fmt(r.minimumCargo)} resources. ${fmt(r.requiredFleet)} merchants are needed in rotation; only ${fmt(r.merchants)} are available.`;
+    $('maxDistance').textContent = r.maxDistance === null ? 'None' : fmt(r.maxDistance);
+    $('needed').textContent = fmt(r.needed);
+    $('capacity').textContent = fmt(r.capacity);
+    $('rate').textContent = fmt(r.rate);
+    $('minimum').textContent = `${fmt(r.minimumCargo)} minimum / shipment`;
+    $('steps').replaceChildren();
+    const capacityMath = c.mode === 'final' ? [
+      `C = ${fmt(r.capacity)} resources per merchant, taken directly from the game. No bonuses are applied again.`
+    ] : [
+      ...(c.mode === 'levels' ? [`Trade Office: level ${c.officeLevel} x ${c.officePerLevel}% = +${fmt(c.officeBonus)}%.`] : []),
+      `${fmt(c.base)} x (1 + ${fmt(c.officeBonus)} / 100) = ${fmt(c.afterOffice)} after Trade Office.`,
+      `${fmt(c.afterOffice)} x (1 + ${fmt(c.allianceBonus)} / 100) = ${fmt(c.exact)} after the alliance bonus. C = ${fmt(r.capacity)}.${c.rounded ? ' Rounded down conservatively to whole resources; use final in-game capacity to override.' : ''}`
+    ];
+    addStep('Capacity per merchant', capacityMath);
+    addStep('Minimum merchants per hourly shipment', [
+      `m = ceil(${fmt(r.target)} / ${fmt(r.capacity)}) = ${fmt(r.needed)}. ${fmt(r.needed - 1)} merchants carry only ${fmt((r.needed - 1) * r.capacity)}; ${fmt(r.needed)} can carry ${fmt(r.shipmentCapacity)}.`,
+      `To send exactly ${fmt(r.target)}, load ${fmt(r.needed - 1)} merchants fully and the last with ${fmt(r.lastLoad)}. Do not send extra merchants or assume every merchant must be full.`
+    ]);
+    addStep('Travel and the next usable departure', [
+      `Round-trip time R(d) = 2 x d / ${fmt(r.speed)} hours. One-way time is d / ${fmt(r.speed)}.`,
+      ...(route.origin ? [`Wrapped distance = sqrt(${route.dx}^2 + ${route.dy}^2) = ${fmt(r.distance)} fields on the 401 x 401 map.`] : []),
+      `At d = ${fmt(r.distance)}, R = ${fmt(r.roundTrip)} h. K = max(1, ceil(R / 1 h)) = ${fmt(r.slots)} hourly slots. A merchant waits ${fmt(r.wait)} h after returning. Only one departure per hour is allowed, even at zero distance.`
+    ]);
+    addStep('Maximum sustainable distance', r.maxDistance === null ? [
+      `floor(${fmt(r.merchants)} / ${fmt(r.needed)}) = 0 complete shipment groups. The target is impossible at any distance with this fleet.`
+    ] : [
+      `Available complete groups = floor(${fmt(r.merchants)} / ${fmt(r.needed)}) = ${fmt(r.waves)}. Sustaining every departure needs m x K <= ${fmt(r.merchants)}, so R <= ${fmt(r.waves)} h.`,
+      `d_max = speed x floor(merchants / m) / 2 = ${fmt(r.speed)} x ${fmt(r.waves)} / 2 = ${fmt(r.maxDistance)} fields. This is a travel limit, not a rounding to whole fields.`,
+      `Any greater distance needs at least ${fmt(r.waves + 1)} groups: ${fmt(r.needed)} x ${fmt(r.waves + 1)} = ${fmt(r.needed * (r.waves + 1))} merchants, more than ${fmt(r.merchants)}.`
+    ]);
+    const partialText = r.partialMerchants ? ` + ${fmt(r.partialMerchants)} x ${fmt(r.capacity)} in one partial shipment` : '';
+    addStep('Effective resources per hour at the checked distance', [
+      `The departure pattern repeats every ${fmt(r.slots)} h: ${fmt(r.fullShipments)} full target shipments${r.partialMerchants ? ', one partial shipment' : ''}, and ${fmt(r.slots - r.fullShipments - Number(r.partialMerchants > 0))} empty departures.`,
+      `Cycle cargo = ${fmt(r.fullShipments)} x ${fmt(r.target)}${partialText} = ${fmt(r.cycleCargo)}. Average delivery = ${fmt(r.cycleCargo)} / ${fmt(r.slots)} = ${fmt(r.rate)} resources/h.`,
+      `This counts only merchants actually home at each departure. Arrivals have the same repeating pattern, shifted by the ${fmt(r.oneWay)} h outbound trip; nothing arrives before the first delivery.`
+    ]);
+    addStep('Verify the target at every departure', [
+      r.meetsTarget
+        ? `Every departure has at least ${fmt(r.needed)} merchants available. Each sends ${fmt(r.target)}, so the minimum and average are both ${fmt(r.target)} resources per hourly shipment. The target is met after the initial travel delay.`
+        : `The minimum is ${fmt(r.minimumCargo)} < ${fmt(r.target)} per departure. The average is ${fmt(r.rate)} resources/h, so this route fails. Merchants still on a round trip are never reused.`,
+      ...(r.specifiedDistance && r.maxDistance !== null && r.distance !== r.maxDistance
+        ? [`At the maximum distance ${fmt(r.maxDistance)}, ${fmt(r.waves)} groups of ${fmt(r.needed)} use ${fmt(r.waves * r.needed)} of ${fmt(r.merchants)} merchants. Every group returns after ${fmt(r.waves)} h, giving exactly ${fmt(r.target)} resources/h.`] : [])
+    ]);
+    $('scheduleRows').replaceChildren();
+    for (const row of r.rows) {
+      const tr = document.createElement('tr');
+      if (row.cargo < r.target) tr.className = 'shortfall';
+      for (const value of [`+${fmt(row.hour)} h`, fmt(row.available), fmt(row.sent), fmt(row.cargo),
+        row.sent ? `+${fmt(row.returnAt)} h` : '-', row.sent ? `+${fmt(row.readyAt)} h` : '-']) {
+        const td = document.createElement('td');
+        td.textContent = value;
+        tr.append(td);
+      }
+      $('scheduleRows').append(tr);
+    }
+    $('scheduleNote').textContent = `First ${r.rows.length} departures, starting with all ${fmt(r.merchants)} merchants at home. The average above uses the entire ${fmt(r.slots)}-hour cycle, not just this preview.`;
+    $('results').hidden = false;
+  }
+  $('settings').addEventListener('submit', event => {
+    event.preventDefault();
+    $('results').hidden = true;
+    try {
+      if ($('manualDistance').validity.badInput) throw new Error('Enter a valid distance, or clear the manual distance field.');
+      const direct = $('manualDistance').value.trim() ? $('manualDistance').valueAsNumber : null;
+      const selectedRoute = api.route($('fromVillage').value, $('toVillage').value, direct, index);
+      const input = { capacityMode: $('capacityMode').value, distance: selectedRoute.distance };
+      for (const key of ['merchants', 'speed', 'target', 'baseCapacity', 'officeBonus', 'officeLevel',
+        'allianceBonus', 'finalCapacity']) input[key] = $(key).valueAsNumber;
+      input.officePerLevel = Number($('officePerLevel').value);
+      show(api.calculate(input), selectedRoute);
+      status('status', '');
+    } catch (error) {
+      status('status', error.message, true);
+    }
+  });
+  capacityFields();
+})();
+
+</script>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"340927ebc211466b92ab0a2bde9e1496"}'></script>
+</body>
+</html>

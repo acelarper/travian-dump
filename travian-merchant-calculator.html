@@ -28,7 +28,7 @@ header span{font-size:12px;color:var(--dim)}
 label{display:block;color:var(--dim);font-size:12px;font-weight:500;margin-bottom:8px}
 label .unit{font-weight:400;opacity:.8}
 input,select,button{font:inherit}
-input:not([type=range]),select{width:100%;min-width:0;height:44px;background:var(--field);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+input:not([type=range]):not([type=checkbox]),select,.computed-value{width:100%;min-width:0;height:44px;background:var(--field);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
 input::placeholder{color:#777e8a}
 input:focus,select:focus{border-color:var(--accent)}
 input[aria-invalid=true]{border-color:var(--bad)}
@@ -46,6 +46,11 @@ button.secondary:hover{background:#24272e;color:var(--text)}
 .visually-hidden{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .slider-label{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
 .slider-label label{margin:0}
+.resource-label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.resource-label label{margin:0}
+.maximum-toggle{display:flex;align-items:center;gap:5px;font-size:11px;cursor:pointer}
+.maximum-toggle input{width:13px;height:13px;margin:0;accent-color:var(--accent);cursor:pointer}
+.computed-value{display:block;color:var(--accent)}
 output{color:var(--accent);font-variant-numeric:tabular-nums;font-weight:600}
 input[type=range]{--fill:60%;appearance:none;-webkit-appearance:none;width:100%;height:4px;padding:0;margin:20px 0;background:linear-gradient(to right,var(--accent) var(--fill),#343840 var(--fill));border:0;border-radius:4px;cursor:pointer}
 input[type=range]::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:16px;height:16px;border:3px solid var(--panel);border-radius:50%;background:var(--accent);box-shadow:0 0 0 1px var(--accent)}
@@ -67,9 +72,14 @@ input[type=range]::-moz-range-thumb{width:11px;height:11px;border:3px solid var(
 .option-owner{margin-top:3px}
 .target-count{padding:7px 12px}
 #results{margin-top:22px}
-.result-head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:18px}
+.result-head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:10px}
 #verdict{font-size:15px;font-weight:600;letter-spacing:-.2px;color:var(--accent)}
-#results[data-state="shortfall"] #verdict{color:var(--bad)}
+#results[data-state="shortfall"]{background:#281b20;border-color:#a94c5c;box-shadow:inset 4px 0 #f47789}
+#results[data-state="shortfall"] #verdict{color:#ff9eae}
+#results[data-state="shortfall"] .timing{border-color:#59313c}
+#resultSummary{font-size:14px;color:var(--text);margin-bottom:5px;overflow-wrap:anywhere}
+#resultReason{font-size:12px;color:var(--dim);margin-bottom:18px;overflow-wrap:anywhere}
+#results[data-state="shortfall"] #resultReason{color:#e7adb7}
 #routeDistance{font-size:12px;color:var(--dim);text-align:right;overflow-wrap:anywhere}
 .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
 .stat{min-width:0}
@@ -119,7 +129,11 @@ input[type=range]::-moz-range-thumb{width:11px;height:11px;border:3px solid var(
     <div class="grid section">
       <div><label for="merchants">Merchants <span class="unit">/ market lvl</span></label><input id="merchants" type="number" min="0" max="1000000" step="1" value="20" required></div>
       <div><label for="speed">Speed <span class="unit">/ fields per h</span></label><input id="speed" type="number" min="0.000001" max="1000000" step="any" value="24" required></div>
-      <div class="wide"><label for="target">Resources <span class="unit">/ h</span></label><input id="target" type="number" min="1" max="1000000000000" step="1" value="50000" required></div>
+      <div class="wide">
+        <div class="resource-label"><label id="resourceLabel" for="target">Resources <span class="unit">/ h</span></label><label class="maximum-toggle"><input id="maximumMode" type="checkbox">Maximum</label></div>
+        <input id="target" type="number" min="1" max="1000000000000" step="1" value="50000" required>
+        <output id="maximumTarget" class="computed-value" hidden>-</output>
+      </div>
     </div>
 
     <div class="section">
@@ -136,7 +150,10 @@ input[type=range]::-moz-range-thumb{width:11px;height:11px;border:3px solid var(
         <div class="grid">
           <div><label for="baseCapacity">Base capacity</label><input id="baseCapacity" type="number" min="1" max="1000000000" step="1" value="750" required></div>
           <fieldset id="officeBonusFields" hidden disabled><label for="officeBonus">Trade Office <span class="unit">/ %</span></label><input id="officeBonus" type="number" min="0" max="10000" step="0.01" value="320" required></fieldset>
-          <fieldset id="officeLevelFields"><label for="officeLevel">Trade Office <span class="unit">/ lvl</span></label><input id="officeLevel" type="number" min="0" max="20" step="1" value="16" required></fieldset>
+          <fieldset id="officeLevelFields">
+            <div class="slider-label"><label for="officeLevel">Trade Office <span class="unit">/ lvl</span></label><output id="officeLevelValue" for="officeLevel">0</output></div>
+            <input id="officeLevel" type="range" min="0" max="20" step="1" value="0" style="--fill:0%">
+          </fieldset>
           <div class="wide">
             <div class="slider-label"><label for="allianceBonus">Alliance bonus</label><output id="allianceValue" for="allianceBonus">90%</output></div>
             <input id="allianceBonus" type="range" min="0" max="150" step="30" value="90">
@@ -154,15 +171,18 @@ input[type=range]::-moz-range-thumb{width:11px;height:11px;border:3px solid var(
 
   <section id="results" class="panel" aria-labelledby="verdict" hidden>
     <div class="result-head"><h2 id="verdict"></h2><span id="routeDistance"></span></div>
+    <p id="resultSummary"></p>
+    <p id="resultReason"></p>
     <div class="stats">
-      <div class="stat"><span>Max distance</span><strong id="maxDistance"></strong><small>fields</small></div>
-      <div class="stat"><span>Merchants / send</span><strong id="needed"></strong><small id="spare"></small></div>
+      <div class="stat"><span id="rangeLabel">Range for target</span><strong id="maxDistance"></strong><small>fields</small></div>
+      <div class="stat"><span id="merchantLabel">Merchants / send</span><strong id="needed"></strong><small id="spare"></small></div>
       <div class="stat"><span>Capacity / merchant</span><strong id="capacity"></strong><small>resources</small></div>
-      <div class="stat"><span>Delivered / h</span><strong id="rate"></strong><small id="minimum"></small></div>
+      <div class="stat"><span id="rateLabel">Sending / h</span><strong id="rate"></strong><small id="rateNote"></small></div>
     </div>
     <div class="timing">
       <span>Round trip<strong id="roundTrip"></strong></span>
-      <span>Fleet needed<strong id="rotation"></strong></span>
+      <span>Send again after<strong id="readyAgain"></strong></span>
+      <span><span id="rotationLabel">Fleet needed</span><strong id="rotation"></strong></span>
       <span>First delivery<strong id="firstDelivery"></strong></span>
     </div>
   </section>
@@ -1091,21 +1111,35 @@ input[type=range]::-moz-range-thumb{width:11px;height:11px;border:3px solid var(
     while (distance > speed * slots / 2) slots++;
     return slots;
   }
+  function tripBudget(distance, speed, merchants, capacity) {
+    const slots = hourlySlots(distance, speed);
+    const roundTrip = distance === speed * slots / 2 ? slots : 2 * distance / speed;
+    // The same whole-merchant shipment must fit every hour, not just on average.
+    const maximumMerchants = Math.floor(merchants / slots);
+    const maximumRate = integer(maximumMerchants * capacity, 0, Number.MAX_SAFE_INTEGER, 'Maximum hourly resources');
+    const maximumFleet = maximumMerchants * slots;
+    return { distance, slots, roundTrip, maximumMerchants, maximumRate, maximumFleet, maximumSpare: merchants - maximumFleet };
+  }
   function calculate(input) {
     const carrying = carryingCapacity(input), capacity = carrying.capacity;
     const merchants = integer(input.merchants, 0, 1e6, 'Available merchants');
     const speed = number(input.speed, 0.000001, 1e6, 'Actual merchant speed');
-    const target = integer(input.target, 1, 1e12, 'Resources per hour');
-    const needed = Number((BigInt(target) + BigInt(capacity) - 1n) / BigInt(capacity));
-    const waves = Math.floor(merchants / needed);
-    const maxDistance = waves ? speed * waves / 2 : null;
+    const shipmentMode = input.shipmentMode ?? 'target';
+    if (!['target', 'maximum'].includes(shipmentMode)) throw new Error('Choose a target amount or maximum shipment.');
     const specifiedDistance = input.distance !== null && input.distance !== undefined;
-    const distance = specifiedDistance ? number(input.distance, 0, 1e9, 'Distance') : maxDistance ?? 0;
-    const slots = hourlySlots(distance, speed);
-    const roundTrip = distance === speed * slots / 2 ? slots : 2 * distance / speed;
-    const requiredFleet = integer(needed * slots, 1, Number.MAX_SAFE_INTEGER, 'Merchants needed in rotation');
+    if (shipmentMode === 'maximum' && !specifiedDistance) {
+      throw new Error('Choose a destination or enter a distance to calculate the maximum hourly shipment.');
+    }
+    let budget = specifiedDistance ? tripBudget(number(input.distance, 0, 1e9, 'Distance'), speed, merchants, capacity) : null;
+    const target = shipmentMode === 'maximum' ? budget.maximumRate : integer(input.target, 1, 1e12, 'Resources per hour');
+    const needed = target ? Number((BigInt(target) + BigInt(capacity) - 1n) / BigInt(capacity)) : 0;
+    const waves = needed ? Math.floor(merchants / needed) : 0;
+    const maxDistance = waves ? speed * waves / 2 : null;
+    budget ??= tripBudget(maxDistance ?? 0, speed, merchants, capacity);
+    const { distance, slots, roundTrip, maximumMerchants, maximumRate, maximumFleet, maximumSpare } = budget;
+    const requiredFleet = integer(needed * slots, 0, Number.MAX_SAFE_INTEGER, 'Merchants needed in rotation');
     const fullShipments = Math.min(slots, waves);
-    const partialMerchants = fullShipments < slots ? merchants - fullShipments * needed : 0;
+    const partialMerchants = needed && fullShipments < slots ? merchants - fullShipments * needed : 0;
     const cycleCargo = integer(fullShipments * target + partialMerchants * capacity, 0, Number.MAX_SAFE_INTEGER, 'Resources per repeating cycle');
     const used = Math.min(merchants, requiredFleet), spare = merchants - used;
     const minimumSent = fullShipments === slots ? needed : fullShipments + 1 === slots ? partialMerchants : 0;
@@ -1120,11 +1154,12 @@ input[type=range]::-moz-range-thumb{width:11px;height:11px;border:3px solid var(
       });
     }
     return {
-      carrying, capacity, merchants, speed, target, needed, waves, maxDistance, specifiedDistance,
+      carrying, capacity, merchants, speed, shipmentMode, target, needed, waves, maxDistance, specifiedDistance,
       distance, slots, roundTrip, oneWay: roundTrip / 2, wait: slots - roundTrip,
+      maximumMerchants, maximumRate, maximumFleet, maximumSpare,
       requiredFleet, used, spare, fullShipments, partialMerchants, cycleCargo,
       rate: cycleCargo / slots, minimumCargo: Math.min(target, minimumSent * capacity),
-      meetsTarget: waves >= slots, lastLoad: target - (needed - 1) * capacity,
+      meetsTarget: needed > 0 && waves >= slots, lastLoad: needed ? target - (needed - 1) * capacity : 0,
       shipmentCapacity: needed * capacity, rows
     };
   }
@@ -1161,13 +1196,35 @@ input[type=range]::-moz-range-thumb{width:11px;height:11px;border:3px solid var(
   const shared = globalThis.TravianDefence, api = globalThis.TravianMerchants;
   const $ = id => document.getElementById(id);
   const fmt = value => value.toLocaleString('en-US', { maximumSignificantDigits: 17 });
+  const fields = value => value.toLocaleString('en-US', { maximumFractionDigits: 2 });
+  function duration(hours) {
+    const wholeHours = Math.floor(hours), seconds = Math.round((hours - wholeHours) * 3600);
+    if (seconds === 3600) return `<${fmt(wholeHours + 1)}h`;
+    if (seconds === 0 && hours > wholeHours) return wholeHours ? `>${fmt(wholeHours)}h` : '<1s';
+    const parts = [];
+    if (wholeHours) parts.push(`${fmt(wholeHours)}h`);
+    if (seconds >= 60) parts.push(`${Math.floor(seconds / 60)}m`);
+    if (seconds % 60) parts.push(`${seconds % 60}s`);
+    return parts.join(' ') || '0s';
+  }
   let index = [], suggestionIndex = [], villagesByPosition = new Map(), senderId = null, loading = false;
   let useDistance = false;
   function status(id, text) {
     $(id).textContent = text;
     $(id).hidden = !text;
   }
-  function invalidate() { $('results').hidden = true; }
+  function invalidate() {
+    $('results').hidden = true;
+    $('maximumTarget').value = '-';
+  }
+  function shipmentFields() {
+    const maximum = $('maximumMode').checked;
+    $('target').hidden = maximum;
+    $('target').disabled = maximum;
+    $('maximumTarget').hidden = !maximum;
+    $('resourceLabel').htmlFor = maximum ? 'maximumTarget' : 'target';
+    if (!loading) $('toVillage').placeholder = maximum ? 'Destination' : 'Destination (optional)';
+  }
   function capacityFields() {
     const mode = $('capacityMode').value;
     for (const [id, visible] of [
@@ -1178,11 +1235,16 @@ input[type=range]::-moz-range-thumb{width:11px;height:11px;border:3px solid var(
       $(id).disabled = !visible;
     }
   }
-  function allianceSlider() {
-    const value = $('allianceBonus').valueAsNumber;
-    $('allianceValue').value = `${value}%`;
-    $('allianceBonus').style.setProperty('--fill', `${value / 150 * 100}%`);
-    $('allianceBonus').setAttribute('aria-valuetext', `${value}%`);
+  function updateSliders() {
+    for (const [id, output, suffix] of [
+      ['allianceBonus', 'allianceValue', '%'], ['officeLevel', 'officeLevelValue', '']
+    ]) {
+      const input = $(id), value = input.valueAsNumber;
+      $(output).value = `${value}${suffix}`;
+      const fill = (value - Number(input.min)) / (Number(input.max) - Number(input.min)) * 100;
+      input.style.setProperty('--fill', `${fill}%`);
+      input.setAttribute('aria-valuetext', id === 'officeLevel' ? `Level ${value}` : `${value}%`);
+    }
   }
   function applyTribe() {
     const preset = api.MERCHANT_TRIBES[$('tribe').value];
@@ -1368,6 +1430,7 @@ input[type=range]::-moz-range-thumb{width:11px;height:11px;border:3px solid var(
       $('toVillage').placeholder = 'Destination (optional)';
       $('retryVillages').disabled = false;
       routeFields();
+      shipmentFields();
     }
   }
   $('retryVillages').addEventListener('click', loadVillages);
@@ -1385,7 +1448,8 @@ input[type=range]::-moz-range-thumb{width:11px;height:11px;border:3px solid var(
   $('settings').addEventListener('input', () => { invalidate(); status('status', ''); });
   $('settings').addEventListener('change', invalidate);
   $('capacityMode').addEventListener('change', capacityFields);
-  $('allianceBonus').addEventListener('input', allianceSlider);
+  $('maximumMode').addEventListener('change', shipmentFields);
+  for (const id of ['allianceBonus', 'officeLevel']) $(id).addEventListener('input', updateSliders);
   $('tribe').addEventListener('change', () => { senderId = null; status('status', ''); applyTribe(); });
   $('resetInputs').addEventListener('click', () => {
     $('settings').reset();
@@ -1394,23 +1458,48 @@ input[type=range]::-moz-range-thumb{width:11px;height:11px;border:3px solid var(
     $('fromVillage').removeAttribute('aria-invalid');
     $('toVillage').removeAttribute('aria-invalid');
     fromPicker.hide(); toPicker.hide();
-    capacityFields(); allianceSlider(); routeFields();
+    capacityFields(); updateSliders(); routeFields(); shipmentFields();
     invalidate();
     status('status', '');
   });
   function show(r) {
+    const maximum = r.shipmentMode === 'maximum', showMaximum = maximum || !r.meetsTarget;
+    const sent = showMaximum ? r.maximumMerchants : r.needed;
+    const fleet = sent * r.slots, rate = showMaximum ? r.maximumRate : r.target;
+    const knownTiming = r.specifiedDistance || r.meetsTarget;
     $('results').dataset.state = r.meetsTarget ? 'ready' : 'shortfall';
-    $('verdict').textContent = r.meetsTarget ? 'Hourly target met' : 'Not enough merchants';
-    $('routeDistance').textContent = r.maxDistance === null && !r.specifiedDistance ? '' : `${fmt(r.distance)} fields`;
+    $('verdict').textContent = maximum
+      ? r.maximumRate ? 'Maximum hourly shipment' : 'No hourly shipment possible'
+      : r.meetsTarget ? 'Hourly target met' : `Cannot send ${fmt(r.target)} / h`;
+    $('routeDistance').textContent = r.maxDistance === null && !r.specifiedDistance ? '' : `${fields(r.distance)} fields`;
+    $('routeDistance').title = `${fmt(r.distance)} fields (unrounded)`;
+    if (!rate) {
+      $('resultSummary').textContent = r.merchants ? 'No positive shipment can be sustained every hour at this distance.' : 'No merchants are available.';
+      $('resultReason').textContent = `Sending even one merchant every hour needs ${fmt(r.slots)} in rotation; ${fmt(r.merchants)} are available.`;
+    } else {
+      const range = !r.specifiedDistance && !r.meetsTarget ? ` up to ${fmt(r.speed * Math.floor(r.merchants / sent) / 2)} fields` : '';
+      $('resultSummary').textContent = `You can send ${fmt(rate)} / h${range}: ${fmt(sent)} merchants per departure.`;
+      const rotation = `${fmt(r.slots)} rotating ${r.slots === 1 ? 'group' : 'groups'} x ${fmt(sent)} merchants = ${fmt(fleet)} of ${fmt(r.merchants)} in use.`;
+      $('resultReason').textContent = r.meetsTarget || maximum ? rotation
+        : `${rotation} Your target needs ${fmt(r.needed)} per send (${fmt(r.requiredFleet)} total).`;
+    }
+    $('rangeLabel').textContent = maximum ? 'Range at max rate' : 'Range for target';
     $('maxDistance').textContent = r.maxDistance === null ? 'None' : fmt(r.maxDistance);
-    $('needed').textContent = fmt(r.needed);
-    $('spare').textContent = `${fmt(r.spare)} spare`;
+    $('merchantLabel').textContent = showMaximum ? 'Merchants at max' : 'Merchants / send';
+    $('needed').textContent = fmt(sent);
+    $('spare').textContent = `${fmt(r.merchants - fleet)} spare`;
     $('capacity').textContent = fmt(r.capacity);
-    $('rate').textContent = fmt(r.rate);
-    $('minimum').textContent = `Min / send: ${fmt(r.minimumCargo)}`;
-    $('roundTrip').textContent = `${fmt(r.roundTrip)} h`;
-    $('rotation').textContent = `${fmt(r.requiredFleet)} / ${fmt(r.merchants)}`;
-    $('firstDelivery').textContent = r.used ? `${fmt(r.oneWay)} h` : '-';
+    $('rateLabel').textContent = showMaximum ? 'Max / h' : 'Sending / h';
+    $('rate').textContent = fmt(rate);
+    $('rateNote').textContent = rate ? 'Every hour' : 'No hourly shipment';
+    $('roundTrip').textContent = knownTiming ? duration(r.roundTrip) : '-';
+    $('roundTrip').title = knownTiming ? `${fmt(r.roundTrip)} h (unrounded)` : '';
+    $('readyAgain').textContent = knownTiming ? duration(r.slots) : '-';
+    $('rotationLabel').textContent = showMaximum ? 'Fleet at maximum' : 'Fleet needed';
+    $('rotation').textContent = `${fmt(fleet)} / ${fmt(r.merchants)}`;
+    $('firstDelivery').textContent = sent && knownTiming ? duration(r.oneWay) : '-';
+    $('firstDelivery').title = sent && knownTiming ? `${fmt(r.oneWay)} h (unrounded)` : '';
+    if (maximum) $('maximumTarget').value = fmt(r.maximumRate);
     $('results').hidden = false;
   }
   $('settings').addEventListener('submit', event => {
@@ -1427,7 +1516,10 @@ input[type=range]::-moz-range-thumb{width:11px;height:11px;border:3px solid var(
         fromPicker.commit(); toPicker.commit();
         selectedRoute = api.route($('fromVillage').value, $('toVillage').value, null, index);
       }
-      const input = { capacityMode: $('capacityMode').value, distance: selectedRoute.distance };
+      const input = {
+        capacityMode: $('capacityMode').value, distance: selectedRoute.distance,
+        shipmentMode: $('maximumMode').checked ? 'maximum' : 'target'
+      };
       for (const key of ['merchants', 'speed', 'target', 'baseCapacity', 'officeBonus', 'officeLevel',
         'allianceBonus', 'finalCapacity']) input[key] = $(key).valueAsNumber;
       input.officePerLevel = api.MERCHANT_TRIBES[$('tribe').value]?.officePerLevel ?? 20;
@@ -1437,7 +1529,8 @@ input[type=range]::-moz-range-thumb{width:11px;height:11px;border:3px solid var(
     }
   });
   capacityFields();
-  allianceSlider();
+  updateSliders();
+  shipmentFields();
   loadVillages();
 })();
 

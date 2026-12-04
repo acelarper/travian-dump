@@ -49,8 +49,66 @@ dialog{width:min(900px,calc(100% - 30px));border:1px solid #437e70;border-radius
 @media(max-width:720px){.participant-sort{display:flex;align-items:end;gap:8px}.participant-sort label{flex:1;min-width:0}.participant-sort button{flex-shrink:0}.mobile-only{display:inline}.participant-table thead th{position:static}.participant-table .selection-cell::before,.participant-table .list-actions-cell::before{display:none}}
 @media print{body{background:white;color:black}.controls,button,.tabs{display:none!important}.panel{border:0}.digits,.good,.warn,.bad{color:black}.sub,.muted,th{color:#444}}
 </style>
+<!-- travian-tools:style -->
+<style id="travian-tools-style">
+body[data-travian-navigation]{padding-left:216px}
+.travian-tools-sidebar,.travian-tools-mobile{box-sizing:border-box;color:#edf2f5;font:13px/1.5 "Segoe UI",system-ui,sans-serif}
+.travian-tools-sidebar{position:fixed;inset:0 auto 0 0;z-index:80;width:216px;padding:28px 16px;background:#10161c;border-right:1px solid #29323b;overflow-y:auto}
+.travian-tools-brand{display:flex;align-items:center;gap:11px;padding:0 10px 28px}
+.travian-tools-mark{display:grid;place-items:center;width:34px;height:34px;border:1px solid #3c5a50;border-radius:10px;background:#1a3028;color:#b0dfcf;font-size:18px;font-weight:650}
+.travian-tools-brand strong{display:block;color:#edf2f5;font-size:15px;font-weight:600;letter-spacing:-.3px}
+.travian-tools-brand small{display:block;color:#8995a2;font-size:11px;letter-spacing:.04em}
+.travian-tools-links{display:flex;flex-direction:column;gap:5px;margin:0;padding:0}
+.travian-tools-links a{box-sizing:border-box;display:flex;align-items:center;gap:12px;min-height:44px;padding:11px 13px;border:1px solid transparent;border-radius:9px;color:#a8b3bf;background:transparent;font:500 13px/1.5 "Segoe UI",system-ui,sans-serif;text-decoration:none;white-space:nowrap}
+.travian-tools-links a:hover{color:#f0f5f7;background:#1b252e;text-decoration:none}
+.travian-tools-links a[aria-current="page"]{color:#b0dfcf;background:#1c3028;border-color:#335246}
+.travian-tools-links svg{display:block;width:18px;height:18px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.travian-tools-links a:focus-visible,.travian-tools-mobile summary:focus-visible{outline:2px solid #b0dfcf;outline-offset:3px}
+.travian-tools-mobile{display:none}
+@media(max-width:1100px){
+  body[data-travian-navigation]{padding-left:0}
+  .travian-tools-sidebar{display:none}
+  .travian-tools-mobile{display:block;position:sticky;top:0;z-index:80;margin:0;background:#10161c;border-bottom:1px solid #29323b}
+  .travian-tools-mobile>summary{box-sizing:border-box;display:flex;align-items:center;gap:11px;min-height:56px;padding:13px 20px;list-style:none;color:#edf2f5;font:600 13px/1.5 "Segoe UI",system-ui,sans-serif;cursor:pointer}
+  .travian-tools-mobile>summary::-webkit-details-marker{display:none}
+  .travian-tools-mobile>summary::marker{content:""}
+  .travian-tools-mobile>summary svg{width:18px;height:18px;fill:none;stroke:#b0dfcf;stroke-width:1.6;stroke-linecap:round}
+  .travian-tools-current{margin-left:auto;color:#9eacb9;font-size:12px;font-weight:400}
+  .travian-tools-mobile[open]>summary{margin-bottom:0}
+  .travian-tools-mobile>.travian-tools-links{position:absolute;top:100%;left:0;right:0;max-height:calc(100dvh - 56px);overflow-y:auto;padding:10px 12px 14px;background:#10161c;border-bottom:1px solid #334039;box-shadow:0 16px 30px #0006}
+}
+@media print{
+  body[data-travian-navigation]{padding-left:0}
+  .travian-tools-sidebar,.travian-tools-mobile{display:none!important}
+}
+</style>
+<!-- /travian-tools:style -->
 </head>
-<body>
+<body data-travian-navigation="true">
+<!-- travian-tools:navigation -->
+<aside class="travian-tools-sidebar" aria-label="Travian tools sidebar">
+  <div class="travian-tools-brand"><span class="travian-tools-mark" aria-hidden="true">T</span><div><strong>Travian</strong><small>Tools</small></div></div>
+  <nav class="travian-tools-links" aria-label="Travian tools">
+<a href="artifact-preview.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 3 6 6 3-6 3-3 6-3-6-6-3 6-3Z"/></svg><span>Artefacts</span></a>
+<a href="leaders.html" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 4v3"/></svg><span>Leaders</span></a>
+<a href="travian-clock.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Clock</span></a>
+<a href="travian-defence-planner.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6Z"/><path d="m8 12 3 3 5-6"/></svg><span>Defence</span></a>
+<a href="travian-merchant-calculator.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h2l2 11h11l3-8H6"/><circle cx="9" cy="20" r="1"/><circle cx="17" cy="20" r="1"/></svg><span>Merchants</span></a>
+<a href="travian-feeding-checker.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V4m0 7c-5 0-7-3-7-7 5 0 7 3 7 7Zm0 6c5 0 7-3 7-7-5 0-7 3-7 7Z"/></svg><span>Feeding</span></a>
+  </nav>
+</aside>
+<details class="travian-tools-mobile">
+  <summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Travian tools</span><span class="travian-tools-current">Leaders</span></summary>
+  <nav class="travian-tools-links" aria-label="Travian tools">
+<a href="artifact-preview.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 3 6 6 3-6 3-3 6-3-6-6-3 6-3Z"/></svg><span>Artefacts</span></a>
+<a href="leaders.html" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 4v3"/></svg><span>Leaders</span></a>
+<a href="travian-clock.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Clock</span></a>
+<a href="travian-defence-planner.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6Z"/><path d="m8 12 3 3 5-6"/></svg><span>Defence</span></a>
+<a href="travian-merchant-calculator.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h2l2 11h11l3-8H6"/><circle cx="9" cy="20" r="1"/><circle cx="17" cy="20" r="1"/></svg><span>Merchants</span></a>
+<a href="travian-feeding-checker.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V4m0 7c-5 0-7-3-7-7 5 0 7 3 7 7Zm0 6c5 0 7-3 7-7-5 0-7 3-7 7Z"/></svg><span>Feeding</span></a>
+  </nav>
+</details>
+<!-- /travian-tools:navigation -->
 <main>
   <header class="top"><h1>TRAVIAN <span>/ Legends leadership</span></h1><div class="actions"><a href="travian-defence-planner.html">Player defence</a><a href="travian-clock.html" target="_blank" rel="noopener noreferrer">Precision clock</a><span id="utc-now" class="muted mono"></span></div></header>
   <div class="bar controls">
@@ -119,13 +177,17 @@ dialog{width:min(900px,calc(100% - 30px));border:1px solid #437e70;border-radius
     <div id="forecast-view" class="panel controls" hidden>
       <div class="grid">
         <label>View by<select id="forecast-group"><option value="attacker-player">Attacker player / village</option><option value="attacker-village">Attacking village</option><option value="defender-player">Defender player / village</option><option value="defender-village">Defending village</option><option value="arrival">Landing time</option><option value="launch">Sending time</option><option value="none">Individual attacks</option></select></label>
-        <label>Filter<input id="forecast-filter" type="search" maxlength="200" placeholder="Any player, village, coordinates or UTC time"></label>
+        <label>General filter<input id="forecast-filter" type="search" maxlength="200" placeholder="Any player, village, coordinates or UTC time" title="Use commas to match any name or search term."></label>
+      </div>
+      <div class="grid">
+        <label>Attacker filter<input id="forecast-attacker-filter" type="search" maxlength="200" placeholder="Player / village / coordinates" title="Comma-separated alternatives; leave blank for any attacker."></label>
+        <label>Defender filter<input id="forecast-defender-filter" type="search" maxlength="200" placeholder="Player / village / coordinates" title="Comma-separated alternatives; leave blank for any defender."></label>
       </div>
       <div class="grid">
         <label>Attacker tag<select id="forecast-attacker-tag"><option value="">All attacker tags</option></select></label>
         <label>Defender tag<select id="forecast-defender-tag"><option value="">All defender tags</option></select></label>
       </div>
-      <p class="hint">Tag filters change the displayed results, not the attack list.</p>
+      <p class="hint">Both sides must match. Commas match alternatives within each field. Filters only change displayed results.</p>
       <div class="heading spaced"><span id="forecast-count" class="muted" role="status"></span><div class="row-actions"><button id="forecast-prev" type="button">Previous</button><button id="forecast-next" type="button">Next</button></div></div>
     </div>
     <div id="forecast-results"></div>
@@ -135,7 +197,12 @@ dialog{width:min(900px,calc(100% - 30px));border:1px solid #437e70;border-radius
     <div class="panel controls"><h2>Incoming report history</h2>
       <label class="spaced">Travco incoming CSV / page JSON<input id="incoming-file" type="file" accept=".csv,.json,text/csv,text/plain,application/json"></label>
       <div class="actions"><label class="check"><input id="incoming-past" type="checkbox">Include landed attacks</label><label class="check"><input id="incoming-observations" type="checkbox">All observations</label><button id="manual-incoming" type="button">Add manually</button></div>
-      <label class="spaced">Filter<input id="incoming-filter" placeholder="Player, village coordinates, alliance or tag"></label>
+      <label class="spaced">General filter<input id="incoming-filter" placeholder="Player, village coordinates, alliance or tag" title="Use commas to match any name or search term."></label>
+      <div class="grid">
+        <label>Attacker filter<input id="incoming-attacker-filter" type="search" maxlength="200" placeholder="Player / village / coordinates" title="Comma-separated alternatives; leave blank for any attacker."></label>
+        <label>Defender filter<input id="incoming-defender-filter" type="search" maxlength="200" placeholder="Player / village / coordinates" title="Comma-separated alternatives; leave blank for any defender."></label>
+      </div>
+      <p class="hint">Both sides must match. Commas match alternatives within each field.</p>
       <p class="hint">Upcoming reports by default. Page exports keep separate Travco rows; CSV groups by route and landing. Other servers are preview-only. Missing rows do not confirm cancellation.</p>
       <p class="hint">Imported TS, speed and sending time are Travco estimates. They are only used when you choose “Use estimate”.</p>
       <p id="incoming-status" class="status" role="status" hidden></p>
@@ -551,12 +618,23 @@ dialog{width:min(900px,calc(100% - 30px));border:1px solid #437e70;border-radius
     const name = speed === 3 ? 'Catapult' : speed === 4 ? 'Ram' : C.TRIBES[tribe].units.find(unit => unit.speed === speed)?.name || 'Army';
     return `${name} (${speed}/h)`;
   }
-  function forecastCards(rows,lookup,view = 'attacker-player',query = '',tagFilters = {}) {
+  const fold = value => String(value).normalize('NFKD').replace(/\p{M}/gu,'').replace(/\u2212/g,'-').toLocaleLowerCase().trim();
+  function textFilter(query) {
+    const terms = fold(query).split(',').map(term => term.trim()).filter(Boolean);
+    return value => {
+      if (!terms.length) return true;
+      const searchable = fold(value);
+      return terms.some(term => searchable.includes(term));
+    };
+  }
+  const locationSearchText = (point,player,village,alliance) => [player,village,alliance,C.coordText(point),`${point.x} ${point.y}`].join(' ');
+  function forecastCards(rows,lookup,view = 'attacker-player',query = '',filters = {}) {
     if (!FORECAST_VIEWS.includes(view)) throw new Error('Invalid forecast grouping.');
-    if (!tagFilters || typeof tagFilters !== 'object' || Array.isArray(tagFilters)) throw new Error('Invalid tag filters.');
-    const fold = value => String(value).normalize('NFKD').replace(/\p{M}/gu,'').replace(/\u2212/g,'-').toLocaleLowerCase().trim();
-    const search = fold(query), cards = new Map();
-    const attackerFilter = normalizeTagFilter(tagFilters.attacker), defenderFilter = normalizeTagFilter(tagFilters.defender);
+    if (!filters || typeof filters !== 'object' || Array.isArray(filters)) throw new Error('Invalid forecast filters.');
+    const matchesText = textFilter(query), cards = new Map();
+    const attackerFilter = normalizeTagFilter(filters.attacker), defenderFilter = normalizeTagFilter(filters.defender);
+    const matchesAttacker = textFilter(text(filters.attackerText ?? '',200,'attacker filter'));
+    const matchesDefender = textFilter(text(filters.defenderText ?? '',200,'defender filter'));
     const matchesTag = (note,filter) => !filter || (filter.exclude ? fold(note ?? '') !== fold(filter.tag) : fold(note ?? '') === fold(filter.tag));
     const descriptor = (kind,p,time) => {
       const village = p ? lookup(p) : null;
@@ -569,11 +647,13 @@ dialog{width:min(900px,calc(100% - 30px));border:1px solid #437e70;border-radius
     for (const row of rows) {
       if (!matchesTag(row.attack.attackerNote,attackerFilter) || !matchesTag(row.attack.defenderNote,defenderFilter)) continue;
       const from = lookup(row.attack.attacker), to = lookup(row.attack.defender);
-      const searchable = [from?.player,from?.name,from?.alliance,C.coordText(row.attack.attacker),`${row.attack.attacker.x} ${row.attack.attacker.y}`,
-        to?.player,to?.name,to?.alliance,C.coordText(row.attack.defender),`${row.attack.defender.x} ${row.attack.defender.y}`,
+      const attackerText = locationSearchText(row.attack.attacker,from?.player,from?.name,from?.alliance);
+      const defenderText = locationSearchText(row.attack.defender,to?.player,to?.name,to?.alliance);
+      if (!matchesAttacker(attackerText) || !matchesDefender(defenderText)) continue;
+      const searchable = [attackerText,defenderText,
         C.formatUTC(row.launchMs),C.formatUTC(row.arrivalMs),paceLabel(row.attack.attacker.tribe,row.attack.speed),`TS ${row.ts}`,
         row.attack.attackerNote,row.attack.defenderNote,row.attack.lastTs ? 'Last observed TS '+row.attack.lastTs.level : '',row.attack.note].join(' ');
-      if (search && !fold(searchable).includes(search)) continue;
+      if (!matchesText(searchable)) continue;
       const time = view === 'arrival' ? row.arrivalMs : view === 'launch' ? row.launchMs : null;
       const key = row.attack.id+(time === null ? '' : ':'+time);
       let card = cards.get(key);
@@ -883,7 +963,7 @@ dialog{width:min(900px,calc(100% - 30px));border:1px solid #437e70;border-radius
     return [...latest.values()].sort((a,b) => a.landingMs-b.landingMs || a.id.localeCompare(b.id));
   }
   function normalizePlan(value) {
-    if (!value || value.type !== 'travian-leadership-plan' || ![1,2,3,4,5,6,7].includes(value.version) || value.server !== C.SERVER) throw new Error('Not a supported TS12 leadership plan.');
+    if (!value || value.type !== 'travian-leadership-plan' || ![1,2,3,4,5,6,7,8].includes(value.version) || value.server !== C.SERVER) throw new Error('Not a supported TS12 leadership plan.');
     if (value.version >= 2 && !Object.hasOwn(value,'builder')) throw new Error('Saved attacker/defender lists are missing.');
     if (!['defending','attacking'].includes(value.role) || !Array.isArray(value.incoming)) throw new Error('Invalid leadership plan.');
     if (value.incoming.length > 50000) throw new Error('Leadership plan is too large.');
@@ -897,13 +977,14 @@ dialog{width:min(900px,calc(100% - 30px));border:1px solid #437e70;border-radius
       returnOffset:C.integer(p.returnOffset,0,60,'Snipe offset'),returnTravel:text(p.returnTravel,100,'snipe travel time'),
       defenceBuffer:C.integer(p.defenceBuffer,1,86400,'Defence margin'),
       forecastView:p.forecastView ?? 'attacker-player',forecastFilter:text(p.forecastFilter ?? '',200,'forecast filter'),
+      forecastAttackerFilter:text(p.forecastAttackerFilter ?? '',200,'attacker filter'),forecastDefenderFilter:text(p.forecastDefenderFilter ?? '',200,'defender filter'),
       attackerTagFilter:normalizeTagFilter(p.attackerTagFilter),defenderTagFilter:normalizeTagFilter(p.defenderTagFilter)};
     if (!FORECAST_VIEWS.includes(preferences.forecastView)) throw new Error('Invalid forecast grouping.');
     parseDuration(preferences.scoutTravel); parseDuration(preferences.returnTravel);
     return {role:value.role,operations:[],incoming:mergeObservations([],value.incoming),preferences,builder:normalizeBuilder(value.builder)};
   }
   function createPlanFile(value) {
-    const format = {type:'travian-leadership-plan',version:7,server:C.SERVER};
+    const format = {type:'travian-leadership-plan',version:8,server:C.SERVER};
     const {role,builder,incoming,preferences} = normalizePlan({...value,...format});
     return {...format,role,builder,incoming,preferences};
   }
@@ -965,7 +1046,8 @@ dialog{width:min(900px,calc(100% - 30px));border:1px solid #437e70;border-radius
   const selectedIncoming = new Set();
   let shareChunks = [], shareIndex = 0, idSequence = 0;
   let state = {role:'defending',operations:[],incoming:[],builder:normalizeBuilder(),
-    preferences:{scoutOffset:2,scoutTravel:'',returnOffset:1,returnTravel:'',defenceBuffer:60,forecastView:'attacker-player',forecastFilter:''}};
+    preferences:{scoutOffset:2,scoutTravel:'',returnOffset:1,returnTravel:'',defenceBuffer:60,forecastView:'attacker-player',forecastFilter:'',
+      forecastAttackerFilter:'',forecastDefenderFilter:''}};
   const tabs = ['planning','incoming','scouting','returns','defenders'];
   const known = (p,server = C.SERVER) => server === C.SERVER ? byPoint.get(`${p.x}|${p.y}`) : undefined;
   const label = p => { const v = known(p); return v ? `${v.player} / ${v.name}` : 'Unlisted village'; };
@@ -1710,7 +1792,8 @@ dialog{width:min(900px,calc(100% - 30px));border:1px solid #437e70;border-radius
   function renderForecasts() {
     renderTagFilters();
     const cards = forecastCards(computed,known,$('forecast-group').value,$('forecast-filter').value,
-      {attacker:selectedTagFilter('attacker'),defender:selectedTagFilter('defender')});
+      {attacker:selectedTagFilter('attacker'),defender:selectedTagFilter('defender'),
+        attackerText:$('forecast-attacker-filter').value,defenderText:$('forecast-defender-filter').value});
     const pageSize = 12, pages = Math.max(1,Math.ceil(cards.length/pageSize));
     forecastPage = Math.max(0,Math.min(forecastPage,pages-1));
     const shown = cards.slice(forecastPage*pageSize,(forecastPage+1)*pageSize);
@@ -1740,7 +1823,7 @@ dialog{width:min(900px,calc(100% - 30px));border:1px solid #437e70;border-radius
     renderForecasts(); tick(); status('app-status',`${computed.length} TS hypotheses; ${scenarios.length} distinct timing scenarios. Attacker TS remains an assumption.`);
   }
   action('calculate-operations',calculateOperations);
-  for (const id of ['forecast-group','forecast-filter','forecast-attacker-tag','forecast-defender-tag']) $(id).addEventListener('input',() => { forecastPage = 0; if (computed.length) renderForecasts(); });
+  for (const id of ['forecast-group','forecast-filter','forecast-attacker-filter','forecast-defender-filter','forecast-attacker-tag','forecast-defender-tag']) $(id).addEventListener('input',() => { forecastPage = 0; if (computed.length) renderForecasts(); });
   action('forecast-prev',() => { forecastPage--; renderForecasts(); });
   action('forecast-next',() => { forecastPage++; renderForecasts(); });
   $('forecast-results').addEventListener('click',event => {
@@ -1812,8 +1895,15 @@ dialog{width:min(900px,calc(100% - 30px));border:1px solid #437e70;border-radius
   }
   function visibleIncoming() {
     const source = $('incoming-observations').checked ? incomingRows : incomingCache;
-    const query = $('incoming-filter').value.trim().toLocaleLowerCase(), now = Date.now(), past = $('incoming-past').checked;
-    return source.filter(r => (past || r.landingMs > now) && (!query || `${r.attacker.name} ${r.attacker.alliance} ${C.coordText(r.attacker)} ${r.defender.name} ${r.defender.alliance} ${C.coordText(r.defender)} ${r.tag} ${r.server} ${r.possibleUnits.map(possibleUnitLabel).join(' ')}`.toLocaleLowerCase().includes(query)))
+    const matchesText = textFilter($('incoming-filter').value), now = Date.now(), past = $('incoming-past').checked;
+    const matchesAttacker = textFilter($('incoming-attacker-filter').value), matchesDefender = textFilter($('incoming-defender-filter').value);
+    return source.filter(r => {
+      if (!past && r.landingMs <= now) return false;
+      const attacker = locationSearchText(r.attacker,r.attacker.name,known(r.attacker,r.server)?.name,r.attacker.alliance);
+      const defender = locationSearchText(r.defender,r.defender.name,known(r.defender,r.server)?.name,r.defender.alliance);
+      return matchesAttacker(attacker) && matchesDefender(defender)
+        && matchesText(`${r.attacker.name} ${r.attacker.alliance} ${C.coordText(r.attacker)} ${r.defender.name} ${r.defender.alliance} ${C.coordText(r.defender)} ${r.tag} ${r.server} ${r.possibleUnits.map(possibleUnitLabel).join(' ')}`);
+    })
       .sort((a,b) => past ? (b.observedAt ?? b.reportedAt)-(a.observedAt ?? a.reportedAt) || b.landingMs-a.landingMs
         : a.landingMs-b.landingMs || (b.observedAt ?? b.reportedAt)-(a.observedAt ?? a.reportedAt));
   }
@@ -1852,7 +1942,7 @@ dialog{width:min(900px,calc(100% - 30px));border:1px solid #437e70;border-radius
     } catch (error) { status('incoming-status',`Import failed: ${error.message} Previous reports were kept.`,true); }
     finally { $('incoming-file').disabled = false; }
   });
-  for (const id of ['incoming-past','incoming-observations','incoming-filter']) $(id).addEventListener('input',() => { selectedIncoming.clear(); incomingPage = 0; renderIncoming(); });
+  for (const id of ['incoming-past','incoming-observations','incoming-filter','incoming-attacker-filter','incoming-defender-filter']) $(id).addEventListener('input',() => { selectedIncoming.clear(); incomingPage = 0; renderIncoming(); });
   $('incoming-select-all').addEventListener('change',() => {
     for (const record of pageRecords) {
       if (estimateIssue(record)) continue;
@@ -1988,6 +2078,7 @@ dialog{width:min(900px,calc(100% - 30px));border:1px solid #437e70;border-radius
       returnTravel:returnMode === 'planned' ? $('return-travel').value : plannedReturnDraft?.['return-travel'] ?? state.preferences.returnTravel,
       defenceBuffer:$('def-buffer').valueAsNumber,
       forecastView:$('forecast-group').value,forecastFilter:$('forecast-filter').value,
+      forecastAttackerFilter:$('forecast-attacker-filter').value,forecastDefenderFilter:$('forecast-defender-filter').value,
       attackerTagFilter:selectedTagFilter('attacker'),defenderTagFilter:selectedTagFilter('defender')};
   }
   function download(value,name,type) {
@@ -2011,6 +2102,7 @@ dialog{width:min(900px,calc(100% - 30px));border:1px solid #437e70;border-radius
     plannedReturnDraft = {...plannedReturnDraft,'return-offset':next.preferences.returnOffset,'return-travel':next.preferences.returnTravel};
     $('def-buffer').value = next.preferences.defenceBuffer;
     $('forecast-group').value = next.preferences.forecastView; $('forecast-filter').value = next.preferences.forecastFilter;
+    $('forecast-attacker-filter').value = next.preferences.forecastAttackerFilter; $('forecast-defender-filter').value = next.preferences.forecastDefenderFilter;
     renderTagFilters({attacker:next.preferences.attackerTagFilter,defender:next.preferences.defenderTagFilter});
   }
   action('load-plan',() => { $('plan-file').value = ''; $('plan-file').click(); });

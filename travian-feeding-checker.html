@@ -29,6 +29,11 @@ a:hover{text-decoration:underline;text-underline-offset:3px}
 .input-panel{padding:24px}
 .pastes{display:grid;grid-template-columns:1fr 1fr;gap:24px}
 .pastes>div{min-width:0}
+.rally-page+.rally-page{margin-top:16px}
+.rally-page-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px;min-height:28px}
+.rally-page-head label{font-size:12px;font-weight:500;color:var(--dim)}
+.rally-page-head button.secondary{padding:4px 8px;font-size:12px}
+button.add-page{margin-top:10px;padding:7px 10px;font-size:12px;color:var(--accent);border:1px dashed var(--line)}
 label{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:600}
 label small{margin-left:auto;font-size:12px;font-weight:400;color:var(--dim)}
 .step{display:grid;place-items:center;width:25px;height:25px;border:1px solid var(--line);border-radius:8px;color:var(--dim);font-size:12px}
@@ -188,7 +193,13 @@ td small{display:block;font-size:11px;color:var(--dim);margin-top:3px}
       <div>
         <label for="rallyPaste"><span class="step">1</span> Troops</label>
         <p id="rallyHint" class="hint">Open <a href="https://ts12.x1.europe.travian.com/building?id=16&amp;tt=1&amp;filter=3" target="_blank" rel="noopener noreferrer">Troops in this village</a>. Ctrl+A, Ctrl+C, then paste below.</p>
-        <textarea id="rallyPaste" aria-describedby="rallyHint" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Paste troops here"></textarea>
+        <div id="rallyPages">
+          <div class="rally-page">
+            <div class="rally-page-head" hidden><label for="rallyPaste">Page 1</label></div>
+            <textarea id="rallyPaste" aria-label="Rally Point page 1" aria-describedby="rallyHint" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Paste troops here"></textarea>
+          </div>
+        </div>
+        <button id="addRallyPage" class="secondary add-page" type="button">+ Add page</button>
       </div>
       <div>
         <label for="marketPaste"><span class="step">2</span> Marketplace <small>Optional</small></label>
@@ -297,6 +308,7 @@ const Feeding = (() => {
     .replace(/[\u00a0\u202f]/g, ' ').replace(/\u2212/g, '-').replace(/\r\n?/g, '\n');
   const key = text => text.normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase();
   const linesOf = text => normalize(text).split('\n').map(line => line.trim()).filter(Boolean);
+  const rallyHeading = /^Troops in this village(?: and its oases)?(?:\s*\((\d+)\))?$/i;
   const sum = numbers => {
     const value = numbers.reduce((total, number) => total + number, 0);
     if (!Number.isFinite(value) || Math.abs(value) > Number.MAX_SAFE_INTEGER) throw new Error('The pasted totals are too large to calculate safely.');
@@ -375,14 +387,13 @@ const Feeding = (() => {
   function parseRally(text) {
     if (!text.trim()) throw new Error('Paste the Rally Point page.');
     const lines = linesOf(text);
-    const heading = /^Troops in this village(?: and its oases)?(?:\s*\((\d+)\))?$/i;
-    const starts = lines.flatMap((line, index) => heading.test(line) ? [index] : []);
+    const starts = lines.flatMap((line, index) => rallyHeading.test(line) ? [index] : []);
     if (!starts.length) throw new Error('Rally Point: no "Troops in this village and its oases" section found. Use the linked overview filter and copy the English page text.');
     const records = new Map(), expectedCounts = new Set(), warnings = [];
     let context = null, duplicates = 0, missingContext = false;
     for (let page = 0; page < starts.length; page++) {
       const section = lines.slice(starts[page], starts[page + 1] ?? lines.length);
-      const expected = heading.exec(section[0])[1];
+      const expected = rallyHeading.exec(section[0])[1];
       if (expected !== undefined) expectedCounts.add(integer(expected, 'Rally group count'));
       const current = pageContext(section);
       if (!current) missingContext = true;
@@ -439,6 +450,17 @@ const Feeding = (() => {
     if (missingContext || !context?.village) warnings.push('Rally Point village not identified. Include the first page and village sidebar.');
     const all = [...records.values()];
     return { context, records: all.filter(record => !record.nature), natureCount: all.filter(record => record.nature).length, expected, complete, duplicates, warnings };
+  }
+  function parseRallyPages(texts) {
+    const pages = [];
+    for (const [index, text] of texts.entries()) {
+      if (!text.trim()) continue;
+      if (!linesOf(text).some(line => rallyHeading.test(line))) {
+        throw new Error(`Troop page ${index + 1}: no "Troops in this village" section found. Paste the full Rally Point page.`);
+      }
+      pages.push(text);
+    }
+    return parseRally(pages.join('\n\n'));
   }
   function transportHeader(line) {
     const match = /^(Transport from|Transport to|Return from|Return to)\s+(.+)\s+:\s+(.+)$/i.exec(line);
@@ -761,7 +783,7 @@ const Feeding = (() => {
       }
     };
   }
-  return Object.freeze({ parseRally, parseMarket, analyse, arrivalOverview, arrivalHour, normalize, key, contextName });
+  return Object.freeze({ parseRally, parseRallyPages, parseMarket, analyse, arrivalOverview, arrivalHour, normalize, key, contextName });
 })();
 </script>
 <script id="feeding-ui">
@@ -774,6 +796,8 @@ const tone = value => value === null || value === 0 ? 'muted' : value < 0 ? 'neg
 let activeReport = null;
 let activeView = 'players';
 let activeHour = null;
+let rallyPageSequence = 1;
+const rallyInputs = () => [...$('rallyPages').querySelectorAll('textarea')];
 const node = (tag, text, className = '') => {
   const element = document.createElement(tag);
   if (text !== undefined) element.textContent = text;
@@ -802,10 +826,44 @@ function clearResults() {
 }
 function invalidate() {
   clearResults();
-  $('analyse').disabled = !$('rallyPaste').value.trim();
+  $('analyse').disabled = !rallyInputs().some(input => input.value.trim());
   $('status').textContent = 'Click Check to update.';
   $('status').dataset.state = '';
   $('status').hidden = $('analyse').disabled;
+}
+function updateRallyPageLabels() {
+  const pages = [...$('rallyPages').children];
+  for (const [index, page] of pages.entries()) {
+    const header = page.querySelector('.rally-page-head'), input = page.querySelector('textarea');
+    header.hidden = pages.length === 1;
+    header.querySelector('label').textContent = `Page ${index + 1}`;
+    input.setAttribute('aria-label', `Rally Point page ${index + 1}`);
+    input.placeholder = pages.length === 1 ? 'Paste troops here' : `Paste Rally Point page ${index + 1} here`;
+    header.querySelector('button')?.setAttribute('aria-label', `Remove Rally Point page ${index + 1}`);
+  }
+}
+function addRallyPage() {
+  const page = node('div', undefined, 'rally-page'), header = node('div', undefined, 'rally-page-head');
+  const input = node('textarea'), label = node('label'), remove = node('button', 'Remove', 'secondary');
+  input.id = `rallyPage${++rallyPageSequence}`;
+  input.spellcheck = false;
+  for (const [name, value] of [['autocomplete', 'off'], ['autocapitalize', 'off'], ['aria-describedby', 'rallyHint']]) input.setAttribute(name, value);
+  label.htmlFor = input.id;
+  remove.type = 'button';
+  remove.addEventListener('click', () => {
+    const index = rallyInputs().indexOf(input);
+    page.remove();
+    updateRallyPageLabels();
+    invalidate();
+    const inputs = rallyInputs();
+    inputs[Math.min(index, inputs.length - 1)].focus();
+  });
+  header.append(label, remove);
+  page.append(header, input);
+  $('rallyPages').append(page);
+  updateRallyPageLabels();
+  invalidate();
+  input.focus();
 }
 function renderReport(rally, report) {
   activeReport = report;
@@ -1056,7 +1114,7 @@ function checkFeeding() {
   clearResults();
   $('status').hidden = true;
   try {
-    const rally = Feeding.parseRally($('rallyPaste').value);
+    const rally = Feeding.parseRallyPages(rallyInputs().map(input => input.value));
     const market = $('marketPaste').value.trim() ? Feeding.parseMarket($('marketPaste').value) : null;
     renderReport(rally, Feeding.analyse(rally, market));
     $('status').textContent = '';
@@ -1069,6 +1127,7 @@ function checkFeeding() {
   }
 }
 $('analyse').addEventListener('click', checkFeeding);
+$('addRallyPage').addEventListener('click', addRallyPage);
 $('playersTab').addEventListener('click', () => selectView('players'));
 $('arrivalsTab').addEventListener('click', () => selectView('arrivals'));
 $('arrivalHours').addEventListener('click', event => {
@@ -1108,7 +1167,8 @@ $('viewTabs').addEventListener('keydown', event => {
   tabs[next].focus({ preventScroll: true });
   selectView(tabs[next].id === 'arrivalsTab' ? 'arrivals' : 'players');
 });
-for (const id of ['rallyPaste', 'marketPaste']) $(id).addEventListener('input', invalidate);
+$('rallyPages').addEventListener('input', invalidate);
+$('marketPaste').addEventListener('input', invalidate);
 $('playerRows').addEventListener('click', event => {
   const row = event.target.closest('tr[data-index]');
   if (!row) return;
@@ -1125,6 +1185,9 @@ for (const id of ['playerDialog', 'hourDialog']) $(id).addEventListener('click',
 });
 $('clear').addEventListener('click', () => {
   activeView = 'players';
+  for (const page of [...$('rallyPages').children].slice(1)) page.remove();
+  rallyPageSequence = 1;
+  updateRallyPageLabels();
   $('rallyPaste').value = ''; $('marketPaste').value = '';
   clearResults();
   $('analyse').disabled = true;

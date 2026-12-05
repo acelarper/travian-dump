@@ -246,7 +246,7 @@ td small{display:block;font-size:11px;color:var(--dim);margin-top:3px}
           <div><span>Peak hour</span><strong id="arrivalPeak" class="peak-time"></strong><small id="arrivalPeakCrop"></small></div>
         </div>
         <ol id="arrivalHours" class="arrival-hours" aria-label="Crop arriving each hour"></ol>
-        <p id="arrivalNote" class="arrival-note">Visible incoming transports only. No extra recurring sends are projected.</p>
+        <p id="arrivalNote" class="arrival-note">Copied upcoming deliveries only. No extra recurring sends are projected.</p>
       </div>
     </div>
   </section>
@@ -506,12 +506,28 @@ const Feeding = (() => {
     }
     if (pending.length || !deliveries.length) throw new Error(`${label}: missing resource amounts. Expand every delivery; each needs wood, clay, iron and crop.`);
     if (declared !== null && (declared < 1 || deliveries.length > declared)) throw new Error(`${label}: resource rows do not match the delivery count. Copy one expanded page, not overlapping selections.`);
-    return { ...header, index, declared, deliveries, complete: declared !== null && deliveries.length === declared, crop: sum(deliveries.map(delivery => delivery.crop)) };
+    const current = deliveries.findIndex(delivery => delivery.seconds !== null);
+    for (const [leg, delivery] of deliveries.entries()) {
+      // Completed repeat trips keep their cargo row but lose their timer.
+      delivery.state = current < 0 ? 'unknown' : leg < current ? 'completed'
+        : header.direction === 'return to' && leg === current ? 'returning' : 'incoming';
+    }
+    return {
+      ...header, index, declared, deliveries, complete: declared !== null && deliveries.length === declared,
+      crop: sum(deliveries.map(delivery => delivery.crop)),
+      hasUnknownTiming: deliveries.some(delivery => delivery.state === 'unknown'
+        || delivery.state === 'incoming' && delivery.seconds === null)
+    };
   }
   function estimateHourly(orders) {
-    const hour = 3600, jitter = 15;
-    // Compare the same leg of each order. A later leg of a 2x/3x order is not a new send.
-    const start = order => order.deliveries[0].seconds ?? Infinity;
+    const hour = 3600;
+    // Compare the same trip number across orders, even if earlier trips finished.
+    const common = orders[0].deliveries.findIndex((delivery, index) => orders.every(order =>
+      order.deliveries[index]?.state === 'incoming' && order.deliveries[index].seconds !== null));
+    const reference = common < 0 ? 0 : common;
+    const jitter = reference ? 30 : 15;
+    const start = order => order.deliveries[reference]?.state === 'incoming'
+      ? order.deliveries[reference].seconds ?? Infinity : Infinity;
     orders.sort((a, b) => start(a) - start(b) || a.index - b.index);
     const slots = [], events = [], shapes = new Set();
     const shapeOf = order => JSON.stringify([order.declared, order.deliveries.map(delivery => delivery.crop)]);
@@ -588,7 +604,8 @@ const Feeding = (() => {
     const varies = events.some(event => event.shape !== event.slot.shape);
     return {
       perSend, defaultCrop: sum(perSend), variants: varies || shapes.size > new Set(selected.map(slot => slot.shape)).size,
-      timingLimited: orders.length > 1 && events.length < orders.length
+      timingLimited: orders.some(order => order.crop > 0) && (orders.some(order => order.hasUnknownTiming)
+        || orders.length > 1 && events.length < orders.length)
     };
   }
   function snapshotClock(lines) {
@@ -693,12 +710,22 @@ const Feeding = (() => {
     const orders = [], excluded = [];
     for (let i = 0; i < headers.length; i++) {
       const header = headers[i];
-      if (header.section !== 'incoming' || header.direction !== 'transport from') {
+      if (header.section !== 'incoming' || !['transport from', 'return to'].includes(header.direction)) {
         excluded.push(header);
         continue;
       }
       const limit = Math.min(headers[i + 1]?.line ?? end, stops.find(stop => stop > header.line) ?? end);
-      orders.push(parseOrder(header, lines.slice(header.line + 1, limit), orders.length + 1));
+      const body = lines.slice(header.line + 1, limit);
+      if (header.direction === 'return to') {
+        excluded.push(header);
+        const repeated = body.some(line => {
+          const count = /^(\d+)\s*[x\u00d7]$/i.exec(line);
+          return count && Number(count[1]) > 1;
+        });
+        if (!repeated) continue;
+      }
+      const order = parseOrder(header, body, orders.length + 1);
+      if (!order.complete || order.deliveries.some(delivery => ['incoming', 'unknown'].includes(delivery.state))) orders.push(order);
     }
     const incomingHeaders = headers.filter(header => header.section === 'incoming');
     const explicitEmpty = declaredCount === 0 || lines.slice(start + 1, end).some(line => /^No incoming (deliveries|transports)\.?$/i.test(line));
@@ -707,7 +734,13 @@ const Feeding = (() => {
     for (const order of orders) {
       if (!order.complete) warnings.push(`Expand all deliveries from ${order.player} / ${order.village}${order.declared === null ? '' : ` (${order.deliveries.length} of ${order.declared} copied)`}.`);
     }
-    const deliveries = orders.flatMap(order => order.deliveries.map((delivery, index) => ({ ...delivery, player: order.player, village: order.village, order: order.index, delivery: index + 1 })));
+    const deliveries = orders.flatMap(order => order.deliveries.flatMap((delivery, index) =>
+      ['incoming', 'unknown'].includes(delivery.state)
+        ? [{ ...delivery, player: order.player, village: order.village, order: order.index, delivery: index + 1 }] : []));
+    const countMatches = declaredCount === null || declaredCount === deliveries.length;
+    if (!countMatches) {
+      warnings.push(`Read ${deliveries.length} of ${declaredCount} incoming deliveries. Expand every delivery group and copy one fresh marketplace page.`);
+    }
     const sources = new Map();
     for (const order of orders) {
       const id = JSON.stringify([key(order.player), key(order.village)]);
@@ -716,11 +749,11 @@ const Feeding = (() => {
     }
     for (const source of sources.values()) {
       Object.assign(source, estimateHourly(source.orders));
-      if (source.timingLimited) warnings.push(`${source.player} / ${source.village}: missing a first arrival time. Can't distinguish all sends; balance unavailable for this player.`);
+      if (source.timingLimited) warnings.push(`${source.player} / ${source.village}: not enough comparable arrival times to estimate hourly sends. Balance unavailable for this player.`);
     }
     return {
       context, orders, deliveries, sources: [...sources.values()], excluded, declaredCount,
-      complete: orders.every(order => order.complete), warnings, ...snapshotClock(lines)
+      complete: orders.every(order => order.complete) && countMatches, warnings, ...snapshotClock(lines)
     };
   }
   function analyse(rally, market = null) {

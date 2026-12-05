@@ -74,7 +74,10 @@ button.secondary:hover{color:var(--text);background:var(--line)}
 .arrival-summary .peak-time{font-size:18px;margin-top:9px}
 .arrival-summary small{display:block;font-size:11px;color:var(--dim);margin-top:3px}
 .arrival-hours{list-style:none;padding:0;margin:0}
-.arrival-hour{display:grid;grid-template-columns:150px minmax(0,1fr);align-items:center;gap:24px;padding:16px 0;border-top:1px solid var(--line)}
+.arrival-hour{border-top:1px solid var(--line)}
+.arrival-open{display:grid;grid-template-columns:150px minmax(0,1fr);align-items:center;gap:24px;width:100%;padding:16px 8px;background:transparent;color:var(--text);text-align:left;font-weight:400}
+.arrival-open:hover{background:#1d2534}
+.arrival-time::after{content:"";display:inline-block;width:5px;height:5px;margin-left:9px;border-right:1px solid var(--dim);border-top:1px solid var(--dim);transform:rotate(45deg)}
 .arrival-time{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 .arrival-time small{display:block;font-size:11px;font-weight:400;color:var(--dim);margin-top:3px;white-space:normal;overflow-wrap:anywhere}
 .arrival-caption{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:8px}
@@ -106,8 +109,8 @@ dialog{width:min(640px,calc(100% - 32px));max-height:85vh;margin:auto;padding:26
 dialog::backdrop{background:#05070dbb;backdrop-filter:blur(5px)}
 .dialog-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
 .dialog-head>div{min-width:0}
-#playerTitle{font-size:24px;overflow-wrap:anywhere}
-#playerSummary{font-size:13px;margin-top:5px}
+#playerTitle,#hourTitle{font-size:24px;overflow-wrap:anywhere}
+#playerSummary,#hourMeta{font-size:13px;margin-top:5px}
 .close-button{display:grid;place-items:center;width:32px;height:32px;padding:0;flex-shrink:0;background:#242c3d;color:var(--dim);font-size:23px;font-weight:400;line-height:1}
 .close-button:hover{background:#34405a;color:var(--text)}
 dialog .scroll{border:1px solid var(--line);border-radius:10px;max-height:none}
@@ -115,6 +118,33 @@ dialog table{min-width:380px}
 dialog th,dialog td{padding:12px 14px}
 td small{display:block;font-size:11px;color:var(--dim);margin-top:3px}
 .varies{display:inline-block;font-size:10px;margin-left:7px;color:var(--warning)}
+.hour-dialog{width:min(920px,calc(100% - 32px))}
+.hour-summary{display:grid;grid-template-columns:1.2fr .7fr 1fr;gap:20px;margin:24px 0}
+.hour-summary span{font-size:12px;color:var(--dim)}
+.hour-summary strong{display:block;font-size:26px;font-weight:600;letter-spacing:-.4px;margin-top:5px;font-variant-numeric:tabular-nums}
+.hour-summary small{display:block;font-size:12px;color:var(--dim);margin-top:3px}
+.hour-chart{display:grid;grid-template-columns:48px minmax(0,1fr);gap:10px}
+.hour-scale{height:180px;display:flex;flex-direction:column;justify-content:space-between;font-size:11px;color:var(--dim);text-align:right;font-variant-numeric:tabular-nums}
+.minute-plot{height:180px;display:grid;gap:2px;align-items:end;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:linear-gradient(to bottom,transparent calc(50% - .5px),var(--line) 50%,transparent calc(50% + .5px))}
+.minute-slot{position:relative;display:flex;align-items:flex-end;width:100%;height:100%;min-width:0;padding:0;border-radius:4px 4px 0 0;background:transparent}
+.minute-slot:hover,.minute-slot:focus-visible{background:#a5adff15}
+.minute-bar{display:block;width:100%;min-height:2px;border-radius:4px 4px 0 0;background:linear-gradient(to top,#6571d7,#b1baff)}
+.minute-slot[aria-pressed="true"] .minute-bar{background:linear-gradient(to top,#25a782,#9af1d1);box-shadow:0 0 16px #6ee7b722}
+.hour-ticks{position:relative;height:22px;margin-top:9px;font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums}
+.hour-ticks span{position:absolute;white-space:nowrap;transform:translateX(-50%)}
+.hour-ticks span:first-child{transform:none}
+.hour-ticks span:last-child{transform:translateX(-100%)}
+.hour-selection{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:20px 0 10px}
+.hour-selection h3{margin:0}
+.hour-selection p{font-size:12px;margin-top:4px}
+.hour-selection button{font-size:12px;white-space:nowrap}
+.hour-dialog .hour-deliveries{max-height:28vh}
+.hour-dialog .hour-table{min-width:0;table-layout:fixed}
+.hour-dialog .hour-table th,.hour-dialog .hour-table td{padding:10px 8px;font-size:12px;vertical-align:top}
+.hour-table .hour-time{width:85px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.hour-table .hour-crop{width:110px}
+.hour-source{overflow-wrap:anywhere}
+.hour-source strong{font-weight:500}
 @media(max-width:680px){
   main{padding:24px 16px 36px}
   .input-panel{padding:18px}
@@ -132,10 +162,18 @@ td small{display:block;font-size:11px;color:var(--dim);margin-top:3px}
   .arrival-summary{gap:12px;grid-template-columns:1fr .65fr 1fr}
   .arrival-summary strong{font-size:20px}
   .arrival-summary .peak-time{font-size:12px;margin-top:9px}
-  .arrival-hour{grid-template-columns:100px minmax(0,1fr);gap:14px}
+  .arrival-open{grid-template-columns:100px minmax(0,1fr);gap:14px}
   .arrival-time{font-size:11px}
   .arrival-caption{align-items:flex-start;flex-direction:column;gap:0}
   .arrival-caption strong{font-size:17px}
+  .hour-summary{gap:12px;margin:20px 0}
+  .hour-summary strong{font-size:20px}
+  .hour-summary span,.hour-summary small{font-size:11px}
+  .hour-chart{grid-template-columns:34px minmax(0,1fr);gap:6px}
+  .minute-plot{gap:1px}
+  .hour-scale,.hour-ticks{font-size:10px}
+  .hour-table .hour-time{width:73px}
+  .hour-table .hour-crop{width:84px}
 }
 </style>
 <!-- travian-tools:loader -->
@@ -216,6 +254,38 @@ td small{display:block;font-size:11px;color:var(--dim);margin-top:3px}
     <p class="hint">Different send times seen within an hour add up. Later hourly copies count once.</p>
     <div class="scroll" tabindex="0" role="region" aria-label="Player's crop by sending village">
       <table><thead><tr><th scope="col">Village</th><th scope="col" class="number">Crop / h</th></tr></thead><tbody id="feedingRows"></tbody></table>
+    </div>
+  </section>
+</dialog>
+<dialog id="hourDialog" class="hour-dialog" aria-labelledby="hourTitle">
+  <div class="dialog-head">
+    <div><h2 id="hourTitle"></h2><p id="hourMeta"></p></div>
+    <button id="closeHour" class="close-button" type="button" aria-label="Close hourly arrivals" autofocus>&times;</button>
+  </div>
+  <div class="hour-summary">
+    <div><span>Crop in this hour</span><strong id="hourTotal"></strong></div>
+    <div><span>Deliveries</span><strong id="hourCount"></strong></div>
+    <div><span>Busiest minute</span><strong id="hourPeak"></strong><small id="hourPeakCrop"></small></div>
+  </div>
+  <div id="hourWarning" class="notice" hidden><p>Some deliveries are missing or untimed; this hour may be incomplete.</p></div>
+  <p id="hourEmpty" class="empty" hidden>No crop arrivals in this hour.</p>
+  <div id="hourChart" class="hour-chart" role="group" aria-label="Crop arrivals by minute">
+    <div class="hour-scale" aria-hidden="true"><span id="hourScaleTop"></span><span id="hourScaleMiddle"></span><span>0</span></div>
+    <div>
+      <div id="minutePlot" class="minute-plot"></div>
+      <div id="hourTicks" class="hour-ticks" aria-hidden="true"></div>
+    </div>
+  </div>
+  <section id="hourDeliverySection">
+    <div class="hour-selection">
+      <div><h3 id="hourSelectionTitle">Deliveries</h3><p id="hourSelectionSummary" hidden></p></div>
+      <button id="wholeHour" class="secondary" type="button" hidden>Whole hour</button>
+    </div>
+    <div id="hourDeliveryScroll" class="scroll hour-deliveries" tabindex="0" role="region" aria-label="Crop delivery details">
+      <table class="hour-table">
+        <thead><tr><th scope="col" class="hour-time">Arrival</th><th scope="col">Player / village</th><th scope="col" class="number hour-crop">Crop</th></tr></thead>
+        <tbody id="hourDeliveryRows"></tbody>
+      </table>
     </div>
   </section>
 </dialog>
@@ -521,7 +591,7 @@ const Feeding = (() => {
     const incoming = market.deliveries.filter(delivery => delivery.crop > 0);
     const untimed = incoming.filter(delivery => delivery.seconds === null);
     const result = {
-      clock: market.clock, hours: [], peak: null, totalCrop: 0, deliveryCount: 0,
+      clock: market.clock, hours: [], deliveries: [], peak: null, totalCrop: 0, deliveryCount: 0,
       untimedCrop: sum(untimed.map(delivery => delivery.crop)), untimedCount: untimed.length,
       incomplete: !market.complete,
       error: incoming.length && !market.clock ? market.clockIssue : null
@@ -530,13 +600,15 @@ const Feeding = (() => {
     const buckets = new Map();
     for (const delivery of incoming) {
       if (delivery.seconds === null) continue;
-      const hour = Math.floor(sum([market.clock.seconds, delivery.seconds]) / 3600);
+      const at = sum([market.clock.seconds, delivery.seconds]);
+      const hour = Math.floor(at / 3600);
       if (!buckets.has(hour)) buckets.set(hour, { hour, crop: 0, count: 0 });
       const bucket = buckets.get(hour);
       bucket.crop = sum([bucket.crop, delivery.crop]);
       bucket.count++;
       result.totalCrop = sum([result.totalCrop, delivery.crop]);
       result.deliveryCount++;
+      result.deliveries.push({ at, crop: delivery.crop, player: delivery.player, village: delivery.village });
     }
     let cursor = Math.floor(market.clock.seconds / 3600);
     for (const bucket of [...buckets.values()].sort((a, b) => a.hour - b.hour)) {
@@ -548,6 +620,33 @@ const Feeding = (() => {
       cursor = bucket.hour + 1;
     }
     return result;
+  }
+  function arrivalHour(overview, hour) {
+    if (!overview?.clock || !Number.isSafeInteger(hour)
+        || !overview.hours.some(bucket => !bucket.gap && bucket.hour === hour)) {
+      throw new Error('That hour is not available in this capture.');
+    }
+    const startMinute = Math.floor(Math.max(0, overview.clock.seconds - hour * 3600) / 60);
+    const minutes = Array.from({ length: 60 - startMinute }, (_, index) => ({
+      minute: startMinute + index, crop: 0, count: 0
+    }));
+    const deliveries = overview.deliveries.filter(delivery => Math.floor(delivery.at / 3600) === hour)
+      .map(delivery => ({
+        ...delivery, minute: Math.floor((delivery.at - hour * 3600) / 60), second: (delivery.at - hour * 3600) % 60
+      }))
+      .sort((a, b) => a.at - b.at);
+    for (const delivery of deliveries) {
+      const bucket = minutes[delivery.minute - startMinute];
+      bucket.crop = sum([bucket.crop, delivery.crop]);
+      bucket.count++;
+    }
+    const peak = minutes.reduce((largest, bucket) =>
+      bucket.crop && (!largest || bucket.crop > largest.crop) ? bucket : largest, null);
+    return {
+      hour, clock: overview.clock, startMinute, minutes, deliveries, peak,
+      totalCrop: sum(deliveries.map(delivery => delivery.crop)),
+      incomplete: overview.incomplete || overview.untimedCrop > 0
+    };
   }
   function parseMarket(text) {
     if (!text.trim()) throw new Error('Paste the expanded Marketplace page.');
@@ -662,7 +761,7 @@ const Feeding = (() => {
       }
     };
   }
-  return Object.freeze({ parseRally, parseMarket, analyse, arrivalOverview, normalize, key, contextName });
+  return Object.freeze({ parseRally, parseMarket, analyse, arrivalOverview, arrivalHour, normalize, key, contextName });
 })();
 </script>
 <script id="feeding-ui">
@@ -674,6 +773,7 @@ const signed = value => value === null ? '\u2014' : (value > 0 ? '+' : '') + fmt
 const tone = value => value === null || value === 0 ? 'muted' : value < 0 ? 'negative' : 'positive';
 let activeReport = null;
 let activeView = 'players';
+let activeHour = null;
 const node = (tag, text, className = '') => {
   const element = document.createElement(tag);
   if (text !== undefined) element.textContent = text;
@@ -687,10 +787,15 @@ const cell = (row, text, className = '') => {
 };
 function clearResults() {
   if ($('playerDialog').open) $('playerDialog').close();
+  if ($('hourDialog').open) $('hourDialog').close();
   activeReport = null;
+  activeHour = null;
   $('results').hidden = true;
-  for (const id of ['playerRows', 'villageRows', 'feedingRows', 'warnings', 'arrivalHours', 'arrivalWarnings']) $(id).replaceChildren();
-  for (const id of ['arrivalTotal', 'arrivalCount', 'arrivalPeak', 'arrivalPeakCrop', 'arrivalMessage']) $(id).textContent = '';
+  for (const id of ['playerRows', 'villageRows', 'feedingRows', 'warnings', 'arrivalHours', 'arrivalWarnings',
+    'minutePlot', 'hourTicks', 'hourDeliveryRows']) $(id).replaceChildren();
+  for (const id of ['arrivalTotal', 'arrivalCount', 'arrivalPeak', 'arrivalPeakCrop', 'arrivalMessage',
+    'hourTitle', 'hourMeta', 'hourTotal', 'hourCount', 'hourPeak', 'hourPeakCrop', 'hourSelectionTitle',
+    'hourSelectionSummary', 'hourScaleTop', 'hourScaleMiddle']) $(id).textContent = '';
   $('arrivalsTab').hidden = true;
   $('playerTitle').textContent = '';
   $('playerSummary').textContent = '';
@@ -742,6 +847,7 @@ function renderReport(rally, report) {
   $('results').hidden = false;
 }
 const hourText = hour => `${String(hour % 24).padStart(2, '0')}:00`;
+const minuteText = (hour, minute) => `${String((hour + Math.floor(minute / 60)) % 24).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
 const dayText = hour => Math.floor(hour / 24) ? `+${fmt(Math.floor(hour / 24))} ${hour < 48 ? 'day' : 'days'}` : '';
 function hourRange(hour, clock) {
   const start = hour === Math.floor(clock.seconds / 3600) ? clock.text.slice(0, 5) : hourText(hour);
@@ -779,6 +885,10 @@ function renderArrivals(arrivals) {
     row.dataset.count = String(bucket.count);
     row.dataset.peak = String(bucket.hour === arrivals.peak.hour);
     row.dataset.empty = String(!bucket.crop);
+    const open = node('button', undefined, 'arrival-open');
+    open.type = 'button';
+    open.setAttribute('aria-haspopup', 'dialog');
+    open.setAttribute('aria-label', `${hourRange(bucket.hour, arrivals.clock)} ${dayText(bucket.hour)}: ${fmt(bucket.crop)} crop. View arrivals by minute.`);
     const time = node('div', hourRange(bucket.hour, arrivals.clock), 'arrival-time');
     if (dayText(bucket.hour)) time.append(node('small', dayText(bucket.hour)));
     const volume = node('div'), caption = node('div', undefined, 'arrival-caption');
@@ -790,7 +900,8 @@ function renderArrivals(arrivals) {
     bar.hidden = !bucket.crop;
     track.append(bar);
     volume.append(caption, track);
-    row.append(time, volume);
+    open.append(time, volume);
+    row.append(open);
     $('arrivalHours').append(row);
   }
   $('arrivalSummary').hidden = false;
@@ -820,6 +931,86 @@ function selectView(view) {
     const count = activeReport.rows.length;
     $('playerCount').textContent = `${count} ${count === 1 ? 'player' : 'players'}`;
   }
+}
+function openHour(hour) {
+  activeHour = Feeding.arrivalHour(activeReport.arrivals, hour);
+  const { clock, peak, deliveries, totalCrop, startMinute, minutes } = activeHour;
+  $('hourTitle').textContent = `${hourRange(hour, clock)}${dayText(hour) ? ' \u00b7 ' + dayText(hour) : ''}`;
+  $('hourMeta').textContent = `${clock.zone || clock.kind + ' time'} \u00b7 Snapshot ${clock.text}`;
+  $('hourTotal').textContent = fmt(totalCrop);
+  $('hourCount').textContent = fmt(deliveries.length);
+  $('hourPeak').textContent = peak ? minuteText(hour, peak.minute) : '\u2014';
+  $('hourPeakCrop').textContent = peak ? `${fmt(peak.crop)} crop` : '';
+  $('hourWarning').hidden = !activeHour.incomplete;
+  $('hourEmpty').hidden = Boolean(deliveries.length);
+  $('hourChart').hidden = !deliveries.length;
+  $('hourDeliverySection').hidden = !deliveries.length;
+  $('minutePlot').replaceChildren();
+  $('hourTicks').replaceChildren();
+  if (peak) {
+    const magnitude = 10 ** Math.floor(Math.log10(peak.crop));
+    const scale = [1, 2, 5, 10].find(step => step * magnitude >= peak.crop) * magnitude;
+    const compact = value => new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(value);
+    $('hourScaleTop').textContent = compact(scale);
+    $('hourScaleMiddle').textContent = compact(scale / 2);
+    $('minutePlot').style.gridTemplateColumns = `repeat(${minutes.length}, minmax(0, 1fr))`;
+    for (const bucket of minutes) {
+      if (!bucket.crop) {
+        const empty = node('div');
+        empty.setAttribute('aria-hidden', 'true');
+        $('minutePlot').append(empty);
+        continue;
+      }
+      const button = node('button', undefined, 'minute-slot');
+      button.type = 'button';
+      button.dataset.minute = String(bucket.minute);
+      button.setAttribute('aria-controls', 'hourDeliveryRows');
+      button.title = `${minuteText(hour, bucket.minute)}: ${fmt(bucket.crop)} crop, ${bucket.count} ${bucket.count === 1 ? 'delivery' : 'deliveries'}`;
+      button.setAttribute('aria-label', button.title);
+      const bar = node('span', undefined, 'minute-bar');
+      bar.style.height = `${100 * bucket.crop / scale}%`;
+      bar.setAttribute('aria-hidden', 'true');
+      button.append(bar);
+      $('minutePlot').append(button);
+    }
+    const ticks = [startMinute, ...[15, 30, 45].filter(minute => {
+      const fraction = (minute - startMinute) / (60 - startMinute);
+      return fraction > .12 && fraction < .88;
+    }), 60];
+    for (const minute of ticks) {
+      const tick = node('span', minuteText(hour, minute));
+      tick.style.left = `${100 * (minute - startMinute) / (60 - startMinute)}%`;
+      $('hourTicks').append(tick);
+    }
+  }
+  renderHourDeliveries();
+  if (!$('hourDialog').open) $('hourDialog').showModal();
+}
+function renderHourDeliveries(minute = null) {
+  if (!activeHour) return;
+  const selected = minute === null ? null : activeHour.minutes.find(bucket => bucket.minute === minute);
+  if (minute !== null && !selected) throw new Error('That minute is not in the selected hour.');
+  const entries = selected ? activeHour.deliveries.filter(delivery => delivery.minute === minute) : activeHour.deliveries;
+  $('hourSelectionTitle').textContent = selected
+    ? `${minuteText(activeHour.hour, minute)}\u2013${minuteText(activeHour.hour, minute + 1)}` : 'Deliveries';
+  $('hourSelectionSummary').textContent = selected
+    ? `${fmt(selected.crop)} crop \u00b7 ${selected.count} ${selected.count === 1 ? 'delivery' : 'deliveries'}` : '';
+  $('hourSelectionSummary').hidden = !selected;
+  $('wholeHour').hidden = !selected;
+  for (const button of $('minutePlot').querySelectorAll('button')) {
+    const value = Number(button.dataset.minute);
+    button.setAttribute('aria-pressed', String(value === minute));
+    button.tabIndex = value === (selected?.minute ?? activeHour.peak?.minute) ? 0 : -1;
+  }
+  $('hourDeliveryRows').replaceChildren();
+  for (const entry of entries) {
+    const row = node('tr');
+    cell(row, `${minuteText(activeHour.hour, entry.minute)}:${String(entry.second).padStart(2, '0')}`, 'hour-time');
+    cell(row, undefined, 'hour-source').append(node('strong', entry.player), node('small', entry.village));
+    cell(row, fmt(entry.crop), 'number hour-crop');
+    $('hourDeliveryRows').append(row);
+  }
+  $('hourDeliveryScroll').scrollTop = 0;
 }
 function openPlayer(index) {
   const player = activeReport.rows[index];
@@ -880,6 +1071,32 @@ function checkFeeding() {
 $('analyse').addEventListener('click', checkFeeding);
 $('playersTab').addEventListener('click', () => selectView('players'));
 $('arrivalsTab').addEventListener('click', () => selectView('arrivals'));
+$('arrivalHours').addEventListener('click', event => {
+  const button = event.target.closest('button.arrival-open');
+  if (!button) return;
+  button.focus({ preventScroll: true });
+  openHour(Number(button.closest('[data-hour]').dataset.hour));
+});
+$('minutePlot').addEventListener('click', event => {
+  const button = event.target.closest('button[data-minute]');
+  if (!button) return;
+  renderHourDeliveries(Number(button.dataset.minute));
+});
+$('minutePlot').addEventListener('keydown', event => {
+  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+  const buttons = [...$('minutePlot').querySelectorAll('button')];
+  const index = buttons.indexOf(document.activeElement);
+  if (index < 0) return;
+  event.preventDefault();
+  const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1
+    : (index + (event.key === 'ArrowRight' ? 1 : -1) + buttons.length) % buttons.length;
+  buttons[next].focus({ preventScroll: true });
+  renderHourDeliveries(Number(buttons[next].dataset.minute));
+});
+$('wholeHour').addEventListener('click', () => {
+  renderHourDeliveries();
+  $('minutePlot').querySelector('button[tabindex="0"]')?.focus({ preventScroll: true });
+});
 $('viewTabs').addEventListener('keydown', event => {
   if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
   const tabs = [$('playersTab'), $('arrivalsTab')].filter(tab => !tab.hidden);
@@ -899,10 +1116,12 @@ $('playerRows').addEventListener('click', event => {
   openPlayer(Number(row.dataset.index));
 });
 $('closePlayer').addEventListener('click', () => $('playerDialog').close());
-$('playerDialog').addEventListener('click', event => {
-  if (event.target !== $('playerDialog')) return;
-  const bounds = $('playerDialog').getBoundingClientRect();
-  if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) $('playerDialog').close();
+$('closeHour').addEventListener('click', () => $('hourDialog').close());
+for (const id of ['playerDialog', 'hourDialog']) $(id).addEventListener('click', event => {
+  const dialog = $(id);
+  if (event.target !== dialog) return;
+  const bounds = dialog.getBoundingClientRect();
+  if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) dialog.close();
 });
 $('clear').addEventListener('click', () => {
   activeView = 'players';

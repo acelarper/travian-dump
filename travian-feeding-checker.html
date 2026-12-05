@@ -63,6 +63,29 @@ button.secondary:hover{color:var(--text);background:var(--line)}
 .table-head{padding:18px 20px}
 .table-head h3{margin:0}
 .table-head small{font-size:12px;color:var(--dim);text-align:right}
+.view-tabs{display:flex;gap:4px;padding:4px;background:var(--field);border-radius:10px;flex-shrink:0}
+.view-tab{padding:8px 12px;background:transparent;color:var(--dim);font-size:13px;white-space:nowrap}
+.view-tab:hover{background:#242c3d;color:var(--text)}
+.view-tab[aria-selected="true"]{background:#303651;color:#d4d8ff}
+.arrival-view{padding:0 20px 20px;max-height:65vh;overflow:auto}
+.arrival-summary{display:grid;grid-template-columns:1.2fr .7fr 1.1fr;gap:18px;padding:20px 0 24px;border-top:1px solid var(--line)}
+.arrival-summary span{font-size:12px;color:var(--dim)}
+.arrival-summary strong{display:block;font-size:25px;font-weight:600;letter-spacing:-.4px;margin-top:4px;font-variant-numeric:tabular-nums}
+.arrival-summary .peak-time{font-size:18px;margin-top:9px}
+.arrival-summary small{display:block;font-size:11px;color:var(--dim);margin-top:3px}
+.arrival-hours{list-style:none;padding:0;margin:0}
+.arrival-hour{display:grid;grid-template-columns:150px minmax(0,1fr);align-items:center;gap:24px;padding:16px 0;border-top:1px solid var(--line)}
+.arrival-time{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.arrival-time small{display:block;font-size:11px;font-weight:400;color:var(--dim);margin-top:3px;white-space:normal;overflow-wrap:anywhere}
+.arrival-caption{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:8px}
+.arrival-caption strong{font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
+.arrival-caption span{font-size:11px;color:var(--dim);white-space:nowrap}
+.arrival-track{height:9px;border-radius:20px;background:#232b3b;overflow:hidden}
+.arrival-bar{height:100%;min-width:3px;border-radius:20px;background:linear-gradient(90deg,#6e79dc,#b7bfff)}
+.arrival-hour[data-peak="true"] .arrival-caption strong{color:#c6cdff}
+.arrival-hour[data-empty="true"] .arrival-caption strong{color:var(--dim);font-size:15px}
+.arrival-gap{padding:16px 0;border-top:1px dashed var(--line);font-size:12px;color:var(--dim);text-align:center}
+.arrival-note{font-size:12px;color:var(--dim);margin-top:20px}
 .scroll{overflow:auto;max-height:65vh;border-radius:0 0 16px 16px}
 table{width:100%;min-width:650px;border-collapse:collapse}
 #results[data-market="false"] table{min-width:440px}
@@ -104,6 +127,15 @@ td small{display:block;font-size:11px;color:var(--dim);margin-top:3px}
   th,td{padding:13px 15px}
   dialog{padding:20px}
   #status{flex-basis:100%}
+  .table-head{align-items:flex-start;flex-direction:column;gap:10px}
+  .table-head small{text-align:left}
+  .arrival-summary{gap:12px;grid-template-columns:1fr .65fr 1fr}
+  .arrival-summary strong{font-size:20px}
+  .arrival-summary .peak-time{font-size:12px;margin-top:9px}
+  .arrival-hour{grid-template-columns:100px minmax(0,1fr);gap:14px}
+  .arrival-time{font-size:11px}
+  .arrival-caption{align-items:flex-start;flex-direction:column;gap:0}
+  .arrival-caption strong{font-size:17px}
 }
 </style>
 <!-- travian-tools:loader -->
@@ -136,19 +168,36 @@ td small{display:block;font-size:11px;color:var(--dim);margin-top:3px}
   <section id="results" aria-labelledby="resultsTitle" hidden>
     <div class="results-head"><h2 id="resultsTitle">Overview</h2><span id="playerCount"></span></div>
     <div id="warnings" class="notice" hidden></div>
-    <div class="stats">
+    <div id="feedingStats" class="stats">
       <div class="stat"><span>Parked troops</span><strong id="totalTroops"></strong></div>
       <div class="stat"><span>Upkeep / h</span><strong id="totalNeed"></strong></div>
       <div class="stat market-col"><span>Incoming / h</span><strong id="totalSupply"></strong></div>
       <div class="stat market-col"><span>Balance / h</span><strong id="totalBalance"></strong></div>
     </div>
     <div class="table-panel">
-      <div class="table-head"><h3>Players</h3><small id="supplyNote" class="market-col">Incoming is an estimate; sends are assumed to repeat hourly.</small></div>
-      <div class="scroll" tabindex="0" role="region" aria-label="Players and crop balances">
+      <div class="table-head">
+        <div id="viewTabs" class="view-tabs" role="tablist" aria-label="Overview view">
+          <button id="playersTab" class="view-tab" type="button" role="tab" aria-selected="true" aria-controls="playersPanel">Players</button>
+          <button id="arrivalsTab" class="view-tab" type="button" role="tab" aria-selected="false" aria-controls="arrivalsPanel" tabindex="-1" hidden>Crop arrivals</button>
+        </div>
+        <small id="supplyNote" class="market-col">Incoming is an estimate; sends are assumed to repeat hourly.</small>
+      </div>
+      <div id="playersPanel" class="scroll" tabindex="0" role="tabpanel" aria-labelledby="playersTab">
         <table>
           <thead><tr><th scope="col">Player</th><th scope="col" class="number">Villages</th><th scope="col" class="number">Troops</th><th scope="col" class="number">Upkeep / h</th><th scope="col" class="number market-col">Incoming / h</th><th scope="col" class="number market-col">Balance / h</th></tr></thead>
           <tbody id="playerRows"></tbody>
         </table>
+      </div>
+      <div id="arrivalsPanel" class="arrival-view" role="tabpanel" aria-labelledby="arrivalsTab" tabindex="0" hidden>
+        <div id="arrivalWarnings" class="notice" hidden></div>
+        <p id="arrivalMessage" class="empty" hidden></p>
+        <div id="arrivalSummary" class="arrival-summary">
+          <div><span>Visible crop</span><strong id="arrivalTotal"></strong></div>
+          <div><span>Deliveries</span><strong id="arrivalCount"></strong></div>
+          <div><span>Peak hour</span><strong id="arrivalPeak" class="peak-time"></strong><small id="arrivalPeakCrop"></small></div>
+        </div>
+        <ol id="arrivalHours" class="arrival-hours" aria-label="Crop arriving each hour"></ol>
+        <p id="arrivalNote" class="arrival-note">Visible incoming transports only. No extra recurring sends are projected.</p>
       </div>
     </div>
   </section>
@@ -450,6 +499,56 @@ const Feeding = (() => {
       timingLimited: orders.length > 1 && events.length < orders.length
     };
   }
+  function snapshotClock(lines) {
+    const line = lines.find(value => /^Server time:/i.test(value))
+      ?? lines.find(value => /^Local time:/i.test(value));
+    if (!line) return { clock: null, clockIssue: 'Snapshot time missing. Copy the full marketplace page, including its clock.' };
+    const match = /^(Server|Local) time:\s*(\d{1,2}):(\d{2}):(\d{2})(?:\s*\(([^)]+)\))?$/i.exec(line);
+    if (!match || Number(match[2]) > 23 || Number(match[3]) > 59 || Number(match[4]) > 59) {
+      return { clock: null, clockIssue: 'Snapshot time is not readable. Copy the full marketplace page again.' };
+    }
+    return {
+      clock: {
+        kind: /^server$/i.test(match[1]) ? 'Server' : 'Local',
+        seconds: Number(match[2]) * 3600 + Number(match[3]) * 60 + Number(match[4]),
+        text: match.slice(2, 5).map(value => value.padStart(2, '0')).join(':'),
+        zone: match[5] ?? ''
+      },
+      clockIssue: null
+    };
+  }
+  function arrivalOverview(market) {
+    const incoming = market.deliveries.filter(delivery => delivery.crop > 0);
+    const untimed = incoming.filter(delivery => delivery.seconds === null);
+    const result = {
+      clock: market.clock, hours: [], peak: null, totalCrop: 0, deliveryCount: 0,
+      untimedCrop: sum(untimed.map(delivery => delivery.crop)), untimedCount: untimed.length,
+      incomplete: !market.complete,
+      error: incoming.length && !market.clock ? market.clockIssue : null
+    };
+    if (!market.clock || !incoming.length) return result;
+    const buckets = new Map();
+    for (const delivery of incoming) {
+      if (delivery.seconds === null) continue;
+      const hour = Math.floor(sum([market.clock.seconds, delivery.seconds]) / 3600);
+      if (!buckets.has(hour)) buckets.set(hour, { hour, crop: 0, count: 0 });
+      const bucket = buckets.get(hour);
+      bucket.crop = sum([bucket.crop, delivery.crop]);
+      bucket.count++;
+      result.totalCrop = sum([result.totalCrop, delivery.crop]);
+      result.deliveryCount++;
+    }
+    let cursor = Math.floor(market.clock.seconds / 3600);
+    for (const bucket of [...buckets.values()].sort((a, b) => a.hour - b.hour)) {
+      // Keep long empty stretches compact instead of allocating one row per hour.
+      if (bucket.hour - cursor > 24) result.hours.push({ gap: true, from: cursor, to: bucket.hour });
+      else for (; cursor < bucket.hour; cursor++) result.hours.push({ hour: cursor, crop: 0, count: 0 });
+      result.hours.push(bucket);
+      if (!result.peak || bucket.crop > result.peak.crop) result.peak = bucket;
+      cursor = bucket.hour + 1;
+    }
+    return result;
+  }
   function parseMarket(text) {
     if (!text.trim()) throw new Error('Paste the expanded Marketplace page.');
     const lines = linesOf(text), context = pageContext(lines), warnings = [];
@@ -498,7 +597,10 @@ const Feeding = (() => {
       Object.assign(source, estimateHourly(source.orders));
       if (source.timingLimited) warnings.push(`${source.player} / ${source.village}: missing a first arrival time. Can't distinguish all sends; balance unavailable for this player.`);
     }
-    return { context, orders, deliveries, sources: [...sources.values()], excluded, declaredCount, complete: orders.every(order => order.complete), warnings };
+    return {
+      context, orders, deliveries, sources: [...sources.values()], excluded, declaredCount,
+      complete: orders.every(order => order.complete), warnings, ...snapshotClock(lines)
+    };
   }
   function analyse(rally, market = null) {
     const warnings = [...rally.warnings, ...(market?.warnings ?? [])];
@@ -552,6 +654,7 @@ const Feeding = (() => {
       .sort((a, b) => (canCompare ? a.balance - b.balance : b.requiredRate - a.requiredRate) || a.name.localeCompare(b.name));
     return {
       hasMarket: Boolean(market), rows, warnings, comparisonIssue,
+      arrivals: market ? arrivalOverview(market) : null,
       totals: {
         troops: sum(rows.map(row => row.troops)), needed: sum(rows.map(row => row.requiredRate)),
         supplied: market ? sum(rows.map(row => row.suppliedRate)) : null,
@@ -559,7 +662,7 @@ const Feeding = (() => {
       }
     };
   }
-  return Object.freeze({ parseRally, parseMarket, analyse, normalize, key, contextName });
+  return Object.freeze({ parseRally, parseMarket, analyse, arrivalOverview, normalize, key, contextName });
 })();
 </script>
 <script id="feeding-ui">
@@ -570,6 +673,7 @@ const fmt = value => new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }
 const signed = value => value === null ? '\u2014' : (value > 0 ? '+' : '') + fmt(value);
 const tone = value => value === null || value === 0 ? 'muted' : value < 0 ? 'negative' : 'positive';
 let activeReport = null;
+let activeView = 'players';
 const node = (tag, text, className = '') => {
   const element = document.createElement(tag);
   if (text !== undefined) element.textContent = text;
@@ -585,7 +689,9 @@ function clearResults() {
   if ($('playerDialog').open) $('playerDialog').close();
   activeReport = null;
   $('results').hidden = true;
-  for (const id of ['playerRows', 'villageRows', 'feedingRows', 'warnings']) $(id).replaceChildren();
+  for (const id of ['playerRows', 'villageRows', 'feedingRows', 'warnings', 'arrivalHours', 'arrivalWarnings']) $(id).replaceChildren();
+  for (const id of ['arrivalTotal', 'arrivalCount', 'arrivalPeak', 'arrivalPeakCrop', 'arrivalMessage']) $(id).textContent = '';
+  $('arrivalsTab').hidden = true;
   $('playerTitle').textContent = '';
   $('playerSummary').textContent = '';
 }
@@ -600,7 +706,6 @@ function renderReport(rally, report) {
   activeReport = report;
   $('results').dataset.market = String(report.hasMarket);
   $('resultsTitle').textContent = rally.context?.village ?? 'Overview';
-  $('playerCount').textContent = `${report.rows.length} ${report.rows.length === 1 ? 'player' : 'players'}`;
   $('warnings').hidden = !report.warnings.length;
   for (const warning of report.warnings) $('warnings').append(node('p', warning));
   $('totalTroops').textContent = fmt(report.totals.troops);
@@ -632,7 +737,89 @@ function renderReport(rally, report) {
     empty.colSpan = report.hasMarket ? 6 : 4;
     $('playerRows').append(row);
   }
+  renderArrivals(report.arrivals);
+  selectView(activeView);
   $('results').hidden = false;
+}
+const hourText = hour => `${String(hour % 24).padStart(2, '0')}:00`;
+const dayText = hour => Math.floor(hour / 24) ? `+${fmt(Math.floor(hour / 24))} ${hour < 48 ? 'day' : 'days'}` : '';
+function hourRange(hour, clock) {
+  const start = hour === Math.floor(clock.seconds / 3600) ? clock.text.slice(0, 5) : hourText(hour);
+  return `${start}\u2013${hourText(hour + 1)}`;
+}
+function renderArrivals(arrivals) {
+  $('arrivalSummary').hidden = true;
+  $('arrivalNote').hidden = true;
+  $('arrivalMessage').hidden = true;
+  $('arrivalWarnings').hidden = true;
+  if (!arrivals) return;
+  const warnings = [];
+  if (arrivals.incomplete) warnings.push('Some deliveries are collapsed. These totals are partial.');
+  if (arrivals.untimedCrop) warnings.push(`${fmt(arrivals.untimedCrop)} crop has no arrival countdown and is not included.`);
+  for (const warning of warnings) $('arrivalWarnings').append(node('p', warning));
+  $('arrivalWarnings').hidden = !warnings.length;
+  if (arrivals.error || !arrivals.hours.length) {
+    $('arrivalMessage').textContent = arrivals.error || (arrivals.untimedCrop ? 'No timed crop arrivals.' : 'No incoming crop.');
+    $('arrivalMessage').dataset.state = arrivals.error ? 'error' : '';
+    $('arrivalMessage').hidden = false;
+    return;
+  }
+  $('arrivalTotal').textContent = fmt(arrivals.totalCrop);
+  $('arrivalCount').textContent = fmt(arrivals.deliveryCount);
+  $('arrivalPeak').textContent = hourRange(arrivals.peak.hour, arrivals.clock);
+  $('arrivalPeakCrop').textContent = `${fmt(arrivals.peak.crop)} crop${dayText(arrivals.peak.hour) ? ' \u00b7 ' + dayText(arrivals.peak.hour) : ''}`;
+  for (const bucket of arrivals.hours) {
+    if (bucket.gap) {
+      $('arrivalHours').append(node('li', `${fmt(bucket.to - bucket.from)} hours with no listed crop`, 'arrival-gap'));
+      continue;
+    }
+    const row = node('li', undefined, 'arrival-hour');
+    row.dataset.hour = String(bucket.hour);
+    row.dataset.crop = String(bucket.crop);
+    row.dataset.count = String(bucket.count);
+    row.dataset.peak = String(bucket.hour === arrivals.peak.hour);
+    row.dataset.empty = String(!bucket.crop);
+    const time = node('div', hourRange(bucket.hour, arrivals.clock), 'arrival-time');
+    if (dayText(bucket.hour)) time.append(node('small', dayText(bucket.hour)));
+    const volume = node('div'), caption = node('div', undefined, 'arrival-caption');
+    caption.append(node('strong', `${fmt(bucket.crop)} crop`),
+      node('span', `${fmt(bucket.count)} ${bucket.count === 1 ? 'delivery' : 'deliveries'}`));
+    const track = node('div', undefined, 'arrival-track'), bar = node('div', undefined, 'arrival-bar');
+    track.setAttribute('aria-hidden', 'true');
+    bar.style.width = `${100 * bucket.crop / arrivals.peak.crop}%`;
+    bar.hidden = !bucket.crop;
+    track.append(bar);
+    volume.append(caption, track);
+    row.append(time, volume);
+    $('arrivalHours').append(row);
+  }
+  $('arrivalSummary').hidden = false;
+  $('arrivalNote').hidden = false;
+}
+function selectView(view) {
+  if (!activeReport) return;
+  const arrivals = view === 'arrivals' && activeReport.hasMarket;
+  activeView = arrivals ? 'arrivals' : 'players';
+  $('arrivalsTab').hidden = !activeReport.hasMarket;
+  for (const [id, selected] of [['playersTab', !arrivals], ['arrivalsTab', arrivals]]) {
+    $(id).setAttribute('aria-selected', String(selected));
+    $(id).tabIndex = selected ? 0 : -1;
+  }
+  $('playersPanel').hidden = arrivals;
+  $('arrivalsPanel').hidden = !arrivals;
+  $('feedingStats').hidden = arrivals;
+  if (arrivals) {
+    const clock = activeReport.arrivals.clock;
+    $('supplyNote').textContent = clock
+      ? `${clock.kind} snapshot ${clock.text}${clock.zone ? ' (' + clock.zone + ')' : ''}`
+      : 'Copied incoming deliveries';
+    const count = activeReport.arrivals.deliveryCount;
+    $('playerCount').textContent = `${fmt(count)} timed crop ${count === 1 ? 'delivery' : 'deliveries'}`;
+  } else {
+    $('supplyNote').textContent = 'Incoming is an estimate; sends are assumed to repeat hourly.';
+    const count = activeReport.rows.length;
+    $('playerCount').textContent = `${count} ${count === 1 ? 'player' : 'players'}`;
+  }
 }
 function openPlayer(index) {
   const player = activeReport.rows[index];
@@ -691,6 +878,19 @@ function checkFeeding() {
   }
 }
 $('analyse').addEventListener('click', checkFeeding);
+$('playersTab').addEventListener('click', () => selectView('players'));
+$('arrivalsTab').addEventListener('click', () => selectView('arrivals'));
+$('viewTabs').addEventListener('keydown', event => {
+  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+  const tabs = [$('playersTab'), $('arrivalsTab')].filter(tab => !tab.hidden);
+  const index = tabs.indexOf(document.activeElement);
+  if (index < 0) return;
+  event.preventDefault();
+  const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
+    : (index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+  tabs[next].focus({ preventScroll: true });
+  selectView(tabs[next].id === 'arrivalsTab' ? 'arrivals' : 'players');
+});
 for (const id of ['rallyPaste', 'marketPaste']) $(id).addEventListener('input', invalidate);
 $('playerRows').addEventListener('click', event => {
   const row = event.target.closest('tr[data-index]');
@@ -705,6 +905,7 @@ $('playerDialog').addEventListener('click', event => {
   if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) $('playerDialog').close();
 });
 $('clear').addEventListener('click', () => {
+  activeView = 'players';
   $('rallyPaste').value = ''; $('marketPaste').value = '';
   clearResults();
   $('analyse').disabled = true;

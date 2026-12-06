@@ -483,13 +483,15 @@ const Feeding = (() => {
         declared = integer(repeat[1], label);
         continue;
       }
-      const arrival = /^In\s+(\d+):(\d{2}):(\d{2})(?:\s+at\s+.+)?$/i.exec(line);
+      const arrival = /^In\s+(\d+):(\d{2}):(\d{2})(?:\s+at\s+(.+))?$/i.exec(line);
       if (arrival) {
         const last = deliveries.at(-1);
         if (pending.length || !last || last.seconds !== null || Number(arrival[2]) >= 60 || Number(arrival[3]) >= 60) {
           throw new Error(`${label}: an arrival does not follow four complete resource amounts. Expand every delivery before copying.`);
         }
         last.seconds = sum([integer(arrival[1], label) * 3600, Number(arrival[2]) * 60, Number(arrival[3])]);
+        const clock = /^([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/.exec(arrival[4] ?? '');
+        last.clockMinute = clock ? Number(clock[1]) * 60 + Number(clock[2]) : null;
         continue;
       }
       const numbers = cargoNumbers(line, label);
@@ -497,7 +499,7 @@ const Feeding = (() => {
         for (const number of numbers) {
           pending.push(number);
           if (pending.length === 4) {
-            deliveries.push({ crop: pending[3], resources: pending.splice(0), seconds: null });
+            deliveries.push({ crop: pending[3], resources: pending.splice(0), seconds: null, clockMinute: null });
           }
         }
       } else if (!/^(Resources|Arrival|\?)$/i.test(line)) {
@@ -535,10 +537,14 @@ const Feeding = (() => {
       const queue = [event], previous = new Map([[event, null]]), visited = new Set();
       for (let cursor = 0; cursor < queue.length; cursor++) {
         const current = queue[cursor];
+        // Printed arrival clocks have minute precision; seconds may differ within that minute.
         const candidates = slots.map(slot => {
           const cycle = Math.round((current.eta - slot.eta) / hour);
-          return { slot, cycle, distance: Math.abs(current.eta - slot.eta - cycle * hour) };
-        }).filter(candidate => candidate.cycle >= 1 && candidate.distance <= jitter)
+          const clockMatches = current.clockMinute !== null && slot.clockMinute !== null
+            && (current.clockMinute - slot.clockMinute + 1440) % 1440 === cycle % 24 * 60;
+          return { slot, cycle, clockMatches, distance: Math.abs(current.eta - slot.eta - cycle * hour) };
+        }).filter(candidate => candidate.cycle >= 1
+            && (candidate.distance <= jitter || candidate.clockMatches && candidate.distance < 60))
           .sort((a, b) => a.distance - b.distance
             || Number(a.slot.shape !== current.shape) - Number(b.slot.shape !== current.shape)
             || a.slot.index - b.slot.index);
@@ -574,9 +580,9 @@ const Feeding = (() => {
       const eta = start(order), shape = shapeOf(order);
       shapes.add(shape);
       if (!Number.isFinite(eta)) continue;
-      const event = { eta, shape, slot: null };
+      const event = { eta, shape, clockMinute: order.deliveries[reference].clockMinute, slot: null };
       if (!assignHourlyCopy(event)) {
-        event.slot = { index: slots.length, eta, crop: order.crop, shape, copies: new Map() };
+        event.slot = { index: slots.length, eta, clockMinute: event.clockMinute, crop: order.crop, shape, copies: new Map() };
         slots.push(event.slot);
       }
       events.push(event);

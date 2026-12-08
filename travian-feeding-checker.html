@@ -236,7 +236,7 @@ td small{display:block;font-size:11px;color:var(--dim);margin-top:3px}
           <button id="playersTab" class="view-tab" type="button" role="tab" aria-selected="true" aria-controls="playersPanel">Players</button>
           <button id="arrivalsTab" class="view-tab" type="button" role="tab" aria-selected="false" aria-controls="arrivalsPanel" tabindex="-1" hidden>Crop arrivals</button>
         </div>
-        <small id="supplyNote" class="market-col">Incoming is an estimate; sends are assumed to repeat hourly.</small>
+        <small id="supplyNote" class="market-col">Supply is estimated from timing. Single deliveries assume hourly.</small>
       </div>
       <div id="playersPanel" class="scroll" tabindex="0" role="tabpanel" aria-labelledby="playersTab">
         <table>
@@ -269,7 +269,7 @@ td small{display:block;font-size:11px;color:var(--dim);margin-top:3px}
   </div>
   <section id="playerSupply" hidden>
     <h3>Incoming crop</h3>
-    <p class="hint">Different send times seen within an hour add up. Later hourly copies count once.</p>
+    <p class="hint">Single deliveries assume hourly. Repeated trips use the timing shown below.</p>
     <div class="scroll" tabindex="0" role="region" aria-label="Player's crop by sending village">
       <table><thead><tr><th scope="col">Village</th><th scope="col" class="number">Crop / h</th></tr></thead><tbody id="feedingRows"></tbody></table>
     </div>
@@ -331,6 +331,7 @@ td small{display:block;font-size:11px;color:var(--dim);margin-top:3px}
     .subtitle{font-size:17px;font-weight:600}
     .meta,.note,small{font-size:11px;color:#626974}
     .note{margin:10px 0 14px}
+    .subheading{margin-top:22px}
     .warning{border-left:3px solid #94712d;background:#faf6ed;padding:8px 12px;margin:12px 0}
     .warning p{font-size:12px;margin:3px 0;overflow-wrap:anywhere}
     .totals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;padding:16px 0;margin:14px 0;border-top:1px solid #dfe3e9;border-bottom:1px solid #dfe3e9}
@@ -365,8 +366,8 @@ td small{display:block;font-size:11px;color:var(--dim);margin-top:3px}
       body{background:white;font-size:10pt}
       .toolbar,nav{display:none!important}
       main{max-width:none;padding:0;margin:0}
-      .report-page{padding:0;margin:0;border:0;break-before:page}
-      .report-page:first-child{break-before:auto}
+      .report-page{padding:0;margin:0;border:0;page-break-before:always;break-before:page}
+      .report-page:first-child{page-break-before:auto;break-before:auto}
       h1,h2,h3{break-after:avoid}
       thead{display:table-header-group}
       tfoot{display:table-row-group}
@@ -387,7 +388,7 @@ td small{display:block;font-size:11px;color:var(--dim);margin-top:3px}
     <p id="reportActionStatus" role="status" hidden></p>
   </header>
   <nav aria-label="Report sections">
-    <a href="#reportPlayers">Players</a><a href="#reportTroops">Troop details</a>
+    <a href="#reportPlayers">Players</a><a href="#reportTroops">Parked troops</a>
     <a href="#reportSources" data-market-section>Feeding sources</a>
     <a href="#reportArrivals" data-market-section>Crop by hour</a>
     <a href="#reportDeliveries" data-market-section>Deliveries</a>
@@ -413,7 +414,12 @@ td small{display:block;font-size:11px;color:var(--dim);margin-top:3px}
       </table>
     </section>
     <section id="reportTroops" class="report-page">
-      <h2>Troop details</h2>
+      <h2>Parked troops</h2>
+      <table id="reportParkedTable">
+        <thead><tr><th scope="col">Player</th><th scope="col" class="num">Home villages</th><th scope="col" class="num">Parked troops</th></tr></thead>
+        <tbody id="reportParkedRows"></tbody><tfoot id="reportParkedTotals"></tfoot>
+      </table>
+      <h3 class="subheading">Village breakdown</h3>
       <p id="reportTroopNote" class="note"></p>
       <table>
         <thead><tr><th scope="col">Player</th><th scope="col" class="wide">Home village</th><th scope="col">Parked at</th><th scope="col" class="num">Troops</th><th scope="col" class="num">Upkeep / h</th></tr></thead>
@@ -422,9 +428,9 @@ td small{display:block;font-size:11px;color:var(--dim);margin-top:3px}
     </section>
     <section id="reportSources" class="report-page" data-market-section>
       <h2>Feeding sources</h2>
-      <p class="note">Hourly estimates. Different send times add up; later hourly copies count once. Amounts shown per send include its repeat trips.</p>
+      <p class="note">Single sends assume hourly. Multi-trip batches use visible hourly copies or the observed trip pace. Trip pace is not a guarantee of future sends.</p>
       <table>
-        <thead><tr><th scope="col">Player</th><th scope="col" class="wide">Sending village</th><th scope="col" class="num narrow">Orders</th><th scope="col">Crop per counted send</th><th scope="col" class="num">Crop / h</th></tr></thead>
+        <thead><tr><th scope="col">Player</th><th scope="col" class="wide">Sending village</th><th scope="col" class="num narrow">Orders</th><th scope="col">Rate basis</th><th scope="col" class="num">Crop / h</th></tr></thead>
         <tbody id="reportSourceRows"></tbody>
       </table>
     </section>
@@ -729,9 +735,9 @@ const Feeding = (() => {
       const eta = start(order), shape = shapeOf(order);
       shapes.add(shape);
       if (!Number.isFinite(eta)) continue;
-      const event = { eta, shape, clockMinute: order.deliveries[reference].clockMinute, slot: null };
+      const event = { eta, shape, order, clockMinute: order.deliveries[reference].clockMinute, slot: null };
       if (!assignHourlyCopy(event)) {
-        event.slot = { index: slots.length, eta, clockMinute: event.clockMinute, crop: order.crop, shape, copies: new Map() };
+        event.slot = { index: slots.length, eta, order, clockMinute: event.clockMinute, crop: order.crop, shape, copies: new Map() };
         slots.push(event.slot);
       }
       events.push(event);
@@ -754,13 +760,52 @@ const Feeding = (() => {
     }
     const observed = new Set(events.slice(bestFrom, bestTo).map(event => event.slot));
     const selected = slots.filter(slot => observed.has(slot));
-    if (!selected.length) selected.push({ crop: orders[0].crop, shape: shapeOf(orders[0]) });
+    if (!selected.length) selected.push({ order: orders[0], copies: new Map(), crop: orders[0].crop, shape: shapeOf(orders[0]) });
+    function tripInterval(group) {
+      const intervals = [];
+      for (const order of group) {
+        for (let index = 1; index < order.deliveries.length; index++) {
+          const previous = order.deliveries[index - 1], current = order.deliveries[index];
+          if (!['incoming', 'returning'].includes(previous.state) || current.state !== 'incoming'
+              || previous.seconds === null || current.seconds === null) continue;
+          // A current return followed by the next repeat arrival spans one outbound leg.
+          intervals.push((current.seconds - previous.seconds) * (previous.state === 'returning' ? 2 : 1));
+        }
+      }
+      intervals.sort((a, b) => a - b);
+      if (!intervals.length) return { count: 0, seconds: null };
+      if (intervals[0] <= 0 || intervals.at(-1) - intervals[0] > 60) return { count: intervals.length, seconds: null };
+      const middle = Math.floor(intervals.length / 2);
+      return {
+        count: intervals.length,
+        seconds: intervals.length % 2 ? intervals[middle] : (intervals[middle - 1] + intervals[middle]) / 2
+      };
+    }
+    const sharedInterval = tripInterval(orders);
+    const rateParts = selected.map(slot => {
+      if (slot.order.declared === 1 || slot.crop === 0) return { kind: 'hourly', crop: slot.crop, interval: hour, rate: slot.crop };
+      const copies = [...slot.copies.entries()].filter(([, event]) => event.order.declared === slot.order.declared);
+      const cycles = [0, ...copies.map(([cycle]) => cycle)].sort((a, b) => a - b);
+      // A 3x label is a finite batch; only distinct copies establish a batch cadence.
+      if (cycles.length > 1) {
+        const interval = Math.min(...cycles.slice(1).map((cycle, index) => cycle - cycles[index])) * hour;
+        return { kind: interval === hour ? 'hourly-batch' : 'batch', crop: slot.crop, interval, rate: slot.crop * hour / interval };
+      }
+      const observedInterval = tripInterval([slot.order, ...copies.map(([, event]) => event.order)]);
+      const interval = observedInterval.count ? observedInterval.seconds : sharedInterval.seconds;
+      const upcoming = slot.order.deliveries.filter(delivery => delivery.state === 'incoming' && delivery.seconds !== null);
+      if (!interval || !upcoming.length) return { kind: 'unknown', crop: null, interval: null, rate: null };
+      const crop = sum(upcoming.map(delivery => delivery.crop)) / upcoming.length;
+      return { kind: 'trip', crop, interval, rate: crop * hour / interval };
+    });
     const perSend = selected.map(slot => slot.crop);
     const varies = events.some(event => event.shape !== event.slot.shape);
     return {
-      perSend, defaultCrop: sum(perSend), variants: varies || shapes.size > new Set(selected.map(slot => slot.shape)).size,
+      perSend, rateParts,
+      defaultCrop: rateParts.some(part => part.rate === null) ? null : sum(rateParts.map(part => part.rate)),
+      variants: varies || shapes.size > new Set(selected.map(slot => slot.shape)).size,
       timingLimited: orders.some(order => order.crop > 0) && (orders.some(order => order.hasUnknownTiming)
-        || orders.length > 1 && events.length < orders.length)
+        || orders.length > 1 && events.length < orders.length || rateParts.some(part => part.rate === null))
     };
   }
   function snapshotClock(lines) {
@@ -946,14 +991,15 @@ const Feeding = (() => {
     }
     for (const source of market?.sources ?? []) {
       const row = player(source.player);
-      row.suppliedRate = sum([row.suppliedRate, source.defaultCrop]);
+      row.suppliedRate = row.suppliedRate === null || source.defaultCrop === null
+        ? null : sum([row.suppliedRate, source.defaultCrop]);
       row.sources.push({
         village: source.village, crop: source.defaultCrop, orders: source.orders.length, varies: source.variants,
-        perSend: source.perSend, timingLimited: source.timingLimited
+        perSend: source.perSend, rateParts: source.rateParts, timingLimited: source.timingLimited
       });
     }
     const rows = [...players.values()]
-      .filter(row => row.troops || row.requiredRate || row.suppliedRate)
+      .filter(row => row.troops || row.requiredRate || row.suppliedRate || row.sources.some(source => source.crop === null))
       .map(row => ({
         ...row,
         villages: [...row.villages.values()].map(village => ({ ...village, locations: [...village.locations] }))
@@ -966,7 +1012,7 @@ const Feeding = (() => {
       arrivals: market ? arrivalOverview(market) : null,
       totals: {
         troops: sum(rows.map(row => row.troops)), needed: sum(rows.map(row => row.requiredRate)),
-        supplied: market ? sum(rows.map(row => row.suppliedRate)) : null,
+        supplied: market && rows.every(row => row.suppliedRate !== null) ? sum(rows.map(row => row.suppliedRate)) : null,
         balance: canCompare && !market.sources.some(source => source.timingLimited) ? sum(rows.map(row => row.balance)) : null
       }
     };
@@ -978,7 +1024,7 @@ const Feeding = (() => {
 'use strict';
 
 const $ = id => document.getElementById(id);
-const fmt = value => new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(value);
+const fmt = value => value === null ? '\u2014' : new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(value);
 const signed = value => value === null ? '\u2014' : (value > 0 ? '+' : '') + fmt(value);
 const tone = value => value === null || value === 0 ? 'muted' : value < 0 ? 'negative' : 'positive';
 let activeReport = null;
@@ -998,6 +1044,27 @@ const cell = (row, text, className = '') => {
   row.append(element);
   return element;
 };
+function sourceRateNotes(source, includeSingleHourly = false) {
+  const parts = source.rateParts;
+  if (parts.every(part => ['hourly', 'hourly-batch'].includes(part.kind))) {
+    if (parts.length > 1) {
+      const amounts = parts.length <= 4 ? ': ' + parts.map(part => fmt(part.crop)).join(' + ') : '';
+      return [`${parts.length} sends/h${amounts}`];
+    }
+    if (parts[0].kind === 'hourly-batch') return [`Hourly batch: ${fmt(parts[0].crop)} crop`];
+    return includeSingleHourly ? [`${fmt(parts[0].crop)} / h (assumed)`] : [];
+  }
+  return parts.map(part => {
+    if (part.kind === 'unknown') return 'Repeat interval unknown; hourly rate unavailable.';
+    if (part.kind === 'hourly') return `${fmt(part.crop)} / h (assumed)`;
+    if (part.kind === 'hourly-batch') return `Hourly batch: ${fmt(part.crop)} crop`;
+    const seconds = Math.round(part.interval);
+    const duration = `${Math.floor(seconds / 3600)}h ${String(Math.floor(seconds / 60) % 60).padStart(2, '0')}m ${String(seconds % 60).padStart(2, '0')}s`;
+    return part.kind === 'batch'
+      ? `Batch pace: ${fmt(part.crop)} crop every ${duration}`
+      : `Trip pace: avg ${fmt(part.crop)} crop every ${duration}`;
+  });
+}
 function initializeExportActions() {
   const status = document.getElementById('reportActionStatus');
   document.getElementById('printReport').addEventListener('click', () => {
@@ -1085,7 +1152,7 @@ function feedingReportHtml({ rally, market, report }) {
   get('reportBalanceTotal').textContent = signed(report.totals.balance);
   get('reportBalanceTotal').className = tone(report.totals.balance);
   get('reportMethod').textContent = market
-    ? 'Incoming and balances assume recurring hourly sends. Upkeep uses the game\u2019s displayed Consumption. A dash means unavailable, not zero. Village production and stored crop are not included.'
+    ? 'Incoming and balances are estimates. Single sends assume hourly; repeated trips use the timing basis in Feeding sources. Upkeep uses the game\u2019s displayed Consumption. A dash means unavailable, not zero. Village production and stored crop are not included.'
     : 'Upkeep uses the game\u2019s displayed Consumption. Incoming crop and balances require a marketplace capture.';
   for (const player of report.rows) get('reportPlayerRows').append(playerRow(player));
   empty('reportPlayerRows', 6, 'No parked troops or crop senders.');
@@ -1093,6 +1160,20 @@ function feedingReportHtml({ rally, market, report }) {
   cell(total, 'Total').colSpan = 2;
   for (const value of [fmt(report.totals.troops), fmt(report.totals.needed), amount(report.totals.supplied), signed(report.totals.balance)]) cell(total, value, 'num');
   get('reportPlayerTotals').append(total);
+  const parked = report.rows.filter(player => player.villages.length)
+    .sort((a, b) => b.troops - a.troops || a.name.localeCompare(b.name));
+  for (const player of parked) {
+    const row = node('tr');
+    cell(row, player.name);
+    cell(row, fmt(player.villages.length), 'num');
+    cell(row, fmt(player.troops), 'num');
+    get('reportParkedRows').append(row);
+  }
+  empty('reportParkedRows', 3, 'No parked troops.');
+  const parkedTotal = node('tr', undefined, 'total-row');
+  cell(parkedTotal, 'Total').colSpan = 2;
+  cell(parkedTotal, fmt(report.totals.troops), 'num');
+  get('reportParkedTotals').append(parkedTotal);
   get('reportTroopNote').textContent = `${rally.records.length} troop groups; ${rally.natureCount} Nature groups excluded. Identical pasted groups are counted once.`;
   const records = [...rally.records].sort((a, b) => a.player.localeCompare(b.player) || a.village.localeCompare(b.village) || a.location.localeCompare(b.location));
   for (const record of records) {
@@ -1117,7 +1198,7 @@ function feedingReportHtml({ rally, market, report }) {
       if (source.timingLimited) home.append(node('small', 'Uncertain timing; balance unavailable.'));
       if (source.variants) home.append(node('small', 'Shipment amounts vary.'));
       cell(row, fmt(source.orders.length), 'num');
-      cell(row, source.perSend.map(fmt).join(' + '));
+      cell(row, sourceRateNotes(source, true).join(' \u00b7 '));
       cell(row, fmt(source.defaultCrop), 'num');
       get('reportSourceRows').append(row);
     }
@@ -1368,7 +1449,7 @@ function selectView(view) {
     const count = activeReport.arrivals.deliveryCount;
     $('playerCount').textContent = `${fmt(count)} timed crop ${count === 1 ? 'delivery' : 'deliveries'}`;
   } else {
-    $('supplyNote').textContent = 'Incoming is an estimate; sends are assumed to repeat hourly.';
+    $('supplyNote').textContent = 'Supply is estimated from timing. Single deliveries assume hourly.';
     const count = activeReport.rows.length;
     $('playerCount').textContent = `${count} ${count === 1 ? 'player' : 'players'}`;
   }
@@ -1480,10 +1561,7 @@ function openPlayer(index) {
       badge.title = 'Shipment amounts differ. The earliest comparable order is used for each counted send time.';
       name.append(badge);
     }
-    if (source.perSend.length > 1) {
-      const amounts = source.perSend.length <= 4 ? ': ' + source.perSend.map(fmt).join(' + ') : '';
-      name.append(node('small', `${source.perSend.length} sends/h${amounts}`));
-    }
+    for (const note of sourceRateNotes(source)) name.append(node('small', note));
     cell(row, fmt(source.crop), 'number');
     $('feedingRows').append(row);
   }

@@ -317,11 +317,15 @@ td small{display:block;font-size:11px;color:var(--dim);margin-top:3px}
     button{border:1px solid #ccd1d9;border-radius:7px;background:white;color:#20242c;padding:9px 14px;font:600 13px "Segoe UI",system-ui,sans-serif;cursor:pointer}
     button:first-child{background:#242b3b;color:white;border-color:#242b3b}
     button:hover{filter:brightness(.94)}
+    button:disabled{opacity:.45;cursor:not-allowed}
     :focus-visible{outline:2px solid #6273c6;outline-offset:3px}
     .toolbar p{font-size:12px;margin:0;color:#626974}
     #reportActionStatus{flex-basis:100%;color:#9e2626}
-    nav{max-width:1000px;margin:0 auto 18px;padding:0 24px;display:flex;gap:16px;flex-wrap:wrap}
-    a{color:#394b7c;font-size:12px;text-underline-offset:3px}
+    .section-picker{max-width:1000px;margin:0 auto 18px;padding:0 24px;border:0;display:flex;gap:8px;flex-wrap:wrap}
+    .section-picker legend{padding:0;margin-bottom:8px;font-size:12px;color:#626974}
+    .section-picker label{display:flex;align-items:center;gap:7px;border:1px solid #ccd1d9;border-radius:6px;padding:7px 10px;background:white;font-size:12px;cursor:pointer}
+    .section-picker label:has(input:checked){border-color:#7483ba;background:#e8ecf7;color:#27385f}
+    .section-picker input{margin:0;accent-color:#394b7c}
     main{max-width:1000px;margin:auto;padding:0 24px 24px}
     .report-page{padding:28px;background:white;border:1px solid #dfe3e9;margin-bottom:20px;min-width:0}
     h1{font-size:25px;line-height:1.2;letter-spacing:-.6px;margin:0 0 7px}
@@ -355,7 +359,7 @@ td small{display:block;font-size:11px;color:var(--dim);margin-top:3px}
     @media(max-width:650px){
       main{padding:0 8px 12px}
       .report-page{padding:16px}
-      .toolbar,nav{padding:0 12px}
+      .toolbar,.section-picker{padding:0 12px}
       th,td{padding:6px 3px}
       td{font-size:11px}
       .totals{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -364,10 +368,10 @@ td small{display:block;font-size:11px;color:var(--dim);margin-top:3px}
     @page{size:A4;margin:14mm 12mm}
     @media print{
       body{background:white;font-size:10pt}
-      .toolbar,nav{display:none!important}
+      .toolbar,.section-picker{display:none!important}
       main{max-width:none;padding:0;margin:0}
       .report-page{padding:0;margin:0;border:0;page-break-before:always;break-before:page}
-      .report-page:first-child{page-break-before:auto;break-before:auto}
+      .report-page.report-first{page-break-before:auto;break-before:auto}
       h1,h2,h3{break-after:avoid}
       thead{display:table-header-group}
       tfoot{display:table-row-group}
@@ -387,19 +391,24 @@ td small{display:block;font-size:11px;color:var(--dim);margin-top:3px}
     <p>Choose "Save as PDF" in the print dialog.</p>
     <p id="reportActionStatus" role="status" hidden></p>
   </header>
-  <nav aria-label="Report sections">
-    <a href="#reportPlayers">Players</a><a href="#reportTroops">Parked troops</a>
-    <a href="#reportSources" data-market-section>Feeding sources</a>
-    <a href="#reportArrivals" data-market-section>Crop by hour</a>
-    <a href="#reportDeliveries" data-market-section>Deliveries</a>
-  </nav>
+  <fieldset id="reportSections" class="section-picker">
+    <legend>Include in report</legend>
+    <label><input type="checkbox" data-section="reportPlayers" checked>Players</label>
+    <label><input type="checkbox" data-section="reportTroops">Parked troops</label>
+    <label data-market-section><input type="checkbox" data-section="reportSources">Feeding sources</label>
+    <label data-market-section><input type="checkbox" data-section="reportArrivals">Crop by hour</label>
+    <label data-market-section><input type="checkbox" data-section="reportDeliveries">Deliveries</label>
+  </fieldset>
   <main>
-    <section id="reportPlayers" class="report-page">
-      <h1>Feeding report</h1>
-      <p id="reportVillage" class="subtitle"></p>
-      <p id="reportCapture" class="meta"></p>
-      <p id="reportCreated" class="meta"></p>
-      <div id="reportWarnings" class="warning" hidden></div>
+    <section id="reportPlayers" class="report-page report-first">
+      <div id="reportContext">
+        <h1>Feeding report</h1>
+        <p id="reportVillage" class="subtitle"></p>
+        <p id="reportCounts" class="meta"></p>
+        <p id="reportCapture" class="meta"></p>
+        <p id="reportCreated" class="meta"></p>
+        <div id="reportWarnings" class="warning" hidden></div>
+      </div>
       <div class="totals">
         <div><span>Parked troops</span><strong id="reportTroopTotal"></strong></div>
         <div><span>Upkeep / h</span><strong id="reportNeedTotal"></strong></div>
@@ -413,7 +422,7 @@ td small{display:block;font-size:11px;color:var(--dim);margin-top:3px}
         <tbody id="reportPlayerRows"></tbody><tfoot id="reportPlayerTotals"></tfoot>
       </table>
     </section>
-    <section id="reportTroops" class="report-page">
+    <section id="reportTroops" class="report-page" hidden>
       <h2>Parked troops</h2>
       <table id="reportParkedTable">
         <thead><tr><th scope="col">Player</th><th scope="col" class="num">Home villages</th><th scope="col" class="num">Parked troops</th></tr></thead>
@@ -426,7 +435,7 @@ td small{display:block;font-size:11px;color:var(--dim);margin-top:3px}
         <tbody id="reportTroopRows"></tbody>
       </table>
     </section>
-    <section id="reportSources" class="report-page" data-market-section>
+    <section id="reportSources" class="report-page" data-market-section hidden>
       <h2>Feeding sources</h2>
       <p class="note">Single sends assume hourly. Multi-trip batches use visible hourly copies or the observed trip pace. Trip pace is not a guarantee of future sends.</p>
       <table>
@@ -434,7 +443,7 @@ td small{display:block;font-size:11px;color:var(--dim);margin-top:3px}
         <tbody id="reportSourceRows"></tbody>
       </table>
     </section>
-    <section id="reportArrivals" class="report-page" data-market-section>
+    <section id="reportArrivals" class="report-page" data-market-section hidden>
       <h2>Crop by hour</h2>
       <p id="reportArrivalClock" class="meta"></p>
       <p id="reportArrivalSummary"></p>
@@ -445,7 +454,7 @@ td small{display:block;font-size:11px;color:var(--dim);margin-top:3px}
         <tbody id="reportArrivalRows"></tbody>
       </table>
     </section>
-    <section id="reportDeliveries" class="report-page" data-market-section>
+    <section id="reportDeliveries" class="report-page" data-market-section hidden>
       <h2>Delivery details</h2>
       <p id="reportDeliveryNote" class="note"></p>
       <table>
@@ -1067,8 +1076,25 @@ function sourceRateNotes(source, includeSingleHourly = false) {
 }
 function initializeExportActions() {
   const status = document.getElementById('reportActionStatus');
+  const choices = [...document.querySelectorAll('#reportSections input[data-section]')];
+  const printButton = document.getElementById('printReport'), saveButton = document.getElementById('saveReportHtml');
+  function updateSections() {
+    const selected = choices.filter(input => input.checked);
+    for (const input of choices) {
+      const section = document.getElementById(input.dataset.section);
+      section.hidden = !input.checked;
+      section.classList.toggle('report-first', input === selected[0]);
+    }
+    if (selected.length) document.getElementById(selected[0].dataset.section).prepend(document.getElementById('reportContext'));
+    printButton.disabled = saveButton.disabled = !selected.length;
+    status.textContent = selected.length ? '' : 'Select at least one section.';
+    status.hidden = Boolean(selected.length);
+    return selected;
+  }
+  document.getElementById('reportSections').addEventListener('change', updateSections);
+  updateSections();
   document.getElementById('printReport').addEventListener('click', () => {
-    status.hidden = true;
+    if (!updateSections().length) return;
     try { window.print(); }
     catch (error) {
       status.textContent = `Could not open printing: ${error.message}`;
@@ -1076,10 +1102,19 @@ function initializeExportActions() {
     }
   });
   document.getElementById('saveReportHtml').addEventListener('click', () => {
-    status.hidden = true;
+    const selected = new Set(updateSections().map(input => input.dataset.section));
+    if (!selected.size) return;
     let url = null, link = null;
     try {
-      const html = '<!doctype html>\n' + document.documentElement.outerHTML;
+      const copy = document.documentElement.cloneNode(true);
+      for (const section of copy.querySelectorAll('.report-page')) {
+        if (!selected.has(section.id)) section.remove();
+      }
+      for (const input of copy.querySelectorAll('#reportSections input[data-section]')) {
+        if (selected.has(input.dataset.section)) input.setAttribute('checked', '');
+        else input.closest('label').remove();
+      }
+      const html = '<!doctype html>\n' + copy.outerHTML;
       url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
       link = document.createElement('a');
       link.href = url;
@@ -1142,6 +1177,8 @@ function feedingReportHtml({ rally, market, report }) {
     return row;
   }
   get('reportVillage').textContent = Feeding.contextName(rally.context);
+  const villageCount = report.rows.reduce((total, player) => total + player.villages.length, 0);
+  get('reportCounts').textContent = `${fmt(report.rows.length)} ${report.rows.length === 1 ? 'player' : 'players'} in snapshot \u00b7 ${fmt(villageCount)} ${villageCount === 1 ? 'village' : 'villages'} with parked troops`;
   get('reportCapture').textContent = market
     ? `Marketplace: ${Feeding.contextName(market.context)}. ${clockLabel}` : 'Marketplace not provided.';
   get('reportCreated').textContent = 'Report created ' + new Date().toISOString().replace('T', ' ').replace(/\.\d{3}Z$/, ' UTC');

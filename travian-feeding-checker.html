@@ -56,6 +56,9 @@ button.secondary:hover{color:var(--text);background:var(--line)}
 #results{margin-top:30px}
 .results-head,.table-head{display:flex;align-items:center;justify-content:space-between;gap:16px}
 .results-head{margin-bottom:16px}
+.result-actions{display:flex;align-items:center;justify-content:flex-end;gap:14px;flex-wrap:wrap}
+.result-actions button{font-size:12px;padding:8px 12px}
+#exportStatus{font-size:12px;color:var(--bad);margin:-4px 0 16px}
 #playerCount{font-size:13px;color:var(--dim)}
 .notice{border:1px solid #55462d;border-radius:10px;padding:12px 16px;margin:0 0 16px;background:#241f19}
 .notice p{color:var(--warning);font-size:13px}
@@ -215,7 +218,11 @@ td small{display:block;font-size:11px;color:var(--dim);margin-top:3px}
   </section>
 
   <section id="results" aria-labelledby="resultsTitle" hidden>
-    <div class="results-head"><h2 id="resultsTitle">Overview</h2><span id="playerCount"></span></div>
+    <div class="results-head">
+      <h2 id="resultsTitle">Overview</h2>
+      <div class="result-actions"><span id="playerCount"></span><button id="exportReport" class="secondary" type="button" disabled>Export report</button></div>
+    </div>
+    <p id="exportStatus" role="status" aria-live="polite" hidden></p>
     <div id="warnings" class="notice" hidden></div>
     <div id="feedingStats" class="stats">
       <div class="stat"><span>Parked troops</span><strong id="totalTroops"></strong></div>
@@ -300,6 +307,148 @@ td small{display:block;font-size:11px;color:var(--dim);margin-top:3px}
     </div>
   </section>
 </dialog>
+<template id="feedingExportTemplate">
+  <style>
+    :root{color-scheme:light}
+    *{box-sizing:border-box}
+    [hidden]{display:none!important}
+    body{margin:0;color:#20242c;background:#eef0f3;font:14px/1.45 "Segoe UI",system-ui,sans-serif}
+    .toolbar{max-width:1000px;margin:22px auto;padding:0 24px;display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+    button{border:1px solid #ccd1d9;border-radius:7px;background:white;color:#20242c;padding:9px 14px;font:600 13px "Segoe UI",system-ui,sans-serif;cursor:pointer}
+    button:first-child{background:#242b3b;color:white;border-color:#242b3b}
+    button:hover{filter:brightness(.94)}
+    :focus-visible{outline:2px solid #6273c6;outline-offset:3px}
+    .toolbar p{font-size:12px;margin:0;color:#626974}
+    #reportActionStatus{flex-basis:100%;color:#9e2626}
+    nav{max-width:1000px;margin:0 auto 18px;padding:0 24px;display:flex;gap:16px;flex-wrap:wrap}
+    a{color:#394b7c;font-size:12px;text-underline-offset:3px}
+    main{max-width:1000px;margin:auto;padding:0 24px 24px}
+    .report-page{padding:28px;background:white;border:1px solid #dfe3e9;margin-bottom:20px;min-width:0}
+    h1{font-size:25px;line-height:1.2;letter-spacing:-.6px;margin:0 0 7px}
+    h2{font-size:19px;line-height:1.25;margin:0 0 10px}
+    h3{font-size:14px;margin:0}
+    p{margin:6px 0}
+    .subtitle{font-size:17px;font-weight:600}
+    .meta,.note,small{font-size:11px;color:#626974}
+    .note{margin:10px 0 14px}
+    .warning{border-left:3px solid #94712d;background:#faf6ed;padding:8px 12px;margin:12px 0}
+    .warning p{font-size:12px;margin:3px 0;overflow-wrap:anywhere}
+    .totals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;padding:16px 0;margin:14px 0;border-top:1px solid #dfe3e9;border-bottom:1px solid #dfe3e9}
+    .totals span{font-size:11px;color:#626974}
+    .totals strong{display:block;font-size:23px;font-weight:600;letter-spacing:-.4px;font-variant-numeric:tabular-nums;margin-top:3px}
+    table{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:12px}
+    th,td{border-bottom:1px solid #e1e4e9;padding:8px 7px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+    th{font-size:10px;font-weight:600;color:#626974;background:#f3f5f8}
+    td{font-size:12px}
+    td small{display:block;margin-top:3px}
+    tr:last-child td{border-bottom:0}
+    .num{text-align:right;font-variant-numeric:tabular-nums}
+    .negative{color:#a62232}
+    .positive{color:#166749}
+    .wide{width:23%}
+    .narrow{width:10%}
+    .time{font-variant-numeric:tabular-nums}
+    .total-row td{font-weight:600;border-top:1px solid #b7bfcc}
+    .empty{text-align:center;color:#626974;padding:18px}
+    .hour-volume{display:block;height:4px;background:#a5afc6;border-radius:2px;margin-top:5px}
+    @media(max-width:650px){
+      main{padding:0 8px 12px}
+      .report-page{padding:16px}
+      .toolbar,nav{padding:0 12px}
+      th,td{padding:6px 3px}
+      td{font-size:11px}
+      .totals{grid-template-columns:repeat(2,minmax(0,1fr))}
+      .totals strong{font-size:20px}
+    }
+    @page{size:A4;margin:14mm 12mm}
+    @media print{
+      body{background:white;font-size:10pt}
+      .toolbar,nav{display:none!important}
+      main{max-width:none;padding:0;margin:0}
+      .report-page{padding:0;margin:0;border:0;break-before:page}
+      .report-page:first-child{break-before:auto}
+      h1,h2,h3{break-after:avoid}
+      thead{display:table-header-group}
+      tfoot{display:table-row-group}
+      tr{break-inside:avoid}
+      th,td{padding:5pt 4pt}
+      td{font-size:8.5pt}
+      th,.meta,.note,small{font-size:8pt}
+      .totals{grid-template-columns:repeat(4,minmax(0,1fr));break-inside:avoid}
+      .totals strong{font-size:18pt}
+      .negative,.positive{color:inherit}
+      .warning{background:none;border-color:#777}
+    }
+  </style>
+  <header class="toolbar">
+    <button id="printReport" type="button">Print / Save PDF</button>
+    <button id="saveReportHtml" type="button">Save HTML</button>
+    <p>Choose "Save as PDF" in the print dialog.</p>
+    <p id="reportActionStatus" role="status" hidden></p>
+  </header>
+  <nav aria-label="Report sections">
+    <a href="#reportPlayers">Players</a><a href="#reportTroops">Troop details</a>
+    <a href="#reportSources" data-market-section>Feeding sources</a>
+    <a href="#reportArrivals" data-market-section>Crop by hour</a>
+    <a href="#reportDeliveries" data-market-section>Deliveries</a>
+  </nav>
+  <main>
+    <section id="reportPlayers" class="report-page">
+      <h1>Feeding report</h1>
+      <p id="reportVillage" class="subtitle"></p>
+      <p id="reportCapture" class="meta"></p>
+      <p id="reportCreated" class="meta"></p>
+      <div id="reportWarnings" class="warning" hidden></div>
+      <div class="totals">
+        <div><span>Parked troops</span><strong id="reportTroopTotal"></strong></div>
+        <div><span>Upkeep / h</span><strong id="reportNeedTotal"></strong></div>
+        <div><span>Incoming / h (estimate)</span><strong id="reportSupplyTotal"></strong></div>
+        <div><span>Balance / h (estimate)</span><strong id="reportBalanceTotal"></strong></div>
+      </div>
+      <p id="reportMethod" class="note"></p>
+      <h2>Players</h2>
+      <table id="reportPlayerTable">
+        <thead><tr><th scope="col" class="wide">Player</th><th scope="col" class="num narrow">Villages</th><th scope="col" class="num">Troops</th><th scope="col" class="num">Upkeep / h</th><th scope="col" class="num">Incoming / h</th><th scope="col" class="num">Balance / h</th></tr></thead>
+        <tbody id="reportPlayerRows"></tbody><tfoot id="reportPlayerTotals"></tfoot>
+      </table>
+    </section>
+    <section id="reportTroops" class="report-page">
+      <h2>Troop details</h2>
+      <p id="reportTroopNote" class="note"></p>
+      <table>
+        <thead><tr><th scope="col">Player</th><th scope="col" class="wide">Home village</th><th scope="col">Parked at</th><th scope="col" class="num">Troops</th><th scope="col" class="num">Upkeep / h</th></tr></thead>
+        <tbody id="reportTroopRows"></tbody>
+      </table>
+    </section>
+    <section id="reportSources" class="report-page" data-market-section>
+      <h2>Feeding sources</h2>
+      <p class="note">Hourly estimates. Different send times add up; later hourly copies count once. Amounts shown per send include its repeat trips.</p>
+      <table>
+        <thead><tr><th scope="col">Player</th><th scope="col" class="wide">Sending village</th><th scope="col" class="num narrow">Orders</th><th scope="col">Crop per counted send</th><th scope="col" class="num">Crop / h</th></tr></thead>
+        <tbody id="reportSourceRows"></tbody>
+      </table>
+    </section>
+    <section id="reportArrivals" class="report-page" data-market-section>
+      <h2>Crop by hour</h2>
+      <p id="reportArrivalClock" class="meta"></p>
+      <p id="reportArrivalSummary"></p>
+      <p class="note">Actual copied arrivals, not projected hourly sends. Days are relative to the copied snapshot; no capture date is available.</p>
+      <div id="reportArrivalWarnings" class="warning" hidden></div>
+      <table>
+        <thead><tr><th scope="col">Day</th><th scope="col">Hour</th><th scope="col" class="num">Deliveries</th><th scope="col" class="num wide">Crop</th></tr></thead>
+        <tbody id="reportArrivalRows"></tbody>
+      </table>
+    </section>
+    <section id="reportDeliveries" class="report-page" data-market-section>
+      <h2>Delivery details</h2>
+      <p id="reportDeliveryNote" class="note"></p>
+      <table>
+        <thead><tr><th scope="col" class="narrow">Day</th><th scope="col">Arrival</th><th scope="col">Player</th><th scope="col" class="wide">Sending village</th><th scope="col" class="num">Crop</th></tr></thead>
+        <tbody id="reportDeliveryRows"></tbody>
+      </table>
+    </section>
+  </main>
+</template>
 <script id="feeding-core">
 'use strict';
 
@@ -833,6 +982,7 @@ const fmt = value => new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }
 const signed = value => value === null ? '\u2014' : (value > 0 ? '+' : '') + fmt(value);
 const tone = value => value === null || value === 0 ? 'muted' : value < 0 ? 'negative' : 'positive';
 let activeReport = null;
+let exportCapture = null;
 let activeView = 'players';
 let activeHour = null;
 let rallyPageSequence = 1;
@@ -848,10 +998,202 @@ const cell = (row, text, className = '') => {
   row.append(element);
   return element;
 };
+function initializeExportActions() {
+  const status = document.getElementById('reportActionStatus');
+  document.getElementById('printReport').addEventListener('click', () => {
+    status.hidden = true;
+    try { window.print(); }
+    catch (error) {
+      status.textContent = `Could not open printing: ${error.message}`;
+      status.hidden = false;
+    }
+  });
+  document.getElementById('saveReportHtml').addEventListener('click', () => {
+    status.hidden = true;
+    let url = null, link = null;
+    try {
+      const html = '<!doctype html>\n' + document.documentElement.outerHTML;
+      url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
+      link = document.createElement('a');
+      link.href = url;
+      link.download = 'travian-feeding-report.html';
+      document.body.append(link);
+      link.click();
+    } catch (error) {
+      status.textContent = `Could not save the report: ${error.message}`;
+      status.hidden = false;
+    } finally {
+      link?.remove();
+      if (url) URL.revokeObjectURL(url);
+    }
+  });
+}
+function feedingReportHtml({ rally, market, report }) {
+  const doc = document.implementation.createHTMLDocument('Travian feeding report');
+  doc.documentElement.lang = 'en';
+  const charset = doc.createElement('meta');
+  charset.setAttribute('charset', 'utf-8');
+  doc.head.prepend(charset);
+  for (const [attribute, name, content] of [
+    ['name', 'viewport', 'width=device-width, initial-scale=1'],
+    ['name', 'referrer', 'no-referrer'],
+    ['http-equiv', 'Content-Security-Policy', "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; img-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"]
+  ]) {
+    const meta = doc.createElement('meta');
+    meta.setAttribute(attribute, name); meta.content = content;
+    doc.head.append(meta);
+  }
+  const template = $('feedingExportTemplate').content.cloneNode(true);
+  doc.head.append(template.querySelector('style'));
+  doc.body.append(template);
+  const get = id => doc.getElementById(id);
+  const amount = value => value === null ? '\u2014' : fmt(value);
+  const duration = seconds => [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+    .map(value => String(value).padStart(2, '0')).join(':');
+  const clockLabel = market?.clock
+    ? `${market.clock.kind} snapshot ${market.clock.text}${market.clock.zone ? ' (' + market.clock.zone + ')' : ''}`
+    : 'Snapshot clock unavailable.';
+  function warn(id, messages) {
+    get(id).hidden = !messages.length;
+    for (const message of messages) get(id).append(node('p', message));
+  }
+  function empty(id, count, text) {
+    if (get(id).children.length) return;
+    const row = node('tr');
+    cell(row, text, 'empty').colSpan = count;
+    get(id).append(row);
+  }
+  function playerRow(player) {
+    const row = node('tr');
+    row.dataset.player = player.name;
+    cell(row, player.name);
+    cell(row, fmt(player.villages.length), 'num');
+    cell(row, fmt(player.troops), 'num');
+    cell(row, fmt(player.requiredRate), 'num');
+    cell(row, amount(player.suppliedRate), 'num');
+    cell(row, signed(player.balance), 'num ' + tone(player.balance));
+    return row;
+  }
+  get('reportVillage').textContent = Feeding.contextName(rally.context);
+  get('reportCapture').textContent = market
+    ? `Marketplace: ${Feeding.contextName(market.context)}. ${clockLabel}` : 'Marketplace not provided.';
+  get('reportCreated').textContent = 'Report created ' + new Date().toISOString().replace('T', ' ').replace(/\.\d{3}Z$/, ' UTC');
+  warn('reportWarnings', report.warnings);
+  get('reportTroopTotal').textContent = fmt(report.totals.troops);
+  get('reportNeedTotal').textContent = fmt(report.totals.needed);
+  get('reportSupplyTotal').textContent = amount(report.totals.supplied);
+  get('reportBalanceTotal').textContent = signed(report.totals.balance);
+  get('reportBalanceTotal').className = tone(report.totals.balance);
+  get('reportMethod').textContent = market
+    ? 'Incoming and balances assume recurring hourly sends. Upkeep uses the game\u2019s displayed Consumption. A dash means unavailable, not zero. Village production and stored crop are not included.'
+    : 'Upkeep uses the game\u2019s displayed Consumption. Incoming crop and balances require a marketplace capture.';
+  for (const player of report.rows) get('reportPlayerRows').append(playerRow(player));
+  empty('reportPlayerRows', 6, 'No parked troops or crop senders.');
+  const total = node('tr', undefined, 'total-row');
+  cell(total, 'Total').colSpan = 2;
+  for (const value of [fmt(report.totals.troops), fmt(report.totals.needed), amount(report.totals.supplied), signed(report.totals.balance)]) cell(total, value, 'num');
+  get('reportPlayerTotals').append(total);
+  get('reportTroopNote').textContent = `${rally.records.length} troop groups; ${rally.natureCount} Nature groups excluded. Identical pasted groups are counted once.`;
+  const records = [...rally.records].sort((a, b) => a.player.localeCompare(b.player) || a.village.localeCompare(b.village) || a.location.localeCompare(b.location));
+  for (const record of records) {
+    const row = node('tr');
+    cell(row, record.player);
+    const home = cell(row, record.village);
+    if (record.position) home.append(node('small', record.position));
+    cell(row, record.location);
+    cell(row, fmt(record.troops), 'num');
+    cell(row, fmt(record.crop), 'num');
+    get('reportTroopRows').append(row);
+  }
+  empty('reportTroopRows', 5, 'No non-Nature troop groups.');
+  if (!market) {
+    for (const section of doc.querySelectorAll('[data-market-section]')) section.remove();
+  } else {
+    const sources = [...market.sources].sort((a, b) => a.player.localeCompare(b.player) || a.village.localeCompare(b.village));
+    for (const source of sources) {
+      const row = node('tr');
+      cell(row, source.player);
+      const home = cell(row, source.village);
+      if (source.timingLimited) home.append(node('small', 'Uncertain timing; balance unavailable.'));
+      if (source.variants) home.append(node('small', 'Shipment amounts vary.'));
+      cell(row, fmt(source.orders.length), 'num');
+      cell(row, source.perSend.map(fmt).join(' + '));
+      cell(row, fmt(source.defaultCrop), 'num');
+      get('reportSourceRows').append(row);
+    }
+    empty('reportSourceRows', 5, 'No incoming crop sources.');
+    const arrivals = report.arrivals;
+    get('reportArrivalClock').textContent = clockLabel;
+    get('reportArrivalSummary').textContent = `${fmt(arrivals.totalCrop)} timed crop across ${fmt(arrivals.deliveryCount)} deliveries.`;
+    const warnings = [];
+    if (arrivals.error) warnings.push(arrivals.error);
+    if (arrivals.incomplete) warnings.push('Some deliveries are missing or collapsed. These totals are partial.');
+    if (arrivals.untimedCrop) warnings.push(`${fmt(arrivals.untimedCrop)} crop has no arrival countdown and is not included in the hourly totals.`);
+    warn('reportArrivalWarnings', warnings);
+    for (const bucket of arrivals.hours) {
+      const row = node('tr');
+      if (bucket.gap) {
+        cell(row, `${fmt(bucket.to - bucket.from)} hours with no listed crop, from ${hourText(bucket.from)} ${dayText(bucket.from)} to ${hourText(bucket.to)} ${dayText(bucket.to)}.`).colSpan = 4;
+      } else {
+        row.dataset.hour = String(bucket.hour);
+        cell(row, dayText(bucket.hour) || 'Snapshot day');
+        cell(row, hourRange(bucket.hour, arrivals.clock), 'time');
+        cell(row, fmt(bucket.count), 'num');
+        const crop = cell(row, fmt(bucket.crop), 'num');
+        const bar = node('span', undefined, 'hour-volume');
+        bar.style.width = `${100 * bucket.crop / arrivals.peak.crop}%`;
+        bar.setAttribute('aria-hidden', 'true');
+        crop.append(bar);
+      }
+      get('reportArrivalRows').append(row);
+    }
+    empty('reportArrivalRows', 4, arrivals.error ? 'Hourly totals unavailable.' : 'No timed crop arrivals.');
+    get('reportDeliveryNote').textContent = `${market.deliveries.length} copied upcoming deliveries. Crop only; completed trips and return legs excluded. Times use the copied snapshot, not the current time.`;
+    const deliveries = [...market.deliveries].sort((a, b) => (a.seconds ?? Infinity) - (b.seconds ?? Infinity) || a.order - b.order || a.delivery - b.delivery);
+    for (const delivery of deliveries) {
+      const row = node('tr'), at = market.clock && delivery.seconds !== null ? market.clock.seconds + delivery.seconds : null;
+      row.dataset.order = String(delivery.order); row.dataset.trip = String(delivery.delivery);
+      cell(row, at === null ? '\u2014' : dayText(Math.floor(at / 3600)) || 'Snapshot day');
+      const time = cell(row, at === null ? 'Unknown' : duration(at % 86400), 'time');
+      time.append(node('small', delivery.seconds === null ? 'Countdown missing' : `In ${duration(delivery.seconds)}`));
+      cell(row, delivery.player);
+      cell(row, delivery.village).append(node('small', `Order ${delivery.order} / trip ${delivery.delivery}`));
+      cell(row, fmt(delivery.crop), 'num');
+      get('reportDeliveryRows').append(row);
+    }
+    empty('reportDeliveryRows', 5, 'No upcoming deliveries.');
+  }
+  const script = doc.createElement('script');
+  script.textContent = `(${initializeExportActions.toString()})();`;
+  doc.body.append(script);
+  return '<!doctype html>\n' + doc.documentElement.outerHTML;
+}
+function openExportReport() {
+  if (!exportCapture) return;
+  $('exportStatus').hidden = true;
+  let tab = null;
+  try {
+    const html = feedingReportHtml(exportCapture);
+    tab = window.open('', '_blank');
+    if (!tab) throw new Error('Allow pop-ups to open the report.');
+    tab.opener = null;
+    tab.document.open();
+    tab.document.write(html);
+    tab.document.close();
+  } catch (error) {
+    if (tab && !tab.closed) tab.close();
+    $('exportStatus').textContent = `Could not open the report. ${error.message}`;
+    $('exportStatus').hidden = false;
+  }
+}
 function clearResults() {
   if ($('playerDialog').open) $('playerDialog').close();
   if ($('hourDialog').open) $('hourDialog').close();
   activeReport = null;
+  exportCapture = null;
+  $('exportReport').disabled = true;
+  $('exportStatus').textContent = '';
+  $('exportStatus').hidden = true;
   activeHour = null;
   $('results').hidden = true;
   for (const id of ['playerRows', 'villageRows', 'feedingRows', 'warnings', 'arrivalHours', 'arrivalWarnings',
@@ -904,8 +1246,9 @@ function addRallyPage() {
   invalidate();
   input.focus();
 }
-function renderReport(rally, report) {
+function renderReport(rally, report, market) {
   activeReport = report;
+  exportCapture = { rally, market, report };
   $('results').dataset.market = String(report.hasMarket);
   $('resultsTitle').textContent = rally.context?.village ?? 'Overview';
   $('warnings').hidden = !report.warnings.length;
@@ -941,6 +1284,7 @@ function renderReport(rally, report) {
   }
   renderArrivals(report.arrivals);
   selectView(activeView);
+  $('exportReport').disabled = false;
   $('results').hidden = false;
 }
 const hourText = hour => `${String(hour % 24).padStart(2, '0')}:00`;
@@ -1155,7 +1499,7 @@ function checkFeeding() {
   try {
     const rally = Feeding.parseRallyPages(rallyInputs().map(input => input.value));
     const market = $('marketPaste').value.trim() ? Feeding.parseMarket($('marketPaste').value) : null;
-    renderReport(rally, Feeding.analyse(rally, market));
+    renderReport(rally, Feeding.analyse(rally, market), market);
     $('status').textContent = '';
     $('status').dataset.state = '';
   } catch (error) {
@@ -1166,6 +1510,7 @@ function checkFeeding() {
   }
 }
 $('analyse').addEventListener('click', checkFeeding);
+$('exportReport').addEventListener('click', openExportReport);
 $('addRallyPage').addEventListener('click', addRallyPage);
 $('playersTab').addEventListener('click', () => selectView('players'));
 $('arrivalsTab').addEventListener('click', () => selectView('arrivals'));

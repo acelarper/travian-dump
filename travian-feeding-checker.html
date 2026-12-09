@@ -111,9 +111,10 @@ button.secondary:hover{color:var(--text);background:var(--line)}
 .optimizer-stats>div{background:var(--field);border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}
 .optimizer-stats span,.optimizer-stats small{font-size:11px;color:var(--dim)}
 .optimizer-stats strong{display:block;font-size:23px;font-weight:600;letter-spacing:-.4px;margin:4px 0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.optimizer-legend{display:flex;gap:18px;font-size:12px;color:var(--dim);margin:18px 0 12px}
-.optimizer-legend span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:2px;background:#64708c;margin-right:6px}
-.optimizer-legend span:last-child::before{background:#75d8b7}
+.optimizer-chart-switch{display:flex;align-items:center;gap:4px;margin:18px 0 12px}
+.optimizer-chart-switch button{padding:8px 12px;font-size:12px;background:var(--field);color:var(--dim)}
+.optimizer-chart-switch button[aria-pressed="true"]{background:#303651;color:var(--text)}
+.optimizer-chart-switch small{margin-left:auto;color:var(--dim);font-size:11px}
 .optimizer-chart{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:12px;height:185px;align-items:end;border-bottom:1px solid var(--line)}
 .optimizer-bucket{height:100%;display:flex;flex-direction:column;justify-content:flex-end;min-width:0}
 .optimizer-bars{height:160px;display:flex;gap:4px;align-items:flex-end}
@@ -121,8 +122,10 @@ button.secondary:hover{color:var(--text);background:var(--line)}
 .optimizer-bars span:last-child{background:linear-gradient(to top,#299a78,#89e3c2)}
 .optimizer-bucket small{display:block;height:24px;padding-top:6px;color:var(--dim);font-size:11px;text-align:center;font-variant-numeric:tabular-nums}
 .optimizer-table{border:1px solid var(--line);border-radius:10px;margin-top:12px}
-.optimizer-table table{min-width:750px}
+.optimizer-table table{min-width:540px}
 .optimizer-table td:first-child{max-width:210px;overflow-wrap:anywhere}
+.optimizer-player td{background:#202839;color:var(--text);font-weight:600}
+.optimizer-player small{display:inline;margin-left:10px;font-weight:400}
 .optimizer-shift{white-space:nowrap;font-size:12px}
 #optimizerSkipped{margin-top:22px}
 #optimizerSkipped table{min-width:550px}
@@ -294,14 +297,14 @@ td small{display:block;font-size:11px;color:var(--dim);margin-top:3px}
         <p id="arrivalNote" class="arrival-note">Copied upcoming deliveries only. No extra recurring sends are projected.</p>
       </div>
       <div id="optimizerPanel" class="optimizer-view" role="tabpanel" aria-labelledby="optimizerTab" tabindex="0" hidden>
-        <p class="optimizer-intro">Assumes these routes keep repeating hourly. Plans future arrivals, not caravans already travelling. Amounts and repeat spacing stay the same.</p>
+        <p class="optimizer-intro">Future hourly routes. Amounts unchanged.</p>
         <div id="optimizerWarning" class="notice" hidden></div>
-        <div id="optimizerModes" class="optimizer-modes" role="group" aria-label="How many villages to retime" hidden>
+        <div id="optimizerModes" class="optimizer-modes" role="group" aria-label="How many players to contact" hidden>
           <button id="optimizerLazy" class="optimizer-mode" type="button" aria-pressed="true">
-            <span class="mode-title"><strong>Lazy</strong><small>Up to 1 village</small></span><span id="optimizerLazyEstimate" class="mode-estimate"></span>
+            <span class="mode-title"><strong>Lazy</strong><small>Up to 1 player</small></span><span id="optimizerLazyEstimate" class="mode-estimate"></span>
           </button>
           <button id="optimizerLight" class="optimizer-mode" type="button" aria-pressed="false">
-            <span class="mode-title"><strong>Few changes</strong><small>Up to 3 villages</small></span><span id="optimizerLightEstimate" class="mode-estimate"></span>
+            <span class="mode-title"><strong>Few players</strong><small>Up to 3 players</small></span><span id="optimizerLightEstimate" class="mode-estimate"></span>
           </button>
           <button id="optimizerOptimal" class="optimizer-mode" type="button" aria-pressed="false">
             <span class="mode-title"><strong>Optimal</strong><small>No change limit</small></span><span id="optimizerOptimalEstimate" class="mode-estimate"></span>
@@ -310,25 +313,28 @@ td small{display:block;font-size:11px;color:var(--dim);margin-top:3px}
         <p id="optimizerMessage" role="status"></p>
         <div id="optimizerResults" hidden>
           <div class="optimizer-stats">
-            <div><span>Crop / h in this plan</span><strong id="optimizerTotal"></strong><small id="optimizerCoverage"></small></div>
-            <div title="The most crop arriving in any five consecutive minutes, including across the hour."><span>Peak 5-minute arrivals</span><strong id="optimizerPeak"></strong><small id="optimizerPeakBefore"></small></div>
+            <div><span>Planned crop / h</span><strong id="optimizerTotal"></strong><small id="optimizerCoverage"></small></div>
+            <div title="The most crop arriving in any five consecutive minutes, including across the hour."><span>Busiest 5 minutes</span><strong id="optimizerPeak"></strong><small id="optimizerPeakBefore"></small></div>
             <div><span>Longest arrival gap</span><strong id="optimizerGap"></strong><small id="optimizerGapBefore"></small></div>
-            <div><span>Villages to retime</span><strong id="optimizerChanged"></strong><small>Other villages keep their times</small></div>
+            <div><span>Players to contact</span><strong id="optimizerChanged"></strong><small id="optimizerVillageChanges"></small></div>
           </div>
-          <div class="optimizer-legend"><span>Current pattern</span><span>Suggested pattern</span></div>
+          <div class="optimizer-chart-switch" role="group" aria-label="Arrival chart comparison">
+            <button id="optimizerChartNow" type="button" aria-pressed="true">Now</button>
+            <button id="optimizerChartAfter" type="button" aria-pressed="false">After changes</button>
+            <small>Crop / 5 min</small>
+          </div>
           <div id="optimizerChart" class="optimizer-chart" aria-label="Crop in five-minute buckets, current versus suggested"></div>
-          <p class="hint">Minutes within each hour. This chart covers only the sources included in the plan.</p>
+          <p class="hint">Minute of each hour. Included sources only.</p>
           <p id="optimizerLimit" class="hint" hidden></p>
-          <h3>Suggested arrivals</h3>
-          <p class="hint">Use <strong>Deliver at</strong> in the sender's trade routes. Times below are the first delivery of each hourly entry; later trips follow normally. For <strong>Send at</strong>, subtract the actual one-way travel time, not the current arrival countdown.</p>
+          <h3>Changes by player</h3>
+          <p class="hint">Use <strong>Deliver at</strong>, or shift the existing send time as shown. HH = every hour; 2x/3x times refer to the first trip.</p>
           <div class="scroll optimizer-table" tabindex="0" role="region" aria-label="Suggested arrival times by sending village">
-            <table><thead><tr><th scope="col">Player / village</th><th scope="col" class="number">Crop / h</th><th scope="col">Current first arrival</th><th scope="col">Suggested first arrival</th><th scope="col">Shift all entries</th></tr></thead><tbody id="optimizerRows"></tbody></table>
+            <table><thead><tr><th scope="col">Village</th><th scope="col">Current arrival</th><th scope="col">New arrival</th><th scope="col">Send time change</th></tr></thead><tbody id="optimizerRows"></tbody></table>
           </div>
-          <p class="hint">HH means every hour. Keep a crop reserve and check merchant availability while switching. Smoother timing does not fix a crop shortage.</p>
+          <p class="hint">Check merchants and keep a crop reserve while switching.</p>
         </div>
         <section id="optimizerSkipped" hidden>
-          <h3>Manual review</h3>
-          <p class="hint">These sources are not moved or included in the comparison above.</p>
+          <h3>Not scheduled</h3>
           <div class="scroll optimizer-table" tabindex="0" role="region" aria-label="Sources not included in the optimizer">
             <table><thead><tr><th scope="col">Player / village</th><th scope="col">Reason</th></tr></thead><tbody id="optimizerExcludedRows"></tbody></table>
           </div>
@@ -435,6 +441,9 @@ td small{display:block;font-size:11px;color:var(--dim);margin-top:3px}
     .total-row td{font-weight:600;border-top:1px solid #b7bfcc}
     .empty{text-align:center;color:#626974;padding:18px}
     .hour-volume{display:block;height:4px;background:#a5afc6;border-radius:2px;margin-top:5px}
+    .optimizer-player td{font-weight:600;background:#f3f5f8}
+    .optimizer-player small{display:inline;margin-left:8px;font-weight:400}
+    .optimizer-player{break-after:avoid}
     @media(max-width:650px){
       main{padding:0 8px 12px}
       .report-page{padding:16px}
@@ -546,17 +555,16 @@ td small{display:block;font-size:11px;color:var(--dim);margin-top:3px}
       <h2>Crop optimizer</h2>
       <p id="reportOptimizerClock" class="meta"></p>
       <p id="reportOptimizerSummary"></p>
-      <p class="note">Future hourly routes only. Cargo and repeat spacing stay unchanged. Set these first-arrival times with Deliver at; departure time requires the actual one-way travel time. HH means every hour.</p>
+      <p class="note">Use Deliver at, or shift the existing send time as shown. Amounts unchanged. HH = every hour; 2x/3x times refer to the first trip.</p>
       <table>
-        <thead><tr><th scope="col">Player / village</th><th scope="col" class="num">Crop / h</th><th scope="col">Current arrival</th><th scope="col">Suggested arrival</th><th scope="col">Shift</th></tr></thead>
+        <thead><tr><th scope="col">Village</th><th scope="col">Current arrival</th><th scope="col">New arrival</th><th scope="col">Send time change</th></tr></thead>
         <tbody id="reportOptimizerRows"></tbody>
       </table>
       <div id="reportOptimizerSkipped" hidden>
-        <h3 class="subheading">Manual review</h3>
-        <p class="note">Not moved or included in the planned totals.</p>
+        <h3 class="subheading">Not scheduled</h3>
         <table><thead><tr><th scope="col">Player / village</th><th scope="col">Reason</th></tr></thead><tbody id="reportOptimizerExcludedRows"></tbody></table>
       </div>
-      <p class="note">Keep a crop reserve and check merchant availability while switching. Timing changes do not fix an overall shortage.</p>
+      <p class="note">Check merchants and keep a crop reserve while switching.</p>
     </section>
   </main>
 </template>
@@ -1095,7 +1103,7 @@ const Feeding = (() => {
   function optimizeCrop(market, mode = 'optimal') {
     const limits = { lazy: 1, light: 3, optimal: null };
     if (!Object.hasOwn(limits, mode)) throw new Error('Choose a supported crop optimizer mode.');
-    const result = { mode, changeLimit: limits[mode], clock: market.clock, rows: [], excluded: [], before: null, after: null, total: 0, changed: 0, improved: false, error: null };
+    const result = { mode, playerLimit: limits[mode], clock: market.clock, rows: [], excluded: [], before: null, after: null, total: 0, changed: 0, changedPlayers: 0, improved: false, error: null };
     if (!market.complete) {
       result.error = 'Expand every incoming delivery before planning.';
       return result;
@@ -1139,7 +1147,7 @@ const Feeding = (() => {
       if (sum(points.map(point => point.crop)) !== source.defaultCrop) {
         throw new Error(`Cannot reconcile the hourly schedule for ${source.player} / ${source.village}.`);
       }
-      routes.push({ id: source.id, player: source.player, village: source.village, crop: source.defaultCrop, points, starts, shift: 0 });
+      routes.push({ id: source.id, owner: key(source.player), player: source.player, village: source.village, crop: source.defaultCrop, points, starts, shift: 0 });
     }
     if (!routes.length) return result;
     const bins = Array(60).fill(0);
@@ -1149,7 +1157,7 @@ const Feeding = (() => {
     for (const route of routes) place(route, 0, 1);
     result.before = { bins: [...bins], ...cropScheduleStats(bins) };
     const distance = shift => Math.min(shift, 60 - shift);
-    const score = (stats, changes, movement) => [stats.peak5, stats.swing, stats.peakMinute, stats.gap, changes, movement];
+    const score = (stats, players, changes, movement) => [stats.peak5, stats.swing, stats.peakMinute, stats.gap, players, changes, movement];
     function better(left, right) {
       for (let index = 0; index < left.length; index++) {
         const tolerance = 1e-8 * Math.max(1, Math.abs(left[index]), Math.abs(right[index]));
@@ -1158,73 +1166,80 @@ const Feeding = (() => {
       return false;
     }
     let changes = 0, movement = 0;
+    const contacts = new Map();
     const priority = [...routes].sort((a, b) => b.crop - a.crop || a.id.localeCompare(b.id));
-    function bestLimitedChange(limit) {
-      let best = null, bestScore = score(cropScheduleStats(bins), changes, movement);
-      for (const route of priority) {
-        const old = route.shift;
-        const otherChanges = changes - Number(old !== 0), otherMovement = movement - distance(old);
-        if (otherChanges >= limit) continue;
-        place(route, old, -1);
-        for (let shift = 0; shift < 60; shift++) {
-          if (shift === old) continue;
-          place(route, shift, 1);
-          const candidate = score(cropScheduleStats(bins), otherChanges + Number(shift !== 0), otherMovement + distance(shift));
-          if (better(candidate, bestScore)) {
-            best = { route, shift };
-            bestScore = candidate;
+    const owners = [...new Set(priority.map(route => route.owner))];
+    const currentScore = () => score(cropScheduleStats(bins), contacts.size, changes, movement);
+    function snapshot() {
+      return { shifts: routes.map(route => route.shift), bins: [...bins], contacts: new Map(contacts), changes, movement };
+    }
+    function restore(state) {
+      routes.forEach((route, index) => { route.shift = state.shifts[index]; });
+      state.bins.forEach((value, index) => { bins[index] = value; });
+      contacts.clear();
+      for (const [owner, count] of state.contacts) contacts.set(owner, count);
+      changes = state.changes; movement = state.movement;
+    }
+    function improve(allowed) {
+      for (let pass = 0; pass < 6; pass++) {
+        let moved = false;
+        for (const route of allowed) {
+          const old = route.shift;
+          const otherChanges = changes - Number(old !== 0), otherMovement = movement - distance(old);
+          const ownerCount = contacts.get(route.owner) ?? 0;
+          const otherOwned = ownerCount - Number(old !== 0), otherPlayers = contacts.size - Number(ownerCount > 0);
+          let bestShift = old, bestScore = currentScore();
+          place(route, old, -1);
+          for (let shift = 0; shift < 60; shift++) {
+            if (shift === old) continue;
+            place(route, shift, 1);
+            const candidate = score(cropScheduleStats(bins), otherPlayers + Number(otherOwned + Number(shift !== 0) > 0),
+              otherChanges + Number(shift !== 0), otherMovement + distance(shift));
+            if (better(candidate, bestScore)) { bestShift = shift; bestScore = candidate; }
+            place(route, shift, -1);
           }
-          place(route, shift, -1);
+          route.shift = bestShift;
+          changes = otherChanges + Number(bestShift !== 0);
+          movement = otherMovement + distance(bestShift);
+          const updated = otherOwned + Number(bestShift !== 0);
+          if (updated) contacts.set(route.owner, updated);
+          else contacts.delete(route.owner);
+          place(route, bestShift, 1);
+          if (bestShift !== old) moved = true;
         }
-        place(route, old, 1);
+        if (!moved) break;
       }
-      if (!best) return false;
-      const { route, shift } = best, old = route.shift;
-      place(route, old, -1);
-      changes += Number(shift !== 0) - Number(old !== 0);
-      movement += distance(shift) - distance(old);
-      route.shift = shift;
-      place(route, shift, 1);
-      return true;
     }
-    // Lazy searches every possible single-village edit. Higher-effort plans build on it.
-    bestLimitedChange(1);
+    function addPlayer(limit) {
+      const base = snapshot(), included = new Set(contacts.keys());
+      let best = base, bestScore = currentScore();
+      const candidates = included.size < limit ? [null, ...owners.filter(owner => !included.has(owner))] : [null];
+      for (const owner of candidates) {
+        restore(base);
+        improve(priority.filter(route => included.has(route.owner) || route.owner === owner));
+        const candidate = currentScore();
+        if (better(candidate, bestScore)) { best = snapshot(); bestScore = candidate; }
+      }
+      restore(best);
+      return best !== base;
+    }
+    // Compare each player's villages together, rather than committing to one village first.
+    addPlayer(1);
     if (mode !== 'lazy') {
-      for (let step = 0; step < 12; step++) {
-        if (!bestLimitedChange(3)) break;
+      for (let step = 0; step < 3; step++) {
+        if (!addPlayer(3)) break;
       }
     }
-    // Shift a whole sending village together, so its existing repeat spacing stays intact.
-    for (let pass = 0; mode === 'optimal' && pass < 6; pass++) {
-      let moved = false;
-      for (const route of priority) {
-        const old = route.shift;
-        const otherChanges = changes - Number(old !== 0), otherMovement = movement - distance(old);
-        let bestShift = old, bestScore = score(cropScheduleStats(bins), changes, movement);
-        place(route, old, -1);
-        for (let shift = 0; shift < 60; shift++) {
-          if (shift === old) continue;
-          place(route, shift, 1);
-          const candidate = score(cropScheduleStats(bins), otherChanges + Number(shift !== 0), otherMovement + distance(shift));
-          if (better(candidate, bestScore)) { bestShift = shift; bestScore = candidate; }
-          place(route, shift, -1);
-        }
-        route.shift = bestShift;
-        changes = otherChanges + Number(bestShift !== 0);
-        movement = otherMovement + distance(bestShift);
-        place(route, bestShift, 1);
-        if (bestShift !== old) moved = true;
-      }
-      if (!moved) break;
-    }
+    if (mode === 'optimal') improve(priority);
     result.after = { bins: [...bins], ...cropScheduleStats(bins) };
-    if (result.before.total !== result.after.total || result.changeLimit !== null && changes > result.changeLimit
-        || better(score(result.before, 0, 0), score(result.after, changes, movement))) {
+    if (result.before.total !== result.after.total || result.playerLimit !== null && contacts.size > result.playerLimit
+        || better(score(result.before, 0, 0, 0), score(result.after, contacts.size, changes, movement))) {
       throw new Error('The proposed crop schedule failed its volume or smoothing checks.');
     }
     result.total = result.before.total;
     result.changed = changes;
-    result.improved = better(score(result.after, 0, 0), score(result.before, 0, 0));
+    result.changedPlayers = contacts.size;
+    result.improved = better(score(result.after, 0, 0, 0), score(result.before, 0, 0, 0));
     result.rows = routes.map(route => ({
       player: route.player, village: route.village, crop: route.crop,
       shift: route.shift > 30 ? route.shift - 60 : route.shift,
@@ -1311,7 +1326,8 @@ let activeReport = null;
 let exportCapture = null;
 let activeView = 'players';
 let optimizerMode = 'lazy';
-const optimizerModeNames = { lazy: 'Lazy', light: 'Few changes', optimal: 'Optimal' };
+let optimizerChartView = 'current';
+const optimizerModeNames = { lazy: 'Lazy', light: 'Few players', optimal: 'Optimal' };
 let activeHour = null;
 let rallyPageSequence = 1;
 const rallyInputs = () => [...$('rallyPages').querySelectorAll('textarea')];
@@ -1351,17 +1367,35 @@ function optimizerTimes(starts, suggested = false) {
   return starts.map(start => `HH:${String(suggested ? start.suggested : start.minute).padStart(2, '0')}${start.trips > 1 ? ' (' + start.trips + 'x)' : ''}`).join(', ');
 }
 function optimizerShift(shift) {
-  return shift ? `${shift < 0 ? 'Earlier' : 'Later'} ${Math.abs(shift)} min` : 'Keep';
+  return shift ? `${shift > 0 ? '+' : ''}${shift} min` : 'No change';
 }
 function optimizerTableRows(target, plan, printed = false) {
-  for (const entry of plan.rows) {
+  const groups = new Map();
+  for (const entry of plan.rows.filter(row => row.shift)) {
+    const id = Feeding.key(entry.player);
+    if (!groups.has(id)) groups.set(id, { player: entry.player, entries: [] });
+    groups.get(id).entries.push(entry);
+  }
+  for (const group of [...groups.values()].sort((a, b) => a.player.localeCompare(b.player))) {
+    const heading = node('tr', undefined, 'optimizer-player');
+    heading.dataset.optimizerPlayer = group.player;
+    const title = cell(heading);
+    title.colSpan = 4;
+    title.append(node('strong', group.player), node('small', `${group.entries.length} ${group.entries.length === 1 ? 'village' : 'villages'}`));
+    target.append(heading);
+    for (const entry of group.entries) {
+      const row = node('tr');
+      row.dataset.player = group.player; row.dataset.village = entry.village;
+      cell(row, entry.village);
+      cell(row, optimizerTimes(entry.starts), printed ? 'time' : '');
+      cell(row, optimizerTimes(entry.starts, true), 'positive');
+      cell(row, optimizerShift(entry.shift), printed ? '' : 'optimizer-shift');
+      target.append(row);
+    }
+  }
+  if (!groups.size) {
     const row = node('tr');
-    row.dataset.player = entry.player; row.dataset.village = entry.village;
-    cell(row, entry.player).append(node('small', entry.village));
-    cell(row, fmt(entry.crop), printed ? 'num' : 'number');
-    cell(row, optimizerTimes(entry.starts), printed ? 'time' : '');
-    cell(row, optimizerTimes(entry.starts, true), entry.shift ? 'positive' : '');
-    cell(row, optimizerShift(entry.shift), printed ? '' : 'optimizer-shift ' + (entry.shift ? 'positive' : 'muted'));
+    cell(row, 'No changes needed.', 'empty').colSpan = 4;
     target.append(row);
   }
 }
@@ -1585,7 +1619,7 @@ function feedingReportHtml({ rally, market, report }) {
     for (const section of doc.querySelectorAll('[data-optimizer-section]')) section.remove();
   } else {
     get('reportOptimizerClock').textContent = clockLabel;
-    get('reportOptimizerSummary').textContent = `${optimizerModeNames[plan.mode]}${plan.changeLimit === null ? ' (best found, unrestricted)' : ` (up to ${plan.changeLimit} ${plan.changeLimit === 1 ? 'village' : 'villages'})`}: ${fmt(plan.total)} crop/h across ${plan.rows.length} villages; ${plan.changed} retimed. Peak five-minute arrivals: ${fmt(plan.before.peak5)} to ${fmt(plan.after.peak5)}. Longest gap: ${plan.before.gap} to ${plan.after.gap} minutes.`;
+    get('reportOptimizerSummary').textContent = `${optimizerModeNames[plan.mode]}${plan.playerLimit === null ? ' (best found, unrestricted)' : ` (up to ${plan.playerLimit} ${plan.playerLimit === 1 ? 'player' : 'players'})`}: ${plan.changedPlayers} players / ${plan.changed} villages to change. ${fmt(plan.total)} crop/h across ${plan.rows.length} villages. Peak / 5 min: ${fmt(plan.before.peak5)} to ${fmt(plan.after.peak5)}.`;
     optimizerTableRows(get('reportOptimizerRows'), plan, true);
     optimizerExcludedRows(get('reportOptimizerExcludedRows'), plan);
     get('reportOptimizerSkipped').hidden = !plan.excluded.length;
@@ -1622,6 +1656,10 @@ function clearResults() {
   $('exportStatus').textContent = '';
   $('exportStatus').hidden = true;
   activeHour = null;
+  optimizerChartView = 'current';
+  $('optimizerChart').dataset.view = 'current';
+  $('optimizerChartNow').setAttribute('aria-pressed', 'true');
+  $('optimizerChartAfter').setAttribute('aria-pressed', 'false');
   $('results').hidden = true;
   for (const id of ['playerRows', 'villageRows', 'feedingRows', 'warnings', 'arrivalHours', 'arrivalWarnings',
     'minutePlot', 'hourTicks', 'hourDeliveryRows', 'optimizerWarning', 'optimizerChart', 'optimizerRows', 'optimizerExcludedRows']) $(id).replaceChildren();
@@ -1803,62 +1841,74 @@ function showOptimizer() {
     optimizerExcludedRows($('optimizerExcludedRows'), plan);
     $('optimizerSkipped').hidden = !plan.excluded.length;
     if (plan.excluded.length) {
-      $('optimizerWarning').append(node('p', `${plan.excluded.length} sources need manual review and are excluded from this comparison.`));
+      $('optimizerWarning').append(node('p', `${plan.excluded.length} sources excluded. See below.`));
       $('optimizerWarning').hidden = false;
     }
     if (!plan.rows.length) {
-      $('optimizerMessage').textContent = 'No reliable hourly crop sources to schedule.';
+      $('optimizerMessage').textContent = 'No hourly routes to plan.';
       return;
     }
     for (const [mode, suffix] of [['lazy', 'Lazy'], ['light', 'Light'], ['optimal', 'Optimal']]) {
       const option = plans[mode];
       $(`optimizer${suffix}`).setAttribute('aria-pressed', String(mode === optimizerMode));
-      $(`optimizer${suffix}Estimate`).textContent = `${fmt(option.after.peak5)} peak / 5 min \u00b7 ${option.changed} ${option.changed === 1 ? 'village' : 'villages'} retimed`;
+      $(`optimizer${suffix}Estimate`).textContent = `${fmt(option.after.peak5)} peak / 5 min \u00b7 ${option.changedPlayers} ${option.changedPlayers === 1 ? 'player' : 'players'}, ${option.changed} ${option.changed === 1 ? 'village' : 'villages'}`;
     }
     $('optimizerModes').hidden = false;
     $('optimizerTotal').textContent = fmt(plan.total);
-    $('optimizerCoverage').textContent = `${plan.rows.length} of ${plan.rows.length + plan.excluded.length} crop sources`;
+    $('optimizerCoverage').textContent = `${plan.rows.length} / ${plan.rows.length + plan.excluded.length} sources`;
     $('optimizerPeak').textContent = fmt(plan.after.peak5);
     $('optimizerPeakBefore').textContent = `Before: ${fmt(plan.before.peak5)}`;
     $('optimizerGap').textContent = `${plan.after.gap} min`;
     $('optimizerGapBefore').textContent = `Before: ${plan.before.gap} min`;
-    $('optimizerChanged').textContent = `${plan.changed} / ${plan.rows.length}`;
+    $('optimizerChanged').textContent = fmt(plan.changedPlayers);
+    $('optimizerVillageChanges').textContent = `${plan.changed} ${plan.changed === 1 ? 'village' : 'villages'} to change`;
     $('optimizerMessage').textContent = !plan.improved
-      ? 'No smoother timing found without changing shipment sizes or frequency.'
+      ? 'No improvement found.'
       : plan.after.peak5 < plan.before.peak5
-        ? `Largest five-minute spike reduced by ${fmt((1 - plan.after.peak5 / plan.before.peak5) * 100)}%.`
-        : 'More evenly spaced arrivals. The largest shipments still limit the peak.';
+        ? `Peak reduced by ${fmt((1 - plan.after.peak5 / plan.before.peak5) * 100)}%.`
+        : 'Same peak, more evenly spaced.';
     const largest = Math.max(...plan.rows.flatMap(row => row.current.map(point => point.crop)));
     $('optimizerLimit').hidden = plan.after.peak5 !== largest;
-    $('optimizerLimit').textContent = `One ${fmt(largest)}-crop shipment sets the remaining peak. Smaller, more frequent sends would be needed to smooth it further.`;
-    const buckets = Array.from({ length: 12 }, (_, index) => {
-      const start = index * 5;
-      return {
-        start, before: plan.before.bins.slice(start, start + 5).reduce((a, b) => a + b, 0),
-        after: plan.after.bins.slice(start, start + 5).reduce((a, b) => a + b, 0)
-      };
-    });
-    const max = Math.max(...buckets.flatMap(bucket => [bucket.before, bucket.after]));
-    for (const bucket of buckets) {
-      const group = node('div', undefined, 'optimizer-bucket'), bars = node('div', undefined, 'optimizer-bars');
-      group.dataset.current = String(bucket.before); group.dataset.proposed = String(bucket.after);
-      group.setAttribute('role', 'img');
-      group.title = `Minutes ${String(bucket.start).padStart(2, '0')}\u2013${String(bucket.start + 4).padStart(2, '0')}: ${fmt(bucket.before)} current / ${fmt(bucket.after)} suggested crop`;
-      group.setAttribute('aria-label', group.title);
-      for (const value of [bucket.before, bucket.after]) {
-        const bar = node('span');
-        bar.style.height = `${100 * value / max}%`;
-        bar.hidden = !value;
-        bars.append(bar);
-      }
-      group.append(bars, node('small', String(bucket.start).padStart(2, '0')));
-      $('optimizerChart').append(group);
-    }
+    $('optimizerLimit').textContent = `Largest send: ${fmt(largest)} crop. Smaller sends are needed to lower the peak further.`;
+    renderOptimizerChart(plan);
     optimizerTableRows($('optimizerRows'), plan);
     $('optimizerResults').hidden = false;
   } catch (error) {
-    $('optimizerWarning').replaceChildren(node('p', `Cannot build a schedule: ${error.message}`));
+    $('optimizerWarning').replaceChildren(node('p', `Cannot plan: ${error.message}`));
     $('optimizerWarning').hidden = false;
+  }
+}
+function renderOptimizerChart(plan) {
+  const after = optimizerChartView === 'planned', label = after ? 'After changes' : 'Now';
+  $('optimizerChartNow').setAttribute('aria-pressed', String(!after));
+  $('optimizerChartAfter').setAttribute('aria-pressed', String(after));
+  $('optimizerChart').dataset.view = optimizerChartView;
+  $('optimizerChart').setAttribute('aria-label', `${label}: crop per five minutes`);
+  $('optimizerChart').replaceChildren();
+  const buckets = Array.from({ length: 12 }, (_, index) => {
+    const start = index * 5;
+    return {
+      start, before: plan.before.bins.slice(start, start + 5).reduce((a, b) => a + b, 0),
+      after: plan.after.bins.slice(start, start + 5).reduce((a, b) => a + b, 0)
+    };
+  });
+  const max = Math.max(...buckets.flatMap(bucket => [bucket.before, bucket.after]));
+  $('optimizerChart').dataset.scale = String(max);
+  for (const bucket of buckets) {
+    const group = node('div', undefined, 'optimizer-bucket'), bars = node('div', undefined, 'optimizer-bars');
+    group.dataset.current = String(bucket.before); group.dataset.proposed = String(bucket.after);
+    group.setAttribute('role', 'img');
+    group.title = `${label}, minutes ${String(bucket.start).padStart(2, '0')}\u2013${String(bucket.start + 4).padStart(2, '0')}: ${fmt(after ? bucket.after : bucket.before)} crop`;
+    group.setAttribute('aria-label', group.title);
+    for (const [index, value] of [bucket.before, bucket.after].entries()) {
+      const bar = node('span');
+      bar.dataset.crop = String(value);
+      bar.style.height = `${100 * value / max}%`;
+      bar.hidden = !value || Boolean(index) !== after;
+      bars.append(bar);
+    }
+    group.append(bars, node('small', String(bucket.start).padStart(2, '0')));
+    $('optimizerChart').append(group);
   }
 }
 function selectView(view) {
@@ -1881,7 +1931,7 @@ function selectView(view) {
     const clock = exportCapture.market.clock;
     $('supplyNote').textContent = `${clock ? (clock.zone || clock.kind + ' time') + ' \u00b7 ' : ''}${optimizerModeNames[optimizerMode]} hourly plan`;
     const plan = activeReport.optimizer;
-    $('playerCount').textContent = plan?.rows.length ? `${plan.rows.length} villages in plan` : '';
+    $('playerCount').textContent = plan?.rows.length ? `${plan.changedPlayers} ${plan.changedPlayers === 1 ? 'player' : 'players'} to contact` : '';
   } else if (arrivals) {
     const clock = activeReport.arrivals.clock;
     $('supplyNote').textContent = clock
@@ -2037,7 +2087,15 @@ $('optimizerTab').addEventListener('click', () => selectView('optimizer'));
 for (const [mode, suffix] of [['lazy', 'Lazy'], ['light', 'Light'], ['optimal', 'Optimal']]) {
   $(`optimizer${suffix}`).addEventListener('click', () => {
     optimizerMode = mode;
+    optimizerChartView = 'planned';
     selectView('optimizer');
+  });
+}
+for (const [id, view] of [['optimizerChartNow', 'current'], ['optimizerChartAfter', 'planned']]) {
+  $(id).addEventListener('click', () => {
+    if (!activeReport?.optimizer?.rows.length) return;
+    optimizerChartView = view;
+    renderOptimizerChart(activeReport.optimizer);
   });
 }
 $('arrivalHours').addEventListener('click', event => {

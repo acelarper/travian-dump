@@ -1,0 +1,1363 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://static.cloudflareinsights.com/beacon.min.js; style-src 'unsafe-inline'; connect-src https://raw.githubusercontent.com/acelarper/travian-dump/main/map.sql https://cloudflareinsights.com/cdn-cgi/rum; img-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Farm analyser</title>
+<style>
+:root{color-scheme:dark;--bg:#101215;--panel:#181b20;--field:#121519;--line:#30353d;--text:#e9edf0;--muted:#9ba3ae;--accent:#a9d8c8;--bad:#f29caa}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 "Segoe UI",system-ui,sans-serif}
+main{max-width:1220px;margin:auto;padding:36px 24px}
+header,.actions,.result-head{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header{margin-bottom:20px}
+h1{font-size:25px;font-weight:600;letter-spacing:-.6px;margin:0}
+p{margin:0}
+a{color:var(--muted)}
+.muted,header>span{color:var(--muted);font-size:12px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px}
+label{display:block;color:var(--muted);font-size:12px;margin-bottom:6px}
+textarea,input,select,button{font:inherit}
+textarea,input:not([type=checkbox]):not([type=range]),select{width:100%;min-width:0;background:var(--field);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:9px 10px}
+textarea{height:104px;resize:vertical;font:12px/1.4 ui-monospace,Consolas,monospace}
+button{border:0;border-radius:6px;padding:9px 18px;font-weight:600;cursor:pointer;background:var(--accent);color:#15271f}
+button:hover{filter:brightness(1.08)}
+button:disabled,fieldset:disabled{opacity:.55}
+button:disabled{cursor:wait}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+input[aria-invalid=true]{border-color:var(--bad)}
+.actions{margin-top:12px;justify-content:flex-start}
+#capture{overflow-wrap:anywhere}
+fieldset{min-width:0;border:0;padding:0;margin:20px 0 0}
+.controls{display:grid;grid-template-columns:minmax(0,2fr) minmax(160px,1fr) minmax(150px,1fr);gap:20px;align-items:start}
+.controls>div{min-width:0}
+.slider-label{display:flex;justify-content:space-between;align-items:center}
+output{color:var(--accent);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;margin:12px 0 5px;accent-color:var(--accent);cursor:pointer}
+#originInfo{min-height:18px;margin-top:5px}
+#listField{margin-bottom:16px;max-width:440px}
+#status{margin-top:12px;font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+#status[data-error=true]{color:var(--bad)}
+#results{margin-top:22px}
+.result-head{margin-bottom:12px}
+.check{display:flex;align-items:center;gap:6px;margin:0;cursor:pointer}
+input[type=checkbox]{accent-color:var(--accent)}
+.scroll{max-height:68vh;overflow:auto;border:1px solid var(--line);border-radius:8px}
+table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+th,td{text-align:right;border-bottom:1px solid var(--line);padding:10px 12px;white-space:nowrap}
+th{position:sticky;top:0;background:var(--panel);z-index:1}
+th button{background:none;color:var(--muted);font-size:11px;padding:0;white-space:nowrap}
+th[aria-sort=ascending] button,th[aria-sort=descending] button{color:var(--accent)}
+th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
+td:first-child{min-width:160px;max-width:280px;white-space:normal;overflow-wrap:anywhere}
+td strong{font-weight:500}
+.sub{display:block;margin-top:2px;font-size:11px}
+.troops{min-width:150px;max-width:220px;white-space:normal}
+.efficiency{color:var(--accent);font-weight:600}
+.efficiency .sub{font-weight:400;white-space:normal;max-width:155px}
+tbody tr:hover{background:#1c2226}
+tbody tr:last-child td{border-bottom:0}
+.empty{text-align:center!important;padding:24px;color:var(--muted)}
+.formula{margin-top:10px;font-size:11px;color:var(--muted)}
+footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:11px;margin-top:20px}
+@media(max-width:650px){main{padding:22px 14px}.panel{padding:15px}.controls{grid-template-columns:1fr 1fr;gap:14px}.origin-field{grid-column:1/-1}header{gap:4px}h1{font-size:23px}}
+@media(max-width:360px){.controls{grid-template-columns:1fr}.origin-field{grid-column:auto}}
+</style>
+</head>
+<body>
+<main>
+  <header><h1>Farm analyser</h1><span>TS12 &middot; x1</span></header>
+  <section id="settings" class="panel" aria-busy="false">
+    <label for="raw">GraphQL response</label>
+    <textarea id="raw" placeholder="Paste the farmList response" spellcheck="false" autocomplete="off"></textarea>
+    <div class="actions"><button id="analyse" type="button">Analyse</button><span id="capture" class="muted"></span></div>
+    <fieldset id="controls" disabled>
+      <div id="listField" hidden><label for="list">Farm list</label><select id="list"></select></div>
+      <div class="controls">
+        <div class="origin-field">
+          <label for="origin">Sending village</label>
+          <input id="origin" type="text" list="villageChoices" placeholder="Village, player or (x|y)" autocomplete="off" spellcheck="false" aria-describedby="originInfo">
+          <datalist id="villageChoices"></datalist>
+          <p id="originInfo" class="muted"></p>
+        </div>
+        <div>
+          <div class="slider-label"><label for="ts">Tournament Square</label><output id="tsValue" for="ts">0</output></div>
+          <input id="ts" type="range" min="0" max="20" step="1" value="0">
+        </div>
+        <div>
+          <label for="artefact">Speed artefact</label>
+          <select id="artefact"><option value="1">None</option><option value="1.5">Large &times;1.5</option><option value="2">Small / unique &times;2</option></select>
+        </div>
+      </div>
+    </fieldset>
+    <p id="status" role="status" aria-live="polite" hidden></p>
+  </section>
+  <section id="results" hidden>
+    <div class="result-head"><span id="summary" class="muted"></span><label class="check"><input id="activeOnly" type="checkbox">Active only</label></div>
+    <div class="scroll"><table>
+      <thead><tr>
+        <th aria-sort="none"><button type="button" data-sort="name">Farm<span></span></button></th>
+        <th aria-sort="none"><button type="button" data-sort="units">Troops / raid<span></span></button></th>
+        <th aria-sort="none"><button type="button" data-sort="distance">Distance<span></span></button></th>
+        <th aria-sort="none"><button type="button" data-sort="roundTrip">Round trip<span></span></button></th>
+        <th aria-sort="none"><button type="button" data-sort="raids">Raids<span></span></button></th>
+        <th aria-sort="none"><button type="button" data-sort="loot">Loot<span></span></button></th>
+        <th aria-sort="none"><button type="button" data-sort="average">Avg / raid<span></span></button></th>
+        <th aria-sort="descending"><button type="button" data-sort="efficiency">Res / unit-h<span></span></button></th>
+      </tr></thead>
+      <tbody id="farms"></tbody>
+    </table></div>
+    <p class="formula">Res / unit-h = loot &divide; raids &divide; units &divide; round-trip hours. Uses current send sizes; excludes upkeep and losses.</p>
+  </section>
+  <footer><span>Pasted data stays in this tab. <span id="mapInfo"></span></span></footer>
+</main>
+<script id="travian-core">'use strict';
+(() => {
+  const SERVER = 'https://ts12.x1.europe.travian.com';
+  const ALLIANCES = ['L!', 'L#', 'L*'];
+  const MAP_LIMIT = 40 * 1024 * 1024;
+  const SETUP_VERSION = 9;
+  const TRIBES = {
+    1: {name:'Romans', units:[['Legionnaire',6],['Praetorian',5],['Imperian',7],['Equites Legati',16],['Equites Imperatoris',14],['Equites Caesaris',10],['Battering Ram',4],['Fire Catapult',3],['Senator',4],['Settler',5]]},
+    2: {name:'Teutons', units:[['Clubswinger',7],['Spearman',7],['Axeman',6],['Scout',9],['Paladin',10],['Teutonic Knight',9],['Ram',4],['Catapult',3],['Chief',4],['Settler',5]]},
+    3: {name:'Gauls', units:[['Phalanx',7],['Swordsman',6],['Pathfinder',17],['Theutates Thunder',19],['Druidrider',16],['Haeduan',13],['Ram',4],['Trebuchet',3],['Chieftain',5],['Settler',5]]}
+  };
+  for (const tribe of Object.values(TRIBES)) {
+    tribe.units = tribe.units.map(([name, speed], index) => ({id:index + 1, name, speed}));
+  }
+  const DEFENCE_SLOTS = {
+    1:{infantry:[3,2],cavalry:[]},
+    2:{infantry:[2],cavalry:[5]},
+    3:{infantry:[1],cavalry:[5]}
+  };
+  const integer = (n, min, max, name) => {
+    if (!Number.isSafeInteger(n) || n < min || n > max) throw new Error(`${name} must be an integer from ${min} to ${max}.`);
+    return n;
+  };
+  function parseMapSql(text) {
+    if (typeof text !== 'string' || text.length > MAP_LIMIT) throw new Error('Map must be a text file smaller than 40 MB.');
+    let pos = 0;
+    const villages = [], ids = new Set(), tiles = new Set();
+    const fail = message => { throw new Error(`Invalid map.sql near character ${pos + 1}: ${message}. No data was replaced.`); };
+    const space = () => {
+      for (;;) {
+        while (pos < text.length && /\s/.test(text[pos])) pos++;
+        if (text.startsWith('--', pos) || text[pos] === '#') {
+          while (pos < text.length && text[pos] !== '\n') pos++;
+        } else if (text.startsWith('/*', pos)) {
+          const end = text.indexOf('*/', pos + 2);
+          if (end < 0) fail('unfinished comment');
+          pos = end + 2;
+        } else break;
+      }
+    };
+    const token = () => {
+      space();
+      if (text[pos] === "'") {
+        pos++;
+        let value = '';
+        while (pos < text.length) {
+          const ch = text[pos++];
+          if (ch === "'") {
+            if (text[pos] === "'") { value += "'"; pos++; }
+            else return value;
+          } else if (ch === '\\') {
+            if (pos >= text.length) fail('unfinished string escape');
+            const escaped = text[pos++];
+            const escapes = {'0':'\0', b:'\b', n:'\n', r:'\r', t:'\t', Z:'\x1a'};
+            value += Object.hasOwn(escapes, escaped) ? escapes[escaped] : escaped;
+          } else value += ch;
+        }
+        fail('unfinished quoted name');
+      }
+      const start = pos;
+      while (pos < text.length && !/[\s,)]/.test(text[pos])) pos++;
+      const value = text.slice(start, pos);
+      if (/^-?\d+$/.test(value)) {
+        const n = Number(value);
+        if (!Number.isSafeInteger(n)) fail('integer is out of range');
+        return n;
+      }
+      if (/^NULL$/i.test(value)) return null;
+      if (/^(TRUE|FALSE)$/i.test(value)) return value.toUpperCase() === 'TRUE';
+      fail('unsupported value');
+    };
+    const insert = /INSERT\s+INTO\s+(?:`x_world`|x_world)\s+VALUES\s*/iy;
+    space();
+    while (pos < text.length) {
+      insert.lastIndex = pos;
+      const match = insert.exec(text);
+      if (!match) fail('expected INSERT INTO x_world VALUES');
+      pos = insert.lastIndex;
+      for (;;) {
+        space();
+        if (text[pos++] !== '(') fail('expected a village row');
+        const row = [];
+        for (;;) {
+          row.push(token());
+          if (row.length > 40) fail('too many columns');
+          space();
+          const separator = text[pos++];
+          if (separator === ')') break;
+          if (separator !== ',') fail('expected comma or closing parenthesis');
+        }
+        if (row.length < 11) fail('at least 11 village columns are required');
+        const [tileId,x,y,tribe,did,name,uid,player,aid,alliance,population] = row;
+        integer(tileId,1,160801,'Map tile ID');
+        integer(x,-200,200,'Village X'); integer(y,-200,200,'Village Y');
+        integer(tribe,1,9,'Tribe'); integer(did,1,1e12,'Village ID');
+        integer(uid,0,1e12,'Player ID'); integer(aid,0,1e12,'Alliance ID');
+        integer(population,0,1e9,'Population');
+        if ([name,player,alliance].some(value => typeof value !== 'string')) fail('village, player and alliance names must be quoted');
+        if (!name || !player || [name,player,alliance].some(value => value.length > 1000)) fail('invalid name');
+        if (ids.has(did) || tiles.has(`${x}|${y}`)) fail('duplicate village ID or coordinates');
+        ids.add(did); tiles.add(`${x}|${y}`);
+        villages.push({tileId,x,y,tribe,did,name,uid,player,aid,alliance,population});
+        if (villages.length > 160801) fail('too many villages for TS12');
+        space();
+        if (text[pos] !== ',') break;
+        pos++;
+      }
+      if (text[pos++] !== ';') fail('expected semicolon');
+      space();
+    }
+    if (!villages.length) throw new Error('No villages found. Select the TS12 map.sql export, not an HTML login or error page.');
+    return villages;
+  }
+  function playersFromMap(villages) {
+    const players = new Map();
+    for (const village of villages) {
+      if (!ALLIANCES.includes(village.alliance) || !village.uid) continue;
+      if (!players.has(village.uid)) players.set(village.uid, {id:village.uid, name:village.player, alliances:new Set(), villages:[]});
+      const player = players.get(village.uid);
+      player.alliances.add(village.alliance);
+    }
+    for (const village of villages) {
+      const player = players.get(village.uid);
+      if (player) player.villages.push(village);
+    }
+    return [...players.values()].sort((a,b) => a.name.localeCompare(b.name,undefined,{numeric:true}));
+  }
+  function parseCsvTable(text,required) {
+    if (typeof text !== 'string' || text.length > MAP_LIMIT) throw new Error('CSV must be a text file smaller than 40 MB.');
+    text = text.replace(/^\uFEFF/,'');
+    const records = [];
+    let fields = [], field = '', quoted = false, closed = false;
+    const endField = () => { fields.push(field); field = ''; closed = false; };
+    const endRow = () => {
+      endField();
+      if (fields.some(value => value.trim())) records.push(fields);
+      fields = [];
+    };
+    for (let i=0;i<text.length;i++) {
+      const ch = text[i];
+      if (quoted) {
+        if (ch === '"') {
+          if (text[i+1] === '"') { field += '"'; i++; }
+          else { quoted = false; closed = true; }
+        } else field += ch;
+        continue;
+      }
+      if (closed && (ch === ' ' || ch === '\t')) continue;
+      if (closed && ![',','\r','\n'].includes(ch)) throw new Error(`Invalid CSV near character ${i+1}: unexpected text after a quote.`);
+      if (ch === '"') {
+        if (field) throw new Error(`Invalid CSV near character ${i+1}: unexpected quote.`);
+        quoted = true;
+      } else if (ch === ',') endField();
+      else if (ch === '\r' || ch === '\n') {
+        endRow();
+        if (ch === '\r' && text[i+1] === '\n') i++;
+      } else field += ch;
+    }
+    if (quoted) throw new Error('Invalid CSV: unfinished quoted field.');
+    if (field || closed || fields.length) endRow();
+    if (records.length < 2) throw new Error('CSV must contain a header and at least one village.');
+    const headers = records[0].map(value => value.trim().toLowerCase());
+    if (new Set(headers).size !== headers.length || headers.some(value => !value)) throw new Error('CSV contains empty or duplicate column names.');
+    const missing = required.filter(name => !headers.includes(name));
+    if (missing.length) throw new Error(`Missing CSV columns: ${missing.join(', ')}.`);
+    const columns = new Map(headers.map((name,index) => [name,index]));
+    return records.slice(1).map((record,index) => {
+      const row = index+2;
+      if (record.length !== headers.length) throw new Error(`CSV row ${row}: expected ${headers.length} columns, found ${record.length}.`);
+      return {row,cell:name => columns.has(name) ? record[columns.get(name)].trim() : ''};
+    });
+  }
+  function parseTravcoCsv(text) {
+    const required = ['travian_account','village_name','x','y','ts_percentage','troop_count1','troop_count2','troop_count3','troop_count5'];
+    const seen = new Set();
+    return parseCsvTable(text,required).map(({row,cell}) => {
+      const number = (name,min,max) => {
+        const value = cell(name);
+        if (!/^[+-]?\d+$/.test(value)) throw new Error(`CSV row ${row}: ${name} must be a whole number.`);
+        return integer(Number(value),min,max,`CSV row ${row}: ${name}`);
+      };
+      const player = cell('travian_account'), name = cell('village_name');
+      if (!player || !name || player.length > 200 || name.length > 200) throw new Error(`CSV row ${row}: invalid player or village name.`);
+      const x = number('x',-200,200), y = number('y',-200,200);
+      const key = `${x}|${y}`;
+      if (seen.has(key)) throw new Error(`CSV row ${row}: duplicate village at (${key}).`);
+      seen.add(key);
+      const tsPercentage = number('ts_percentage',100,500);
+      if ((tsPercentage-100)%20) throw new Error(`CSV row ${row}: TS percentage must be 100, 120, ... 500.`);
+      const counts = {};
+      for (const slot of [1,2,3,5]) counts[slot] = number(`troop_count${slot}`,0,1e9);
+      return {row,player,name,x,y,ts:(tsPercentage-100)/20,tsPercentage,counts};
+    });
+  }
+  const accountKey = name => name.normalize('NFC').toLocaleLowerCase();
+  function qualifyingDefenders(counts,tribe) {
+    const troops = [], slots = DEFENCE_SLOTS[tribe];
+    if (!slots) return troops;
+    for (const [category,minimum] of [['infantry',1000],['cavalry',500]]) {
+      const total = slots[category].reduce((sum,id) => sum+counts[id],0);
+      if (total < minimum) continue;
+      for (const id of slots[category]) {
+        if (counts[id]) troops.push({...TRIBES[tribe].units[id-1],count:counts[id]});
+      }
+    }
+    return troops;
+  }
+  function makeLeaderRoster(rows,villages) {
+    const byCoordinates = new Map(villages.map(v => [`${v.x}|${v.y}`,v]));
+    const accounts = new Map();
+    for (const village of villages) {
+      const key = accountKey(village.player), previous = accounts.get(key);
+      if (!accounts.has(key)) accounts.set(key,village);
+      else if (previous && (previous.uid !== village.uid || previous.tribe !== village.tribe)) accounts.set(key,null);
+    }
+    const candidates = [], warnings = [];
+    for (const row of rows) {
+      const origin = byCoordinates.get(`${row.x}|${row.y}`);
+      const description = `CSV row ${row.row}, ${row.player} / ${row.name} ${coordText(row)}`;
+      if (!origin) { warnings.push(`${description}: missing from map.sql; skipped.`); continue; }
+      const sameOwner = accountKey(origin.player) === accountKey(row.player);
+      const account = sameOwner ? origin : accounts.get(accountKey(row.player));
+      const tribe = account ? account.tribe : origin.tribe;
+      if (!sameOwner) warnings.push(`${description}: owner differs from map.sql; verify the CSV/map match.${!account ? ' Player link unavailable; tribe taken from the coordinates.' : ''}`);
+      const slots = DEFENCE_SLOTS[tribe];
+      if (!slots) { warnings.push(`${description}: unsupported tribe ${tribe}; skipped.`); continue; }
+      const troops = qualifyingDefenders(row.counts,tribe);
+      if (troops.length) candidates.push({origin:{...origin,tribe,uid:account ? account.uid : null,aid:account ? account.aid : 0,name:row.name,player:row.player,mapOwnerMismatch:!sameOwner},ts:row.ts,
+        tsPercentage:row.tsPercentage,troops,total:troops.reduce((sum,troop) => sum+troop.count,0)});
+    }
+    candidates.sort((a,b) => b.total-a.total || a.origin.player.localeCompare(b.origin.player) || a.origin.did-b.origin.did);
+    return {candidates,warnings,rowCount:rows.length};
+  }
+  function parseTravcoVillageOverview(input) {
+    if (typeof input !== 'string' || input.length > 1024*1024) throw new Error('Village overview must be text smaller than 1 MB.');
+    const lines = input.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').replace(/\u2212/g,'-').split('\n');
+    const start = lines.findIndex(line => /^\s*Village overview\s+\d+\s*$/i.test(line));
+    if (start < 0) throw new Error('Paste the Village overview heading, village rows and Total troops row.');
+    const reportedCount = integer(Number(lines[start].match(/\d+\s*$/)[0]),1,1000,'Overview village count');
+    const totalAt = lines.findIndex((line,index) => index > start && /^\s*Total troops(?:\t|$)/i.test(line));
+    if (totalAt < 0) throw new Error('The Total troops row is missing. Copy the complete Village overview.');
+    const rowPattern = /^\s*(.+?)\s*\[\s*([+-]?\d+)\s*\/\s*([+-]?\d+)\s*\](.*)$/;
+    const anchors = [];
+    for (let index=start+1;index<totalAt;index++) {
+      const match = rowPattern.exec(lines[index]);
+      if (match) anchors.push({index,match});
+    }
+    if (!anchors.length || anchors.length > reportedCount) throw new Error('Village rows do not match the overview heading.');
+    const number = (raw,name) => {
+      const value = callTroops(raw).troopsNeeded;
+      if (value === null) throw new Error(`${name} is missing.`);
+      return integer(value,0,1e12,name);
+    };
+    const cells = value => value.split(/[\t\n]/).map(cell => cell.trim()).filter(Boolean);
+    const seen = new Set(), rows = anchors.map(({index,match},position) => {
+      const name = match[1].trim(), x = integer(Number(match[2]),-200,200,'Village X'), y = integer(Number(match[3]),-200,200,'Village Y');
+      if (!name || name.length > 200) throw new Error('Invalid overview village name.');
+      const key = `${x}|${y}`;
+      if (seen.has(key)) throw new Error(`Duplicate overview village ${coordText({x,y})}.`);
+      seen.add(key);
+      const values = cells([match[4],...lines.slice(index+1,anchors[position+1]?.index ?? totalAt)].join('\n'));
+      if (values.length !== 13) throw new Error(`${name}: expected 9 unit counts, 3 totals and TS. Copy the complete table without changing its columns.`);
+      const numbers = values.map((value,column) => number(value,`${name}, column ${column+1}`));
+      return {row:position+1,name,x,y,ts:integer(numbers[12],0,20,`${name} TS`),
+        counts:Object.fromEntries(numbers.slice(0,9).map((count,slot) => [slot+1,count])),totals:numbers.slice(9,12)};
+    });
+    const totals = cells([lines[totalAt].replace(/^\s*Total troops/i,''),...lines.slice(totalAt+1)].join('\n'));
+    if (totals.length < 12) throw new Error('The Total troops row is incomplete.');
+    const expected = totals.slice(0,12).map((value,index) => number(value,`Total troops, column ${index+1}`));
+    for (let column=0;column<12;column++) {
+      const actual = rows.reduce((sum,row) => sum+(column < 9 ? row.counts[column+1] : row.totals[column-9]),0);
+      if (actual > expected[column] || rows.length === reportedCount && actual !== expected[column]) {
+        throw new Error('Village counts disagree with Total troops. Copy one complete, current overview.');
+      }
+    }
+    const userAt = lines.findIndex((line,index) => index < start && line.trim() === 'user_img');
+    const accountHint = userAt < 0 ? '' : lines.slice(userAt+1,start).find(line => line.trim())?.trim() || '';
+    return {rows,reportedCount,accountHint};
+  }
+  function restoreVillageOverview(input,villages,previousProfiles = []) {
+    if (!villages.length) throw new Error('Load the current map.sql before importing troops.');
+    const overview = parseTravcoVillageOverview(input), byPoint = new Map(villages.map(village => [`${village.x}|${village.y}`,village])), warnings = [];
+    const located = overview.rows.flatMap(row => {
+      const village = byPoint.get(`${row.x}|${row.y}`);
+      if (!village) { warnings.push(`${row.name} ${coordText(row)} is missing from map.sql; skipped. Update the map to include it.`); return []; }
+      return [{row,village}];
+    });
+    if (!located.length) throw new Error('None of these villages are in map.sql. Update the map before importing.');
+    const players = playersFromMap(villages), hinted = players.filter(player => accountKey(player.name) === accountKey(overview.accountHint));
+    if (hinted.length > 1) throw new Error('The overview account name is ambiguous in map.sql.');
+    const owners = new Set(located.map(({village}) => village.uid));
+    const playerId = hinted[0]?.id ?? (owners.size === 1 ? located[0].village.uid : null);
+    if (playerId === null) throw new Error('These villages have different owners in map.sql and the overview account could not be identified.');
+    const player = players.find(value => value.id === playerId);
+    if (!player) throw new Error('The overview account is not in L!, L# or L* in this map.');
+    const matched = located.filter(({row,village}) => {
+      if (village.uid === playerId) return true;
+      warnings.push(`${row.name} ${coordText(row)} belongs to ${village.player} in map.sql; skipped. Verify the map is current.`);
+      return false;
+    });
+    if (!matched.length) throw new Error('None of the listed villages belong to the overview account in map.sql. Verify the account and map.');
+    for (const {row,village} of matched) if (!Object.hasOwn(TRIBES,village.tribe)) throw new Error(`${row.name}: tribe ${village.tribe} is not supported.`);
+    const previous = previousProfiles.find(profile => profile.playerId === playerId), profile = makeProfile(player);
+    if (previous) {
+      profile.villages = profile.villages.map(config => {
+        const saved = previous.villages.find(value => value.did === config.did);
+        return saved ? {...saved,defenders:[...saved.defenders],escorts:[...saved.escorts]} : config;
+      });
+      profile.hero = {...previous.hero,standards:[...previous.hero.standards],boots:[...previous.hero.boots]};
+      profile.speedArtefacts = {account:previous.speedArtefacts.account,villages:[...previous.speedArtefacts.villages]};
+    }
+    for (const {row,village} of matched) {
+      const config = profile.villages.find(value => value.did === village.did);
+      const troops = qualifyingDefenders(row.counts,village.tribe);
+      Object.assign(config,{enabled:troops.length > 0,ts:row.ts,defenders:troops.map(troop => troop.id),
+        escorts:TRIBES[village.tribe].units.filter(unit => row.counts[unit.id] > 0).map(unit => unit.id)});
+      if (accountKey(row.name) !== accountKey(village.name)) warnings.push(`${coordText(row)}: overview name differs; using ${village.name} from map.sql.`);
+    }
+    if (overview.accountHint && accountKey(overview.accountHint) !== accountKey(player.name)) warnings.push('Travco profile name differs from the game account; account identified by village ownership.');
+    const unlisted = profile.villages.length-matched.length;
+    if (overview.rows.length < overview.reportedCount) warnings.push(`Partial overview: ${overview.rows.length}/${overview.reportedCount} villages.`);
+    if (unlisted) warnings.push(`${unlisted} villages were not listed; their setup was kept.`);
+    return {profile:validateProfile(profile,villages),playerName:player.name,rowCount:overview.rows.length,imported:matched.length,
+      anvils:matched.filter(({village}) => profile.villages.find(config => config.did === village.did).enabled).length,warnings};
+  }
+  function parseCoordinates(value) {
+    const normalized = value.trim().replace(/\u2212/g,'-');
+    const bare = normalized.startsWith('(') && normalized.endsWith(')') ? normalized.slice(1,-1) : normalized;
+    const match = /^([+-]?\d+)(?:\s*[|,]\s*|\s+)([+-]?\d+)$/.exec(bare.trim());
+    if (!match) throw new Error('Enter target coordinates as (x|y), x,y or x y.');
+    return {x:integer(Number(match[1]),-200,200,'Target X'), y:integer(Number(match[2]),-200,200,'Target Y')};
+  }
+  const fold = text => text.normalize('NFKD').replace(/\p{M}/gu,'').toLocaleLowerCase().trim();
+  const isCoordinateQuery = text => /^[+\-\d|,()\s]+$/.test(text) && /[|,\s]/.test(text);
+  const targetLabel = village => `${village.player} / ${village.name} (${village.x}|${village.y})`;
+  function createTargetIndex(villages) {
+    return villages.map(village => ({village,name:fold(village.name),player:fold(village.player),
+      label:fold(targetLabel(village)),alliance:fold(village.alliance),coords:`${village.x}|${village.y}`}));
+  }
+  function searchTargets(index,query,limit = 12) {
+    const text = fold(query).replace(/\u2212/g,'-');
+    if (!text) return {matches:[],count:0};
+    const tokens = text.split(/\s+/);
+    const coordinateSearch = isCoordinateQuery(text);
+    let coordinates = text.replace(/[()]/g,'').trim().replace(/\s*[|,]\s*|\s+/g,'|').replace(/(^|\|)\+/g,'$1');
+    const parts = coordinates.split('|');
+    if (parts.length === 2 && parts.every(p => /^-?\d+$/.test(p))) coordinates = parts.map(Number).join('|');
+    const matches = [];
+    for (const entry of index) {
+      if (coordinateSearch ? !entry.coords.startsWith(coordinates) : !tokens.every(token => entry.label.includes(token) || entry.alliance.includes(token))) continue;
+      const score = entry.coords === coordinates ? 0 : entry.name === text || entry.player === text ? 1
+        : entry.name.startsWith(text) || entry.player.startsWith(text) ? 2 : 3;
+      matches.push({entry,score});
+    }
+    matches.sort((a,b) => a.score-b.score || a.entry.player.localeCompare(b.entry.player)
+      || a.entry.name.localeCompare(b.entry.name,undefined,{numeric:true}) || a.entry.village.did-b.entry.village.did);
+    return {matches:matches.slice(0,limit).map(match => match.entry.village),count:matches.length};
+  }
+  function resolveTarget(index,query) {
+    const text = query.trim().replace(/\u2212/g,'-');
+    if (isCoordinateQuery(text)) return parseCoordinates(text);
+    const normalized = fold(text);
+    const matches = index.filter(entry => entry.name === normalized || entry.player === normalized || entry.label === normalized);
+    if (matches.length !== 1) throw new Error(matches.length ? 'Choose a village from the target suggestions.' : 'Select a target village or enter (x|y).');
+    const {x,y} = matches[0].village;
+    return {x,y};
+  }
+  function normalizeClockTime(value) {
+    let text = value.trim();
+    if (/[^\d\s:.,+\-\u2212]/.test(text)) {
+      const candidates = text.match(/(?:[+\-\u2212]\s*)?[.,]?\d[\d:.,]*/g) || [];
+      if (candidates.length !== 1) throw new Error('Enter one attack time, such as 13:10:01.');
+      text = candidates[0];
+    }
+    const match = /^(\d+)(?::([0-5]?\d)(?::([0-5]?\d)(?:\.(\d{1,3}))?)?)?$/.exec(text);
+    if (!match) throw new Error('Use H, H:MM or H:MM:SS. Minutes and seconds must be 00-59.');
+    const hour = integer(Number(match[1]),0,23,'Attack hour');
+    const clock = [hour,Number(match[2] || 0),Number(match[3] || 0)].map(n => String(n).padStart(2,'0')).join(':');
+    const fraction = (match[4] || '').padEnd(3,'0');
+    return clock + (Number(fraction) ? '.'+fraction : '');
+  }
+  function parseUTC(value, name = 'UTC time') {
+    const match = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?$/.exec(value);
+    if (!match) throw new Error(`${name}: enter a full UTC date and time.`);
+    const [,year,month,day,hour,minute,seconds = '0',fraction = ''] = match;
+    const parts = [year,month,day,hour,minute,seconds].map(Number);
+    if (parts[0] < 1000 || parts[0] > 9999) throw new Error(`${name}: invalid year.`);
+    const ms = Date.UTC(parts[0],parts[1]-1,parts[2],parts[3],parts[4],parts[5]);
+    const date = new Date(ms);
+    const actual = [date.getUTCFullYear(),date.getUTCMonth()+1,date.getUTCDate(),date.getUTCHours(),date.getUTCMinutes(),date.getUTCSeconds()];
+    if (parts.some((part,index) => part !== actual[index])) throw new Error(`${name}: invalid calendar date or time.`);
+    return ms + Number(fraction.padEnd(3,'0'));
+  }
+  const isoTime = ms => new Date(ms).toISOString().replace(/\.000Z$/,'').replace(/Z$/,'');
+  const formatUTC = ms => isoTime(ms).replace('T',' ') + ' UTC';
+  const formatClock = ms => isoTime(ms).slice(11);
+  const dayFormatter = new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'});
+  const formatDay = ms => dayFormatter.format(new Date(ms));
+  const coordText = village => `(${village.x}|${village.y})`;
+  function travcoCallTimestamp(day,month,year,time,sourceMs,offsetMinutes = 0) {
+    day = integer(Number(day),1,31,'Call day'); month = integer(Number(month),1,12,'Call month');
+    const timestamp = y => parseUTC(`${y}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}T${time}`,'Call time')-offsetMinutes*60000;
+    if (year) {
+      if (!/^\d{4}$/.test(year)) throw new Error('Use a four-digit year, or omit the year.');
+      return integer(timestamp(year),0,253402300799999,'Call time');
+    }
+    if (sourceMs === null) throw new Error('Include the Travco page clock so the year is known, or use deadlines with a four-digit year.');
+    const currentYear = new Date(sourceMs).getUTCFullYear();
+    const candidates = [currentYear,currentYear-1,currentYear+1]
+      .filter(y => y >= 1970 && y <= 9999 && day <= new Date(Date.UTC(y,month,0)).getUTCDate())
+      .map(timestamp).filter(ms => ms >= 0 && ms <= 253402300799999)
+      .sort((a,b) => Math.abs(a-sourceMs)-Math.abs(b-sourceMs) || a-b);
+    if (!candidates.length) throw new Error('Invalid call calendar date.');
+    return candidates[0];
+  }
+  const troopToken = value => /^(?:[+\-\u2212]?\d[\d,. \u00a0\u202f]*(?:\s*\(\s*filled\s*\))?|\(?filled\)?|[-?]|unknown)$/i.test((value || '').trim());
+  function callTroops(needed = '',missing = '') {
+    const number = (raw,negative,name) => {
+      const value = raw.trim().replace(/\u2212/g,'-').replace(/[\u00a0\u202f]/g,' ');
+      if (!value || /^(?:[-?]|unknown)$/i.test(value)) return null;
+      if (value.length > 100 || !/^[+-]?(?:\d+|\d{1,3}(?:,\d{3})+|\d{1,3}(?:\.\d{3})+|\d{1,3}(?: \d{3})+)$/.test(value)) throw new Error(`Invalid ${name}.`);
+      return integer(Number(value.replace(/[ ,.]/g,'')),negative ? -1e12 : 0,1e12,name);
+    };
+    const marked = /^\(?filled\)?$/i.test(missing.trim()) || /\(\s*filled\s*\)\s*$/i.test(missing);
+    const rawMissing = missing.replace(/\(\s*filled\s*\)\s*$/i,'').replace(/^filled$/i,'').trim();
+    const troopsNeeded = number(needed,false,'troops needed'), troopsMissing = number(rawMissing,true,'troops missing');
+    if (marked && troopsMissing !== null && troopsMissing > 0) throw new Error('Filled status conflicts with a positive missing-troop count.');
+    return {troopsNeeded,troopsMissing,filled:marked || troopsMissing !== null && troopsMissing <= 0};
+  }
+  class DefenceCallConflict extends Error {}
+  function addDefenceCall(calls,call) {
+    const previous = calls.get(call.key);
+    if (!previous) { calls.set(call.key,call); return; }
+    const conflict = ['troopsNeeded','troopsMissing'].some(key => previous[key] !== null && call[key] !== null && previous[key] !== call[key]);
+    const troopsNeeded = previous.troopsNeeded ?? call.troopsNeeded, troopsMissing = previous.troopsMissing ?? call.troopsMissing;
+    const filled = previous.filled || call.filled;
+    if (conflict || filled && troopsMissing !== null && troopsMissing > 0) throw new DefenceCallConflict(`Conflicting troop requirements for duplicate call ${coordText(call)}. Paste one current snapshot.`);
+    calls.set(call.key,{...previous,troopsNeeded,troopsMissing,filled});
+  }
+  const compareDefenceCalls = (a,b) => Number(a.filled)-Number(b.filled) || a.deadlineMs-b.deadlineMs || a.key.localeCompare(b.key);
+  function parseDiscordDefenceCalls(text,referenceMs) {
+    integer(referenceMs,0,253402300799999,'Current UTC time');
+    const clean = text.replace(/\*\*|__|`/g,'').replace(/\u2212/g,'-').replace(/[^\S\n]+/g,' ')
+      .replace(/^[> ]+/gm,'').replace(/ *\n */g,'\n').replace(/\n{2,}/g,'\n');
+    const coordinates = /(?:^|\b(?:Defender )?Village[: *_]*\n?)[ *_]*\(? ?([+-]?\d{1,4}) ?[/|,] ?([+-]?\d{1,4}) ?\)?(?![\d/|,])(?=$|[\s:*_\u2013\u2014-])/gim;
+    const impact = /\b(\d{1,2}):(\d{2})(?::(\d{2}(?:\.\d{1,3})?))?(?:[ \n]*,[ \n]*|[ \n]+)(\d{1,2})\.(\d{1,2})(?:\.(\d{1,4}))?\.?(?![\d.])/g;
+    const blocks = clean.split(/\bNew\s+defen[sc]e\s+call\b/i,1002);
+    if (blocks.length > 1001) throw new Error('At most 1,000 calls can be pasted at once.');
+    if (blocks.length > 1 && blocks[0].search(coordinates) < 0 && blocks[0].search(impact) < 0
+      && !/^(?:Village|Impact time)\b/im.test(blocks[0])) blocks.shift();
+    if (blocks.length > 1000) throw new Error('At most 1,000 calls can be pasted at once.');
+    const oneMatch = (value,pattern,name) => {
+      const matches = value.matchAll(pattern), first = matches.next();
+      if (first.done) throw new Error(`Missing ${name}.`);
+      if (!matches.next().done) throw new Error(`More than one ${name}; keep each call's New defense call heading.`);
+      return first.value;
+    };
+    const calls = new Map(), warnings = [];
+    let rows = 0;
+    for (const [index,block] of blocks.entries()) {
+      try {
+        const footer = /^(?:Troops needed|Troops missing|Send troops|Defen[sc]e calls|Confirm troops sent|Note)\b/im.exec(block);
+        const body = footer ? block.slice(0,footer.index) : block;
+        const location = oneMatch(body,coordinates,'village coordinates');
+        const match = oneMatch(body,impact,'impact date/time');
+        if (/[\d:+-]/.test(body[match.index-1] || '')) throw new Error('Invalid impact time.');
+        const point = parseCoordinates(`${location[1]}|${location[2]}`);
+        const time = normalizeClockTime(`${match[1]}:${match[2]}:${match[3] || '00'}`);
+        const suffix = body.slice(match.index+match[0].length).trimStart()
+          .replace(/^[-\u2013\u2014] *(?=[A-Za-z])/,'');
+        let offset = 0;
+        if (/^(?:UTC|GMT|Z\b|[+-]\d)/i.test(suffix)) {
+          const zone = /^(?:(?:UTC|GMT)\s*)?([+-])\s*(\d{1,2})(?::?(\d{2}))?(?=$|[\s*_),;])/i.exec(suffix);
+          const zero = /^(?:UTC|GMT|Z)(?=$|[\s*_),;])/i.exec(suffix);
+          if (zone) {
+            const hours = integer(Number(zone[2]),0,14,'UTC offset hour'), minutes = integer(Number(zone[3] || 0),0,59,'UTC offset minute');
+            if (hours === 14 && minutes) throw new Error('UTC offset exceeds 14 hours.');
+            offset = (hours*60+minutes)*(zone[1] === '-' ? -1 : 1);
+          } else if (!zero || /^[+-]/.test(suffix.slice(zero[0].length).trimStart())
+            || /^[\d:]/.test(suffix.slice(zero[0].length).split('\n')[0].trim())) {
+            throw new Error('Invalid UTC offset.');
+          }
+        } else if (/^(?:CET|CEST|EET|EEST|BST|PST|PDT|EST|EDT|CST|CDT|MSK)\b/i.test(suffix)) {
+          throw new Error('Use UTC or an explicit UTC offset.');
+        }
+        const deadlineMs = travcoCallTimestamp(match[4],match[5],match[6],time,referenceMs,offset);
+        const end = location.index+location[0].length;
+        const nameEnd = match.index >= end ? match.index : body.length;
+        const villageName = body.slice(end,nameEnd).split('\n')[0].split(/\bImpact\s+time\b/i)[0]
+          .replace(/^[ :\-\u2013\u2014]+/,'').trim().replace(/^\*(.*)\*$/,'$1').replace(/^_(.*)_$/,'$1');
+        if (villageName.length > 200) throw new Error('Village name is too long.');
+        const requirementBlock = block.split(/^Note\b/im)[0];
+        const requirement = name => {
+          const field = new RegExp('^Troops '+name+'[ :]*(?:\\n([^\\n]*)|([^\\n]+))$','im').exec(requirementBlock);
+          const value = (field?.[1] || field?.[2] || '').trim();
+          return troopToken(value) ? value : '';
+        };
+        const troops = callTroops(requirement('needed'),requirement('missing'));
+        const key = `impact:${point.x}|${point.y}@${deadlineMs}`;
+        // The Discord footer can name the caller, not the village owner.
+        addDefenceCall(calls,{key,player:'',alliance:'',villageName,...point,deadlineMs,isImpact:true,...troops});
+        rows++;
+      } catch (error) {
+        if (error instanceof DefenceCallConflict) throw error;
+        warnings.push(`Call ${index+1}: ${error.message}`);
+      }
+    }
+    if (!calls.size) throw new Error(warnings[0] || 'Include village coordinates and an impact date/time.');
+    return {calls:[...calls.values()].sort(compareDefenceCalls),
+      rows,duplicates:rows-calls.size,reportedCount:null,sourceMs:null,warnings};
+  }
+  function parseTravcoDefenceCalls(input,referenceMs = Date.now()) {
+    if (typeof input !== 'string' || input.length > MAP_LIMIT) throw new Error('Travco text must be smaller than 40 MB.');
+    const text = input.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').replace(/\u00a0/g,' ')
+      .replace(/[\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\uFEFF]/g,'');
+    const section = /^[ \t]*Defen[sc]e[ \t]+calls(?:[ \t]*\(?(\d+)\)?)?[ \t]*$/im.exec(text);
+    const pageHeadings = /Defender\s+alliance\s+Defender\s+village\b/i.test(text);
+    if (!pageHeadings && (section?.[1] === undefined || /\bNew\s+defen[sc]e\s+call\b|\bImpact\s+time\b/i.test(text))) {
+      return parseDiscordDefenceCalls(text,referenceMs);
+    }
+    if (!section) throw new Error('Paste the Travco Defense calls page, including its table headings.');
+    const reportedCount = section[1] === undefined ? null : integer(Number(section[1]),0,100000,'Reported call count');
+    const pad = value => String(value).padStart(2,'0');
+    const clock = (hour,minute,second,meridian) => {
+      let h = Number(hour);
+      if (meridian) h = integer(h,1,12,'Clock hour')%12+(meridian.toLowerCase() === 'p' ? 12 : 0);
+      return normalizeClockTime(`${pad(h)}:${minute}:${second || '00'}`);
+    };
+    let sourceMs = null;
+    for (const line of text.slice(0,section.index).split('\n')) {
+      if (line.trim().length > 100) continue;
+      const us = /^\s*(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(?:([ap])\.?\s*m\.?)?\s*(?:UTC)?\s*$/i.exec(line);
+      const iso = /^\s*(\d{4}-\d{2}-\d{2})[ T](\d{1,2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?)\s*(?:Z|UTC)?\s*$/i.exec(line);
+      if (us) sourceMs = parseUTC(`${us[3]}-${pad(us[1])}-${pad(us[2])}T${clock(us[4],us[5],us[6],us[7])}`,'Travco page clock');
+      else if (iso) sourceMs = parseUTC(`${iso[1]}T${normalizeClockTime(iso[2])}`,'Travco page clock');
+    }
+    if (sourceMs !== null) integer(sourceMs,0,253402300799999,'Travco page clock');
+    let body = text.slice(section.index+section[0].length);
+    const footer = /^[ \t]*results on page[ \t]*:/im.exec(body);
+    if (footer) body = body.slice(0,footer.index);
+    const header = /Defender\s+Defender\s+alliance\s+Defender\s+village\s+Send\s+defen[sc]e\s+before\b/i.exec(body);
+    if (!header) {
+      if (reportedCount === 0) return {calls:[],rows:0,duplicates:0,reportedCount,sourceMs};
+      throw new Error('The Defender / Defender village / Send defense before headings are missing.');
+    }
+    const deadline = value => {
+      if (value.trim().length > 100) throw new Error('Invalid call deadline text.');
+      const match = /^(\d{1,2}):(\d{2})(?::(\d{2}(?:\.\d{1,3})?))?\s*(?:([ap])\.?\s*m\.?)?\s*,\s*(\d{1,2})\.(\d{1,2})\.(?:(\d{4})\.?)?\s*(?:UTC|Z)?$/i.exec(value.trim());
+      if (!match) throw new Error('Use a Travco deadline such as 09:53:33, 09.11.');
+      const time = clock(match[1],match[2],match[3],match[4]);
+      return travcoCallTimestamp(match[5],match[6],match[7],time,sourceMs);
+    };
+    const coordinate = /^\(?\s*[+\-\u2212]?\d+\s*[/|,]\s*[+\-\u2212]?\d+\s*\)?$/;
+    const startsTime = /^\d{1,2}:\d{2}/;
+    const dateOnly = /^\d{1,2}\.\d{1,2}\.(?:\d{4}\.?)?\s*(?:UTC|Z)?$/i;
+    const calls = new Map();
+    let rows = 0;
+    const add = (name,alliance,coords,time,row,needed = '',missing = '') => {
+      try {
+        const player = name.replace(/^tribe icon\s*/i,'').trim();
+        if (!player || player.length > 200 || alliance.length > 200) throw new Error('Invalid defender name or alliance.');
+        const point = parseCoordinates(coords.replace(/\//g,'|')), deadlineMs = deadline(time);
+        const key = `${point.x}|${point.y}@${deadlineMs}`;
+        addDefenceCall(calls,{key,player,alliance,...point,deadlineMs,...callTroops(needed,missing)});
+        rows++;
+        if (rows > 1000) throw new Error('At most 1,000 calls can be pasted at once.');
+      } catch (error) { throw new Error(`Call row ${row}: ${error.message}`); }
+    };
+    const lines = body.split('\n');
+    const headerLine = lines.findIndex(line => /Defender\s+village/i.test(line) && /Send\s+defen[sc]e\s+before/i.test(line));
+    const columns = headerLine < 0 ? [] : lines[headerLine].split('\t').map(cell => cell.trim().toLowerCase().replace(/\s+/g,' '));
+    const playerColumn = columns.indexOf('defender'), allianceColumn = columns.indexOf('defender alliance');
+    const coordinateColumn = columns.indexOf('defender village'), timeColumn = columns.findIndex(cell => /^send defen[sc]e before$/.test(cell));
+    const neededColumn = columns.indexOf('troops needed'), missingColumn = columns.indexOf('troops missing');
+    if ([playerColumn,allianceColumn,coordinateColumn,timeColumn].every(index => index >= 0)) {
+      for (let i=headerLine+1;i<lines.length;i++) {
+        const cells = lines[i].split('\t').map(cell => cell.trim());
+        const name = cells[playerColumn] || '', coords = cells[coordinateColumn] || '';
+        let time = cells[timeColumn] || '';
+        if (name.toLowerCase() === 'tribe icon') continue;
+        if (!coordinate.test(coords) && !startsTime.test(time) && !/^tribe icon\s+\S/i.test(name)) continue;
+        const row = i+1, next = (lines[i+1] || '').split('\t').map(cell => cell.trim());
+        if (/,\s*$/.test(time) && dateOnly.test(next[0])) {
+          time += ' '+next[0]; i++;
+          if (!cells.slice(timeColumn+1).some(Boolean)) cells.splice(timeColumn+1,cells.length,...next.slice(1));
+        }
+        add(name,cells[allianceColumn] || '',coords,time,row,cells[neededColumn] || '',cells[missingColumn] || '');
+      }
+    } else {
+      const tokens = body.slice(header.index+header[0].length).split(/[\t\n]+/).map(value => value.trim())
+        .filter(value => value && value.toLowerCase() !== 'tribe icon');
+      const anchors = [];
+      for (let i=2;i<tokens.length;i++) if (coordinate.test(tokens[i]) && (startsTime.test(tokens[i+1] || '') || /^tribe icon\s+\S/i.test(tokens[i-2]))) anchors.push(i);
+      const extraHeaders = tokens.slice(0,Math.max(0,(anchors[0] ?? 2)-2)).join(' ').toLowerCase().replace(/\s+/g,' ');
+      const troopColumns = [...extraHeaders.matchAll(/\btroops (needed|missing)\b/g)].map(match => match[1]);
+      if (troopColumns.length > 2 || new Set(troopColumns).size !== troopColumns.length
+        || troopColumns.length && !extraHeaders.startsWith(troopColumns.map(name => 'troops '+name).join(' '))) throw new Error('Keep the troop columns beside the deadline when pasting flattened calls.');
+      for (const [row,i] of anchors.entries()) {
+        let time = tokens[i+1], consumed = 1;
+        time = time || '';
+        if (/,\s*$/.test(time) && dateOnly.test(tokens[i+2] || '')) { time += ' '+tokens[i+2]; consumed++; }
+        const values = tokens.slice(i+consumed+1,anchors[row+1] === undefined ? tokens.length : anchors[row+1]-2);
+        const counts = {needed:'',missing:''};
+        // Flattened copies lose empty cells; do not mistake a lone total for missing troops.
+        if (troopColumns.length && troopColumns.every((name,index) => troopToken(values[index]))) {
+          troopColumns.forEach((name,index) => { counts[name] = values[index]; });
+        } else if (troopColumns.includes('missing') && troopToken(values[0]) && /^(?:[-\u2212]\d|\(?filled)|\(\s*filled\s*\)$/i.test(values[0] || '')) {
+          counts.missing = values[0];
+        }
+        add(tokens[i-2],tokens[i-1],tokens[i],time,row+1,counts.needed,counts.missing);
+      }
+    }
+    if (!rows && reportedCount !== 0) throw new Error('No readable defence calls found. Include the complete table rows.');
+    return {calls:[...calls.values()].sort(compareDefenceCalls),
+      rows,duplicates:rows-calls.size,reportedCount,sourceMs};
+  }
+  function distance(a,b) {
+    for (const point of [a,b]) {
+      integer(point.x,-200,200,'X'); integer(point.y,-200,200,'Y');
+    }
+    const dx = Math.abs(a.x-b.x), dy = Math.abs(a.y-b.y);
+    return Math.hypot(Math.min(dx,401-dx),Math.min(dy,401-dy));
+  }
+  function movementSeconds(fields,speed,ts,boots,itemMultiplier,artefact = 1) {
+    if (!Number.isFinite(fields) || fields < 0 || !Number.isFinite(speed) || speed <= 0) throw new Error('Invalid distance or troop speed.');
+    integer(ts,0,20,'Tournament Square');
+    if (![0,0.25,0.5,0.75].includes(boots)) throw new Error('Unsupported movement bonus.');
+    const weightedDistance = Math.min(fields,20) + Math.max(fields-20,0)/(1+0.2*ts+boots);
+    // Keep item/artefact multiplication order stable at half-second boundaries.
+    return 3600*weightedDistance/(speed*itemMultiplier*artefact);
+  }
+  function travelSeconds(fields,speed,ts,boots = 0,hand = 1,artefact = 1) {
+    if (![1,1.15,1.2,1.25].includes(hand)) throw new Error('Unsupported movement bonus.');
+    if (![1,1.5,2].includes(artefact)) throw new Error('Unsupported speed artefact.');
+    return Math.round(movementSeconds(fields,speed,ts,boots,hand,artefact));
+  }
+  function returnSeconds(fields,speed,ts,boots = 0,mapBonus = 0,artefact = 1) {
+    if (![0,30,40,50].includes(mapBonus)) throw new Error('Unsupported return map bonus.');
+    if (![1,1.5,2].includes(artefact)) throw new Error('Unsupported return speed artefact.');
+    // Maps multiply return speed, not reduce time by the displayed percentage.
+    return Math.round(movementSeconds(fields,speed,ts,boots,1+mapBonus/100,artefact));
+  }
+  const HERO_ITEMS = Object.freeze({
+    standards:Object.freeze([{name:'Small Standard',bonus:15},{name:'Standard',bonus:20},{name:'Great Standard',bonus:25}].map(Object.freeze)),
+    boots:Object.freeze([{name:'Mercenary boots',bonus:25},{name:'Warrior boots',bonus:50},{name:'Archon boots',bonus:75}].map(Object.freeze))
+  });
+  const emptyHero = () => ({solo:false,standards:[15],boots:[25]});
+  const emptySpeedArtefacts = () => ({account:1,villages:[]});
+  const emptyVillage = village => ({did:village.did,tribe:village.tribe,x:village.x,y:village.y,enabled:false,ts:0,defenders:[],escorts:[]});
+  const makeProfile = player => ({playerId:player.id,villages:player.villages.map(emptyVillage),hero:emptyHero(),speedArtefacts:emptySpeedArtefacts()});
+  function validateProfileData(profile) {
+    if (!profile || typeof profile !== 'object' || Array.isArray(profile)) throw new Error('Invalid saved account settings.');
+    integer(profile.playerId,1,1e12,'Account ID');
+    if (!Array.isArray(profile.villages) || profile.villages.length > 1000) throw new Error('Invalid saved village settings.');
+    const seen = new Set();
+    for (const config of profile.villages) {
+      if (!config || typeof config !== 'object' || Array.isArray(config)) throw new Error('Invalid saved village settings.');
+      integer(config.did,1,1e12,'Village ID');
+      integer(config.tribe,1,9,'Village tribe');
+      integer(config.x,-200,200,'Village X'); integer(config.y,-200,200,'Village Y');
+      if (seen.has(config.did)) throw new Error('A saved village is duplicated. No settings were replaced.');
+      seen.add(config.did);
+      if (typeof config.enabled !== 'boolean') throw new Error('Invalid anvil selection.');
+      integer(config.ts,0,20,`Tournament Square for ${coordText(config)}`);
+      if (config.enabled && !Object.hasOwn(TRIBES,config.tribe)) throw new Error(`Tribe ${config.tribe} is not supported on this TS12 planner.`);
+      for (const [key,max] of [['defenders',6],['escorts',10]]) {
+        const values = config[key];
+        if (!Array.isArray(values) || values.length > max || new Set(values).size !== values.length) throw new Error(`Invalid ${key} for ${coordText(config)}.`);
+        values.forEach(id => integer(id,1,max,'Troop slot'));
+      }
+    }
+    const hero = profile.hero;
+    if (!hero || typeof hero.solo !== 'boolean') throw new Error('Invalid hero-only setting.');
+    for (const [kind,items] of Object.entries(HERO_ITEMS)) {
+      const values = hero[kind];
+      if (!Array.isArray(values) || values.length > items.length || new Set(values).size !== values.length
+        || values.some(value => !items.some(item => item.bonus === value))) throw new Error(`Invalid available hero ${kind}.`);
+    }
+    const artefacts = profile.speedArtefacts;
+    if (!artefacts || typeof artefacts !== 'object' || Array.isArray(artefacts) || ![1,1.5,2].includes(artefacts.account)
+      || !Array.isArray(artefacts.villages) || new Set(artefacts.villages).size !== artefacts.villages.length
+      || artefacts.villages.some(did => !seen.has(did))) throw new Error('Invalid speed artefact settings.');
+    if (artefacts.villages.length+Number(artefacts.account !== 1) > 3) throw new Error('At most three artefacts can be active, including at most one account-wide artefact.');
+    return profile;
+  }
+  function validateProfile(profile,villages) {
+    validateProfileData(profile);
+    const owned = new Map(villages.filter(v => v.uid === profile.playerId).map(v => [v.did,v]));
+    for (const config of profile.villages) {
+      const village = owned.get(config.did);
+      if (!village) throw new Error('A saved village is missing or no longer owned by this account. No settings were replaced.');
+      if (config.tribe !== village.tribe || config.x !== village.x || config.y !== village.y) throw new Error(`Saved village ${village.name} no longer matches this map.`);
+    }
+    return profile;
+  }
+  function relationship(origin,target) {
+    if (target && target.uid === origin.uid) return 'own';
+    if (target && origin.aid !== 0 && origin.aid === target.aid) return 'alliance';
+    return 'confederacy';
+  }
+  function heroVariants(origin,relation,hero = emptyHero()) {
+    const variants = [{withHero:false,label:'No hero',speed:Infinity,boots:0,hand:1}];
+    const heroSpeed = 14 + (origin.tribe === 3 ? 5 : 0);
+    const boots = [{name:'',bonus:0},...HERO_ITEMS.boots.filter(item => hero.boots.includes(item.bonus))
+      .map(item => ({name:item.name,bonus:item.bonus/100}))];
+    const hands = [{name:'',bonus:1}];
+    if (['alliance','confederacy'].includes(relation)) hands.push(...HERO_ITEMS.standards.filter(item => hero.standards.includes(item.bonus))
+      .map(item => ({name:item.name,bonus:1+item.bonus/100})));
+    for (const boot of boots) for (const hand of hands) {
+      const items = [boot.name,hand.name].filter(Boolean);
+      variants.push({withHero:true,label:items.join(' + ') || 'No speed items',speed:heroSpeed,boots:boot.bonus,hand:hand.bonus});
+    }
+    return variants;
+  }
+  function makeLoads(config,hero) {
+    const units = TRIBES[config.tribe].units;
+    const defenders = units.filter(u => config.defenders.includes(u.id));
+    const escorts = units.filter(u => config.escorts.includes(u.id));
+    const loads = [];
+    for (const speed of new Set(defenders.map(u => u.speed))) {
+      const anchors = defenders.filter(u => u.speed === speed);
+      const faster = defenders.filter(u => u.speed > speed);
+      loads.push({key:`def-${speed}`,speed,label:anchors.map(u => u.name).join(' or '),
+        detail:faster.length ? `Can add: ${faster.map(u => u.name).join(', ')}.` : '',
+        defenderIds:[...anchors,...faster].map(u => u.id),requiredIds:anchors.map(u => u.id),escortIds:[],requiresHero:false});
+    }
+    for (const speed of new Set(escorts.map(u => u.speed))) {
+      const faster = defenders.filter(u => u.speed > speed);
+      if (!faster.length) continue;
+      const choices = escorts.filter(u => u.speed === speed);
+      loads.push({key:`escort-${speed}`,speed,label:`${faster.map(u => u.name).join(' / ')} + 1 ${choices.map(u => u.name).join(' or 1 ')}`,
+        detail:'Any mix of these defenders, plus one escort.',
+        defenderIds:faster.map(u => u.id),requiredIds:[],escortIds:choices.map(u => u.id),requiresHero:false});
+    }
+    if (hero.solo) {
+      loads.push({key:'hero',speed:Infinity,label:'Hero only',detail:'No other troops.',defenderIds:[],requiredIds:[],escortIds:[],requiresHero:true});
+      for (const speed of new Set(escorts.map(u => u.speed))) {
+        const choices = escorts.filter(u => u.speed === speed);
+        loads.push({key:`hero-escort-${speed}`,speed,label:`Hero + 1 ${choices.map(u => u.name).join(' or 1 ')}`,
+          detail:'One escort; no defence pack.',defenderIds:[],requiredIds:[],escortIds:choices.map(u => u.id),requiresHero:true});
+      }
+    }
+    return loads;
+  }
+  function compareOptions(a,b) {
+    return Number(b.feasible)-Number(a.feasible)
+      || (a.feasible ? a.sendAt-b.sendAt : b.sendAt-a.sendAt)
+      || Number(a.withHero)-Number(b.withHero)
+      || a.load.escortIds.length-b.load.escortIds.length
+      || a.load.key.localeCompare(b.load.key);
+  }
+  function planContext(villages,settings) {
+    integer(settings.attackMs,0,253402300799999,'Attack time');
+    integer(settings.referenceMs,0,253402300799999,'Reference time');
+    integer(settings.buffer,1,86400,'Safety margin (seconds)');
+    if (settings.attackMs <= settings.referenceMs) throw new Error('The attack must land later than now. Check its UTC date and time.');
+    distance(settings.target,settings.target);
+    const cutoff = settings.attackMs-settings.buffer*1000;
+    const target = villages.find(v => v.x === settings.target.x && v.y === settings.target.y) || null;
+    return {cutoff,target};
+  }
+  function buildPlan(villages,profile,settings) {
+    validateProfile(profile,villages);
+    const {cutoff,target} = planContext(villages,settings);
+    const enabled = profile.villages.filter(v => v.enabled);
+    if (!enabled.length) throw new Error('Select at least one anvil village.');
+    const groups = [], notices = [];
+    for (const config of enabled) {
+      const origin = villages.find(v => v.did === config.did);
+      const fields = distance(origin,settings.target);
+      if (!fields) {
+        notices.push(`${origin.name} ${coordText(origin)} is already at the target.`);
+        continue;
+      }
+      const loads = makeLoads(config,profile.hero);
+      if (!loads.length) throw new Error(`Select available defenders for ${origin.name}, enable hero-only options, or unmark this anvil.`);
+      const relation = relationship(origin,target);
+      const artefact = profile.speedArtefacts.villages.includes(origin.did) ? 2 : profile.speedArtefacts.account;
+      const grouped = new Map();
+      for (const load of loads) for (const variant of heroVariants(origin,relation,profile.hero)) {
+        if (load.requiresHero && !variant.withHero) continue;
+        // Planner assumption: a mounted hero never slows a troop march.
+        const speed = Number.isFinite(load.speed) ? load.speed : variant.speed;
+        const seconds = travelSeconds(fields,speed,config.ts,variant.boots,variant.hand,artefact);
+        const key = `${load.key}:${variant.withHero}:${seconds}`;
+        if (grouped.has(key)) { grouped.get(key).equipment.push(variant); continue; }
+        const sendAt = cutoff-seconds*1000, arrival = settings.referenceMs+seconds*1000;
+        grouped.set(key,{load,withHero:variant.withHero,equipment:[variant],seconds,speed,artefact,sendAt,arrival,
+          feasible:sendAt >= settings.referenceMs,earlySeconds:(settings.attackMs-arrival)/1000,origin,relation});
+      }
+      groups.push({origin,fields,ts:config.ts,relation,artefact,options:[...grouped.values()].sort(compareOptions)});
+    }
+    groups.sort((a,b) => compareOptions(a.options[0],b.options[0]) || a.origin.name.localeCompare(b.origin.name));
+    return {kind:'players',settings,cutoff,target,groups,notices,playerId:profile.playerId};
+  }
+  function buildCallPlans(villages,profile,calls,settings) {
+    if (!Array.isArray(calls) || !calls.length || calls.length > 50) throw new Error('Select between 1 and 50 defence calls.');
+    const seen = new Set();
+    return calls.map(call => {
+      if (!call || typeof call.key !== 'string' || !call.key || seen.has(call.key)) throw new Error('Missing or duplicate defence call.');
+      seen.add(call.key);
+      const plan = buildPlan(villages,profile,{...settings,target:{x:call.x,y:call.y},attackMs:call.deadlineMs});
+      return {...plan,callKey:call.key,call,isCallDeadline:!call.isImpact};
+    });
+  }
+  function buildLeaderPlan(villages,roster,settings) {
+    const {cutoff,target} = planContext(villages,settings);
+    if (!roster.candidates.length) throw new Error('No CSV villages meet the troop thresholds.');
+    const groups = [], notices = [];
+    for (const candidate of roster.candidates) {
+      const {origin,ts,tsPercentage,troops} = candidate;
+      const fields = distance(origin,settings.target);
+      if (!fields) { notices.push(`${origin.name} ${coordText(origin)} is already at the target.`); continue; }
+      const relation = relationship(origin,target), options = [];
+      for (const troop of troops) for (const variant of heroVariants(origin,relation)) {
+        const seconds = travelSeconds(fields,troop.speed,ts,variant.boots,variant.hand);
+        const sendAt = cutoff-seconds*1000;
+        options.push({unitId:troop.id,count:troop.count,
+          load:{key:`leader-${troop.id}`,label:troop.name,detail:'',escortIds:[]},
+          withHero:variant.withHero,equipment:[variant],seconds,speed:troop.speed,sendAt,
+          feasible:sendAt >= settings.referenceMs,origin,relation});
+      }
+      groups.push({origin,fields,ts,tsPercentage,options});
+    }
+    return {kind:'leaders',settings,cutoff,target,groups,notices};
+  }
+  function leaderChoices(group) {
+    const choices = new Map();
+    const itemCount = option => Number(option.equipment[0].boots > 0)+Number(option.equipment[0].hand > 1);
+    for (const [index,option] of group.options.entries()) {
+      const old = choices.get(option.unitId);
+      if (!old || Number(option.withHero)-Number(old.option.withHero) < 0
+        || (option.withHero === old.option.withHero && (itemCount(option) < itemCount(old.option)
+          || (itemCount(option) === itemCount(old.option) && option.sendAt > old.option.sendAt)))) {
+        choices.set(option.unitId,{option,index});
+      }
+    }
+    return [...choices.values()];
+  }
+  const leaderTotal = group => leaderChoices(group).reduce((sum,choice) => sum+choice.option.count,0);
+  const leaderScore = group => leaderChoices(group).reduce((sum,{option}) =>
+    sum+option.count*(DEFENCE_SLOTS[group.origin.tribe].cavalry.includes(option.unitId) ? 2 : 1),0);
+  function availablePlanGroups(plan,now) {
+    const groups = plan.groups.map(group => ({...group,options:group.options.filter(option => option.sendAt >= now)}))
+      .filter(group => group.options.length > 0);
+    if (plan.kind === 'leaders') {
+      const byPlayer = new Map();
+      for (const group of groups) {
+        const key = group.origin.uid ? `uid:${group.origin.uid}` : `name:${accountKey(group.origin.player)}`;
+        if (!byPlayer.has(key)) byPlayer.set(key,{key,name:group.origin.player,score:0,total:0,groups:[]});
+        const player = byPlayer.get(key), score = leaderScore(group), troopTotal = leaderTotal(group);
+        player.score += score; player.total += troopTotal;
+        player.groups.push({...group,score,troopTotal,playerKey:key});
+      }
+      return [...byPlayer.values()].sort((a,b) => b.score-a.score || b.total-a.total
+        || a.name.localeCompare(b.name,undefined,{numeric:true}) || a.key.localeCompare(b.key))
+        .flatMap(player => player.groups.sort((a,b) => b.score-a.score || b.troopTotal-a.troopTotal
+          || a.origin.name.localeCompare(b.origin.name,undefined,{numeric:true}) || a.origin.did-b.origin.did)
+          .map(group => ({...group,playerScore:player.score})));
+    }
+    return groups.sort((a,b) => compareOptions(a.options[0],b.options[0])
+      || a.origin.player.localeCompare(b.origin.player) || a.origin.did-b.origin.did);
+  }
+  function validateSettings(settings) {
+    if (!settings || typeof settings !== 'object') throw new Error('Invalid saved defence settings.');
+    integer(settings.buffer,1,86400,'Safety margin (seconds)');
+    return {buffer:settings.buffer};
+  }
+  function restoreSetup(value,villages = [],{reconcile = false} = {}) {
+    if (!value || ![1,2,3,4,5,6,7,8,9].includes(value.version) || value.server !== SERVER || !value.profile) throw new Error('Not a supported TS12 defence setup.');
+    if (!villages.length) throw new Error('The current map.sql is not loaded. Reload the hosted page, then import your settings.');
+    const player = playersFromMap(villages).find(p => p.id === value.profile.playerId);
+    if (!player) throw new Error('The saved account is not in L!, L# or L* in this map.');
+    const savedProfile = {...value.profile,
+      hero:value.version >= 8 ? value.profile.hero : {...emptyHero(),solo:value.profile.hero?.solo},
+      speedArtefacts:value.version >= 9 ? value.profile.speedArtefacts : emptySpeedArtefacts()};
+    if (reconcile) validateProfileData(savedProfile);
+    else validateProfile(savedProfile,villages);
+    const profile = makeProfile(player);
+    const savedById = new Map(savedProfile.villages.map(config => [config.did,config]));
+    const currentIds = new Set(profile.villages.map(config => config.did));
+    const retainedIds = new Set();
+    const changes = {added:0,removed:savedProfile.villages.filter(config => !currentIds.has(config.did)).length,reset:0};
+    profile.villages = profile.villages.map(current => {
+      const config = savedById.get(current.did);
+      if (!config) { changes.added++; return current; }
+      if (config.tribe !== current.tribe || config.x !== current.x || config.y !== current.y) { changes.reset++; return current; }
+      retainedIds.add(current.did);
+      return {...current,enabled:config.enabled,ts:config.ts,defenders:[...config.defenders],escorts:[...config.escorts]};
+    });
+    profile.hero = {solo:savedProfile.hero.solo,standards:[...savedProfile.hero.standards],boots:[...savedProfile.hero.boots]};
+    profile.speedArtefacts = {account:savedProfile.speedArtefacts.account,villages:savedProfile.speedArtefacts.villages.filter(did => retainedIds.has(did))};
+    return {profile,settings:validateSettings(value.version >= 7 ? value.settings : value.draft),...(reconcile ? {changes} : {})};
+  }
+  globalThis.TravianDefence = Object.freeze({SERVER,ALLIANCES,TRIBES,HERO_ITEMS,SETUP_VERSION,parseMapSql,playersFromMap,parseCsvTable,parseTravcoCsv,makeLeaderRoster,parseTravcoVillageOverview,restoreVillageOverview,parseCoordinates,createTargetIndex,searchTargets,resolveTarget,targetLabel,normalizeClockTime,parseUTC,formatUTC,formatClock,travcoCallTimestamp,parseTravcoDefenceCalls,distance,travelSeconds,returnSeconds,makeProfile,validateProfile,relationship,heroVariants,makeLoads,buildPlan,buildCallPlans,buildLeaderPlan,leaderChoices,leaderTotal,leaderScore,availablePlanGroups,restoreSetup,MAP_LIMIT,integer,isoTime,formatDay,coordText,validateSettings});
+})();
+</script>
+<script id="farm-core">'use strict';
+(() => {
+  const shared = globalThis.TravianDefence;
+  const MAP_URL = 'https://raw.githubusercontent.com/acelarper/travian-dump/main/map.sql';
+  const INPUT_LIMIT = 20 * 1024 * 1024;
+  const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+  const count = (value, label) => shared.integer(value, 0, Number.MAX_SAFE_INTEGER, label);
+  function decode(value, label) {
+    if (typeof value !== 'string') return value;
+    try { return JSON.parse(value.replace(/^\uFEFF/, '')); }
+    catch (error) { throw new Error(`${label}: invalid JSON. ${error.message}`); }
+  }
+  function readList(value, capturedMs) {
+    if (!object(value)) throw new Error('The farmList response is empty.');
+    const id = shared.integer(value.id, 1, Number.MAX_SAFE_INTEGER, 'Farm list ID');
+    const name = typeof value.name === 'string' && value.name.trim() ? value.name.trim() : `List ${id}`;
+    if (!Array.isArray(value.slots)) throw new Error(`${name}: slots are missing.`);
+    const expected = value.slotsAmount == null ? null : count(value.slotsAmount, `${name}: slot count`);
+    if (expected !== null && value.slots.length > expected) throw new Error(`${name}: slot count does not match the response.`);
+    const ownerId = value.ownerVillage?.id == null ? null
+      : shared.integer(value.ownerVillage.id, 1, Number.MAX_SAFE_INTEGER, `${name}: sending village ID`);
+    const seen = new Set();
+    const farms = value.slots.map((slot, index) => {
+      const label = `${name}, farm ${index + 1}`;
+      if (!object(slot) || !object(slot.target)) throw new Error(`${label}: target is missing.`);
+      const slotId = shared.integer(slot.id, 1, Number.MAX_SAFE_INTEGER, `${label}: slot ID`);
+      if (seen.has(slotId)) throw new Error(`${label}: duplicate slot ID.`);
+      seen.add(slotId);
+      const x = shared.integer(slot.target.x, -200, 200, `${label}: X`);
+      const y = shared.integer(slot.target.y, -200, 200, `${label}: Y`);
+      if (typeof slot.isActive !== 'boolean') throw new Error(`${label}: active state is missing.`);
+      if (!object(slot.troop)) throw new Error(`${label}: troop counts are missing.`);
+      const troops = Object.entries(slot.troop).map(([key, amount]) => ({
+        key, count: count(amount, `${label}: ${key}`)
+      })).filter(unit => unit.count > 0);
+      let raids = null, loot = null;
+      if (slot.totalBooty != null) {
+        if (!object(slot.totalBooty)) throw new Error(`${label}: raid totals are invalid.`);
+        raids = count(slot.totalBooty.raids, `${label}: raids`);
+        loot = count(slot.totalBooty.booty, `${label}: loot`);
+        if (raids === 0 && loot > 0) throw new Error(`${label}: loot is recorded without any raids.`);
+      }
+      return {
+        id: slotId, name: typeof slot.target.name === 'string' ? slot.target.name : `(${x}|${y})`,
+        x, y, active: slot.isActive, troops, raids, loot
+      };
+    });
+    return {
+      id, name, ownerId, farms, expected, capturedMs, ships: value.useShip === true,
+      complete: expected === null || expected === farms.length
+    };
+  }
+  function parseDump(text) {
+    if (typeof text !== 'string' || !text.trim()) throw new Error('Paste a farmList GraphQL response.');
+    if (text.length > INPUT_LIMIT) throw new Error('The pasted response must be smaller than 20 MB.');
+    const parsed = decode(text, 'Response'), lists = new Map();
+    for (const entry of Array.isArray(parsed) ? parsed : [parsed]) {
+      if (!object(entry)) throw new Error('Each response must be a JSON object.');
+      const response = decode(entry.response === undefined ? entry : entry.response, 'Captured response');
+      for (const body of Array.isArray(response) ? response : [response]) {
+        if (!object(body)) throw new Error('The GraphQL response must be a JSON object.');
+        if (body.errors != null && (!Array.isArray(body.errors) || body.errors.length)) {
+          throw new Error('The GraphQL response contains errors. Copy a successful farmList response.');
+        }
+        const data = body.data === undefined ? body : body.data;
+        if (!object(data) || data.farmList === undefined) continue;
+        const timestamp = data.bootstrapData?.timestamp;
+        const envelopeTime = typeof entry.time === 'string' ? Date.parse(entry.time) : NaN;
+        const capturedMs = Number.isSafeInteger(timestamp) && timestamp > 0 && timestamp < 8640000000000
+          ? timestamp * 1000 : Number.isFinite(envelopeTime) ? envelopeTime : null;
+        const list = readList(data.farmList, capturedMs), previous = lists.get(list.id);
+        const newer = previous && list.capturedMs !== null && previous.capturedMs !== null
+          ? list.capturedMs >= previous.capturedMs : true;
+        if (!previous || (list.complete && !previous.complete) ||
+            (list.complete === previous.complete && newer)) lists.set(list.id, list);
+      }
+    }
+    if (!lists.size) throw new Error('No farmList data found. Copy the full GraphQL response.');
+    return [...lists.values()];
+  }
+  function analyse(list, origin, { ts = 0, artefact = 1 } = {}) {
+    if (!origin) throw new Error('Choose a sending village.');
+    const tribe = shared.TRIBES[origin.tribe];
+    if (!tribe) throw new Error('This map supports Roman, Teuton and Gaul senders.');
+    shared.integer(ts, 0, 20, 'Tournament Square');
+    if (![1, 1.5, 2].includes(artefact)) throw new Error('Choose a speed artefact.');
+    return list.farms.map(farm => {
+      const distance = shared.distance(origin, farm);
+      const units = farm.troops.reduce((sum, unit) => sum + unit.count, 0);
+      const unknown = farm.troops.some(unit => !/^t(?:[1-9]|10)$/.test(unit.key));
+      const composition = farm.troops.map(unit => ({
+        ...unit, name: /^t(?:[1-9]|10)$/.test(unit.key) ? tribe.units[Number(unit.key.slice(1)) - 1].name : unit.key
+      }));
+      const speeds = unknown ? [] : farm.troops.map(unit => tribe.units[Number(unit.key.slice(1)) - 1].speed);
+      const speed = speeds.length ? Math.min(...speeds) : null;
+      const roundTrip = speed && !list.ships ? (
+        shared.travelSeconds(distance, speed, ts, 0, 1, artefact) +
+        shared.returnSeconds(distance, speed, ts, 0, 0, artefact)
+      ) / 3600 : null;
+      const average = farm.raids > 0 ? farm.loot / farm.raids : null;
+      const note = list.ships ? 'Ship travel is not supported.'
+        : unknown ? 'Unknown troop type.'
+        : !units ? 'No troops configured.'
+        : distance === 0 ? 'Same coordinates as sender.'
+        : farm.raids === null ? 'No raid totals.'
+        : farm.raids === 0 ? 'No raids.' : '';
+      return {
+        ...farm, composition, units, distance, roundTrip, average, note,
+        efficiency: !note && roundTrip > 0 ? average / units / roundTrip : null
+      };
+    });
+  }
+  const SORT_KEYS = new Set(['name', 'units', 'distance', 'roundTrip', 'raids', 'loot', 'average', 'efficiency']);
+  function sortRows(rows, key, direction) {
+    if (!SORT_KEYS.has(key) || ![1, -1].includes(direction)) throw new Error('Invalid table sort.');
+    return rows.slice().sort((a, b) => {
+      const A = a[key], B = b[key];
+      if (A == null || B == null) return (A == null) - (B == null) || a.id - b.id;
+      return direction * (typeof A === 'string' ? A.localeCompare(B, undefined, { numeric: true }) : A - B) || a.id - b.id;
+    });
+  }
+  globalThis.TravianFarmAnalyser = Object.freeze({ MAP_URL, INPUT_LIMIT, parseDump, analyse, sortRows });
+})();
+</script>
+<script id="farm-ui">'use strict';
+(() => {
+  const shared = globalThis.TravianDefence, api = globalThis.TravianFarmAnalyser;
+  const $ = id => document.getElementById(id);
+  const fmt = (value, digits = 0) => value === null ? '\u2014'
+    : value.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const element = (tag, text, className) => {
+    const node = document.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  };
+  let villages = [], index = [], byId = new Map(), byPosition = new Map();
+  let lists = [], list = null, origin = null, rows = [], loading = false, revision = 0;
+  const settings = new Map();
+  const sort = { key: 'efficiency', direction: -1 };
+  function status(text, error = false) {
+    $('status').textContent = text;
+    $('status').hidden = !text;
+    $('status').dataset.error = String(error);
+  }
+  function invalidate() {
+    rows = [];
+    $('results').hidden = true;
+    $('farms').replaceChildren();
+    $('summary').textContent = '';
+  }
+  function updateSquare() {
+    $('tsValue').value = $('ts').value;
+    $('ts').setAttribute('aria-valuetext', `Level ${$('ts').value}`);
+  }
+  function duration(hours) {
+    if (hours === null) return '\u2014';
+    const seconds = Math.round(hours * 3600);
+    if (seconds < 60) return `${seconds}s`;
+    const minutes = Math.round(seconds / 60);
+    return minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`;
+  }
+  function render() {
+    if (!list || !origin) { invalidate(); return; }
+    const visible = api.sortRows(rows.filter(row => !$('activeOnly').checked || row.active), sort.key, sort.direction);
+    const fragment = document.createDocumentFragment();
+    for (const row of visible) {
+      const tr = element('tr');
+      tr.dataset.id = String(row.id);
+      const name = element('td');
+      name.append(element('strong', row.name));
+      name.append(element('span', `(${row.x}|${row.y})${row.active ? '' : ' \u00b7 Off'}`, 'muted sub'));
+      const troops = element('td', row.composition.map(unit => `${fmt(unit.count)} \u00d7 ${unit.name}`).join(' + ') || '\u2014', 'troops');
+      const efficiency = element('td', fmt(row.efficiency, 2), 'efficiency');
+      if (row.note) efficiency.append(element('span', row.note, 'muted sub'));
+      tr.append(name, troops, element('td', fmt(row.distance, 1)), element('td', duration(row.roundTrip)),
+        element('td', fmt(row.raids)), element('td', fmt(row.loot)), element('td', fmt(row.average, 1)), efficiency);
+      fragment.append(tr);
+    }
+    if (!visible.length) {
+      const tr = element('tr'), td = element('td', rows.length ? 'No active farms.' : 'No farms in this list.', 'empty');
+      td.colSpan = 8; tr.append(td); fragment.append(tr);
+    }
+    $('farms').replaceChildren(fragment);
+    $('summary').textContent = `${fmt(visible.length)} / ${fmt(rows.length)} farms`;
+    $('results').hidden = false;
+    for (const button of document.querySelectorAll('th button')) {
+      const active = button.dataset.sort === sort.key;
+      button.closest('th').setAttribute('aria-sort', active ? sort.direction > 0 ? 'ascending' : 'descending' : 'none');
+      button.querySelector('span').textContent = active ? sort.direction > 0 ? ' \u2191' : ' \u2193' : '';
+    }
+  }
+  function calculate() {
+    invalidate();
+    if (!list || !origin) return;
+    try {
+      rows = api.analyse(list, origin, { ts: Number($('ts').value), artefact: Number($('artefact').value) });
+      const notes = [];
+      if (!list.complete) notes.push(`Partial list: ${list.farms.length} of ${list.expected} farms.`);
+      if (list.ownerId !== null && origin.did !== list.ownerId) notes.push('Different sender: travel recalculated; recorded loot unchanged.');
+      if (list.ships) notes.push('Ship travel is not supported.');
+      status(notes.join(' '));
+      render();
+    } catch (error) { status(error.message, true); }
+  }
+  function chooseOrigin(village) {
+    origin = village;
+    $('origin').value = shared.targetLabel(village);
+    $('origin').setAttribute('aria-invalid', 'false');
+    $('originInfo').textContent = `${shared.TRIBES[village.tribe]?.name || 'Unsupported tribe'} \u00b7 (${village.x}|${village.y})`;
+    const saved = settings.get(village.did) || { ts: 0, artefact: 1 };
+    $('ts').value = String(saved.ts);
+    $('artefact').value = String(saved.artefact);
+    updateSquare();
+    calculate();
+  }
+  function suggest() {
+    const matches = shared.searchTargets(index, $('origin').value, 20).matches;
+    $('villageChoices').replaceChildren(...matches.map(village => {
+      const option = element('option');
+      option.value = shared.targetLabel(village);
+      return option;
+    }));
+  }
+  function commitOrigin() {
+    invalidate();
+    origin = null;
+    $('originInfo').textContent = '';
+    if (!$('origin').value.trim()) { status('Choose a sending village.'); return; }
+    try {
+      const position = shared.resolveTarget(index, $('origin').value);
+      const village = byPosition.get(`${position.x}|${position.y}`);
+      if (!village) throw new Error('Choose a village from the map.');
+      chooseOrigin(village);
+    } catch (error) {
+      $('origin').setAttribute('aria-invalid', 'true');
+      status(error.message, true);
+    }
+  }
+  function selectList() {
+    list = lists.find(candidate => String(candidate.id) === $('list').value);
+    invalidate();
+    $('capture').textContent = list?.capturedMs
+      ? `${list.name} \u00b7 ${new Date(list.capturedMs).toISOString().replace('T', ' ').slice(0, 19)} UTC` : list?.name || '';
+    if (!list) return;
+    const sender = byId.get(list.ownerId);
+    if (sender) chooseOrigin(sender);
+    else {
+      origin = null;
+      $('origin').value = '';
+      $('originInfo').textContent = '';
+      $('ts').value = '0'; $('artefact').value = '1'; updateSquare();
+      status(list.ownerId === null ? 'Choose a sending village.' : 'The sending village is not in this map. Choose a village.', true);
+    }
+  }
+  async function loadMap() {
+    const response = await fetch(api.MAP_URL, {
+      credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store', redirect: 'error',
+      signal: AbortSignal.timeout(20000)
+    });
+    if (!response.ok) throw new Error(`map.sql: HTTP ${response.status}. Click Analyse to retry.`);
+    if (Number(response.headers.get('content-length')) > shared.MAP_LIMIT) throw new Error('map.sql exceeds 40 MB.');
+    const bytes = await response.arrayBuffer();
+    if (bytes.byteLength > shared.MAP_LIMIT) throw new Error('map.sql exceeds 40 MB.');
+    const next = shared.parseMapSql(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+    villages = next;
+    index = shared.createTargetIndex(villages);
+    byId = new Map(villages.map(village => [village.did, village]));
+    byPosition = new Map(villages.map(village => [`${village.x}|${village.y}`, village]));
+    const modified = Date.parse(response.headers.get('last-modified') || '');
+    $('mapInfo').textContent = Number.isFinite(modified) ? `Map: ${new Date(modified).toISOString().slice(0, 10)}` : 'Map loaded';
+  }
+  async function analyse() {
+    if (loading) return;
+    const version = revision;
+    invalidate();
+    list = null; lists = []; origin = null;
+    $('controls').disabled = true;
+    $('capture').textContent = '';
+    $('originInfo').textContent = '';
+    $('origin').value = '';
+    $('listField').hidden = true;
+    status('');
+    loading = true;
+    $('analyse').disabled = true;
+    $('settings').setAttribute('aria-busy', 'true');
+    try {
+      const parsed = api.parseDump($('raw').value);
+      if (!villages.length) { status('Loading map.sql...'); await loadMap(); }
+      if (version !== revision) { status('Input changed. Click Analyse.'); return; }
+      lists = parsed;
+      $('list').replaceChildren(...lists.map(candidate => {
+        const option = element('option', candidate.name);
+        option.value = String(candidate.id);
+        return option;
+      }));
+      $('listField').hidden = lists.length < 2;
+      $('controls').disabled = false;
+      selectList();
+    } catch (error) {
+      status(error.name === 'TimeoutError' ? 'Map download timed out. Click Analyse to retry.'
+        : `${error.message}${error instanceof TypeError ? ' Click Analyse to retry the map download.' : ''}`, true);
+    } finally {
+      loading = false;
+      $('analyse').disabled = false;
+      $('settings').setAttribute('aria-busy', 'false');
+    }
+  }
+  $('analyse').addEventListener('click', analyse);
+  $('raw').addEventListener('input', () => {
+    revision++;
+    list = null; lists = []; origin = null;
+    $('controls').disabled = true;
+    $('capture').textContent = '';
+    invalidate();
+    status('');
+  });
+  $('origin').addEventListener('input', () => {
+    origin = null;
+    $('originInfo').textContent = '';
+    $('origin').setAttribute('aria-invalid', 'false');
+    invalidate(); status(''); suggest();
+  });
+  $('origin').addEventListener('change', commitOrigin);
+  $('origin').addEventListener('focus', suggest);
+  $('origin').addEventListener('keydown', event => {
+    if (event.key === 'Enter') { event.preventDefault(); commitOrigin(); }
+  });
+  $('list').addEventListener('change', selectList);
+  function changeTravel() {
+    updateSquare();
+    if (origin) settings.set(origin.did, { ts: Number($('ts').value), artefact: Number($('artefact').value) });
+    calculate();
+  }
+  $('ts').addEventListener('input', changeTravel);
+  $('artefact').addEventListener('change', changeTravel);
+  $('activeOnly').addEventListener('change', render);
+  for (const button of document.querySelectorAll('th button')) {
+    button.addEventListener('click', () => {
+      if (sort.key === button.dataset.sort) sort.direction *= -1;
+      else { sort.key = button.dataset.sort; sort.direction = sort.key === 'name' ? 1 : -1; }
+      render();
+    });
+  }
+  updateSquare();
+})();
+</script>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"340927ebc211466b92ab0a2bde9e1496"}'></script>
+</body>
+</html>

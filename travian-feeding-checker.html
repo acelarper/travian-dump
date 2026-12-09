@@ -71,7 +71,7 @@ button.secondary:hover{color:var(--text);background:var(--line)}
 .table-head{padding:18px 20px}
 .table-head h3{margin:0}
 .table-head small{font-size:12px;color:var(--dim);text-align:right}
-.view-tabs{display:flex;gap:4px;padding:4px;background:var(--field);border-radius:10px;flex-shrink:0}
+.view-tabs{display:flex;gap:4px;padding:4px;background:var(--field);border-radius:10px;flex-wrap:wrap;min-width:0}
 .view-tab{padding:8px 12px;background:transparent;color:var(--dim);font-size:13px;white-space:nowrap}
 .view-tab:hover{background:#242c3d;color:var(--text)}
 .view-tab[aria-selected="true"]{background:#303651;color:#d4d8ff}
@@ -97,6 +97,36 @@ button.secondary:hover{color:var(--text);background:var(--line)}
 .arrival-hour[data-empty="true"] .arrival-caption strong{color:var(--dim);font-size:15px}
 .arrival-gap{padding:16px 0;border-top:1px dashed var(--line);font-size:12px;color:var(--dim);text-align:center}
 .arrival-note{font-size:12px;color:var(--dim);margin-top:20px}
+.optimizer-view{padding:0 20px 20px}
+.optimizer-intro{font-size:12px;margin:0 0 16px}
+.optimizer-modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}
+.optimizer-mode{padding:12px;text-align:left;background:var(--field);color:var(--text);border:1px solid var(--line);font-weight:400}
+.optimizer-mode:hover{background:#242d3e}
+.optimizer-mode[aria-pressed="true"]{border-color:var(--accent);background:#292e48}
+.optimizer-mode .mode-title{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.optimizer-mode strong{font-size:13px;font-weight:600}
+.optimizer-mode small,.optimizer-mode .mode-estimate{font-size:11px;color:var(--dim)}
+.optimizer-mode .mode-estimate{display:block;margin-top:8px}
+.optimizer-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:18px 0}
+.optimizer-stats>div{background:var(--field);border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}
+.optimizer-stats span,.optimizer-stats small{font-size:11px;color:var(--dim)}
+.optimizer-stats strong{display:block;font-size:23px;font-weight:600;letter-spacing:-.4px;margin:4px 0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.optimizer-legend{display:flex;gap:18px;font-size:12px;color:var(--dim);margin:18px 0 12px}
+.optimizer-legend span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:2px;background:#64708c;margin-right:6px}
+.optimizer-legend span:last-child::before{background:#75d8b7}
+.optimizer-chart{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:12px;height:185px;align-items:end;border-bottom:1px solid var(--line)}
+.optimizer-bucket{height:100%;display:flex;flex-direction:column;justify-content:flex-end;min-width:0}
+.optimizer-bars{height:160px;display:flex;gap:4px;align-items:flex-end}
+.optimizer-bars span{display:block;flex:1;background:#64708c;border-radius:4px 4px 0 0;min-height:2px}
+.optimizer-bars span:last-child{background:linear-gradient(to top,#299a78,#89e3c2)}
+.optimizer-bucket small{display:block;height:24px;padding-top:6px;color:var(--dim);font-size:11px;text-align:center;font-variant-numeric:tabular-nums}
+.optimizer-table{border:1px solid var(--line);border-radius:10px;margin-top:12px}
+.optimizer-table table{min-width:750px}
+.optimizer-table td:first-child{max-width:210px;overflow-wrap:anywhere}
+.optimizer-shift{white-space:nowrap;font-size:12px}
+#optimizerSkipped{margin-top:22px}
+#optimizerSkipped table{min-width:550px}
+#optimizerMessage{font-size:13px;margin:12px 0;color:var(--dim)}
 .scroll{overflow:auto;max-height:65vh;border-radius:0 0 16px 16px}
 table{width:100%;min-width:650px;border-collapse:collapse}
 #results[data-market="false"] table{min-width:440px}
@@ -182,6 +212,13 @@ td small{display:block;font-size:11px;color:var(--dim);margin-top:3px}
   .hour-scale,.hour-ticks{font-size:10px}
   .hour-table .hour-time{width:73px}
   .hour-table .hour-crop{width:84px}
+  .optimizer-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .optimizer-modes{grid-template-columns:1fr}
+  .optimizer-stats>div{padding:10px}
+  .optimizer-stats strong{font-size:19px}
+  .optimizer-chart{gap:4px}
+  .optimizer-bars{gap:2px}
+  .optimizer-bucket small{font-size:10px}
 }
 </style>
 <!-- travian-tools:loader -->
@@ -235,6 +272,7 @@ td small{display:block;font-size:11px;color:var(--dim);margin-top:3px}
         <div id="viewTabs" class="view-tabs" role="tablist" aria-label="Overview view">
           <button id="playersTab" class="view-tab" type="button" role="tab" aria-selected="true" aria-controls="playersPanel">Players</button>
           <button id="arrivalsTab" class="view-tab" type="button" role="tab" aria-selected="false" aria-controls="arrivalsPanel" tabindex="-1" hidden>Crop arrivals</button>
+          <button id="optimizerTab" class="view-tab" type="button" role="tab" aria-selected="false" aria-controls="optimizerPanel" tabindex="-1" hidden>Crop optimizer</button>
         </div>
         <small id="supplyNote" class="market-col">Supply is estimated from timing. Single deliveries assume hourly.</small>
       </div>
@@ -254,6 +292,47 @@ td small{display:block;font-size:11px;color:var(--dim);margin-top:3px}
         </div>
         <ol id="arrivalHours" class="arrival-hours" aria-label="Crop arriving each hour"></ol>
         <p id="arrivalNote" class="arrival-note">Copied upcoming deliveries only. No extra recurring sends are projected.</p>
+      </div>
+      <div id="optimizerPanel" class="optimizer-view" role="tabpanel" aria-labelledby="optimizerTab" tabindex="0" hidden>
+        <p class="optimizer-intro">Assumes these routes keep repeating hourly. Plans future arrivals, not caravans already travelling. Amounts and repeat spacing stay the same.</p>
+        <div id="optimizerWarning" class="notice" hidden></div>
+        <div id="optimizerModes" class="optimizer-modes" role="group" aria-label="How many villages to retime" hidden>
+          <button id="optimizerLazy" class="optimizer-mode" type="button" aria-pressed="true">
+            <span class="mode-title"><strong>Lazy</strong><small>Up to 1 village</small></span><span id="optimizerLazyEstimate" class="mode-estimate"></span>
+          </button>
+          <button id="optimizerLight" class="optimizer-mode" type="button" aria-pressed="false">
+            <span class="mode-title"><strong>Few changes</strong><small>Up to 3 villages</small></span><span id="optimizerLightEstimate" class="mode-estimate"></span>
+          </button>
+          <button id="optimizerOptimal" class="optimizer-mode" type="button" aria-pressed="false">
+            <span class="mode-title"><strong>Optimal</strong><small>No change limit</small></span><span id="optimizerOptimalEstimate" class="mode-estimate"></span>
+          </button>
+        </div>
+        <p id="optimizerMessage" role="status"></p>
+        <div id="optimizerResults" hidden>
+          <div class="optimizer-stats">
+            <div><span>Crop / h in this plan</span><strong id="optimizerTotal"></strong><small id="optimizerCoverage"></small></div>
+            <div title="The most crop arriving in any five consecutive minutes, including across the hour."><span>Peak 5-minute arrivals</span><strong id="optimizerPeak"></strong><small id="optimizerPeakBefore"></small></div>
+            <div><span>Longest arrival gap</span><strong id="optimizerGap"></strong><small id="optimizerGapBefore"></small></div>
+            <div><span>Villages to retime</span><strong id="optimizerChanged"></strong><small>Other villages keep their times</small></div>
+          </div>
+          <div class="optimizer-legend"><span>Current pattern</span><span>Suggested pattern</span></div>
+          <div id="optimizerChart" class="optimizer-chart" aria-label="Crop in five-minute buckets, current versus suggested"></div>
+          <p class="hint">Minutes within each hour. This chart covers only the sources included in the plan.</p>
+          <p id="optimizerLimit" class="hint" hidden></p>
+          <h3>Suggested arrivals</h3>
+          <p class="hint">Use <strong>Deliver at</strong> in the sender's trade routes. Times below are the first delivery of each hourly entry; later trips follow normally. For <strong>Send at</strong>, subtract the actual one-way travel time, not the current arrival countdown.</p>
+          <div class="scroll optimizer-table" tabindex="0" role="region" aria-label="Suggested arrival times by sending village">
+            <table><thead><tr><th scope="col">Player / village</th><th scope="col" class="number">Crop / h</th><th scope="col">Current first arrival</th><th scope="col">Suggested first arrival</th><th scope="col">Shift all entries</th></tr></thead><tbody id="optimizerRows"></tbody></table>
+          </div>
+          <p class="hint">HH means every hour. Keep a crop reserve and check merchant availability while switching. Smoother timing does not fix a crop shortage.</p>
+        </div>
+        <section id="optimizerSkipped" hidden>
+          <h3>Manual review</h3>
+          <p class="hint">These sources are not moved or included in the comparison above.</p>
+          <div class="scroll optimizer-table" tabindex="0" role="region" aria-label="Sources not included in the optimizer">
+            <table><thead><tr><th scope="col">Player / village</th><th scope="col">Reason</th></tr></thead><tbody id="optimizerExcludedRows"></tbody></table>
+          </div>
+        </section>
       </div>
     </div>
   </section>
@@ -398,6 +477,7 @@ td small{display:block;font-size:11px;color:var(--dim);margin-top:3px}
     <label data-market-section><input type="checkbox" data-section="reportSources">Feeding sources</label>
     <label data-market-section><input type="checkbox" data-section="reportArrivals">Crop by hour</label>
     <label data-market-section><input type="checkbox" data-section="reportDeliveries">Deliveries</label>
+    <label data-optimizer-section><input type="checkbox" data-section="reportOptimizer">Crop optimizer</label>
   </fieldset>
   <main>
     <section id="reportPlayers" class="report-page report-first">
@@ -461,6 +541,22 @@ td small{display:block;font-size:11px;color:var(--dim);margin-top:3px}
         <thead><tr><th scope="col" class="narrow">Day</th><th scope="col">Arrival</th><th scope="col">Player</th><th scope="col" class="wide">Sending village</th><th scope="col" class="num">Crop</th></tr></thead>
         <tbody id="reportDeliveryRows"></tbody>
       </table>
+    </section>
+    <section id="reportOptimizer" class="report-page" data-optimizer-section hidden>
+      <h2>Crop optimizer</h2>
+      <p id="reportOptimizerClock" class="meta"></p>
+      <p id="reportOptimizerSummary"></p>
+      <p class="note">Future hourly routes only. Cargo and repeat spacing stay unchanged. Set these first-arrival times with Deliver at; departure time requires the actual one-way travel time. HH means every hour.</p>
+      <table>
+        <thead><tr><th scope="col">Player / village</th><th scope="col" class="num">Crop / h</th><th scope="col">Current arrival</th><th scope="col">Suggested arrival</th><th scope="col">Shift</th></tr></thead>
+        <tbody id="reportOptimizerRows"></tbody>
+      </table>
+      <div id="reportOptimizerSkipped" hidden>
+        <h3 class="subheading">Manual review</h3>
+        <p class="note">Not moved or included in the planned totals.</p>
+        <table><thead><tr><th scope="col">Player / village</th><th scope="col">Reason</th></tr></thead><tbody id="reportOptimizerExcludedRows"></tbody></table>
+      </div>
+      <p class="note">Keep a crop reserve and check merchant availability while switching. Timing changes do not fix an overall shortage.</p>
     </section>
   </main>
 </template>
@@ -809,8 +905,18 @@ const Feeding = (() => {
     });
     const perSend = selected.map(slot => slot.crop);
     const varies = events.some(event => event.shape !== event.slot.shape);
+    const hourlyOrders = selected.map((slot, index) => {
+      if (!['hourly', 'hourly-batch'].includes(rateParts[index].kind)) return null;
+      const complete = [slot.order, ...[...slot.copies.values()].map(event => event.order)].find(order =>
+        order.complete && shapeOf(order) === slot.shape
+        && order.deliveries.every(delivery => delivery.state === 'incoming' && delivery.seconds !== null));
+      return complete ? {
+        crop: slot.crop,
+        trips: complete.deliveries.map(({ crop, seconds, clockMinute }) => ({ crop, seconds, clockMinute }))
+      } : null;
+    });
     return {
-      perSend, rateParts,
+      perSend, rateParts, hourlyOrders,
       defaultCrop: rateParts.some(part => part.rate === null) ? null : sum(rateParts.map(part => part.rate)),
       variants: varies || shapes.size > new Set(selected.map(slot => slot.shape)).size,
       timingLimited: orders.some(order => order.crop > 0) && (orders.some(order => order.hasUnknownTiming)
@@ -965,6 +1071,171 @@ const Feeding = (() => {
       complete: orders.every(order => order.complete) && countMatches, warnings, ...snapshotClock(lines)
     };
   }
+  function cropScheduleStats(bins) {
+    const total = sum(bins), average = total / 60;
+    let level = 0, low = 0, high = 0, peakMinute = 0;
+    const occupied = [];
+    for (let minute = 0; minute < 60; minute++) {
+      level += bins[minute];
+      high = Math.max(high, level);
+      level -= average;
+      low = Math.min(low, level);
+      peakMinute = Math.max(peakMinute, bins[minute]);
+      if (bins[minute]) occupied.push(minute);
+    }
+    let rolling = sum(bins.slice(0, 5)), peak5 = rolling;
+    for (let minute = 1; minute < 60; minute++) {
+      rolling += bins[(minute + 4) % 60] - bins[minute - 1];
+      peak5 = Math.max(peak5, rolling);
+    }
+    const gap = occupied.length ? Math.max(...occupied.map((minute, index) =>
+      (occupied[index + 1] ?? occupied[0] + 60) - minute)) : 0;
+    return { total, peak5, peakMinute, gap, swing: Math.round((high - low) * 1000) / 1000 };
+  }
+  function optimizeCrop(market, mode = 'optimal') {
+    const limits = { lazy: 1, light: 3, optimal: null };
+    if (!Object.hasOwn(limits, mode)) throw new Error('Choose a supported crop optimizer mode.');
+    const result = { mode, changeLimit: limits[mode], clock: market.clock, rows: [], excluded: [], before: null, after: null, total: 0, changed: 0, improved: false, error: null };
+    if (!market.complete) {
+      result.error = 'Expand every incoming delivery before planning.';
+      return result;
+    }
+    if (!market.sources.some(source => source.defaultCrop !== 0)) return result;
+    if (!market.clock) {
+      result.error = market.clockIssue;
+      return result;
+    }
+    const routes = [];
+    for (const source of market.sources) {
+      if (source.defaultCrop === 0) continue;
+      let reason = source.timingLimited || source.defaultCrop === null ? 'Incomplete timing'
+        : source.variants ? 'Shipment amounts vary'
+        : source.rateParts.some(part => !['hourly', 'hourly-batch'].includes(part.kind)) ? 'Not an hourly route'
+        : source.hourlyOrders.some(order => !order) ? 'Full repeat-trip timings needed' : '';
+      const points = [], starts = [];
+      if (!reason) {
+        for (const order of source.hourlyOrders) {
+          if (!order.crop) continue;
+          const first = order.trips[0];
+          const minuteOf = trip => trip.clockMinute === null
+            ? Math.floor((market.clock.seconds + trip.seconds) / 60) % 60 : trip.clockMinute % 60;
+          const firstMinute = minuteOf(first);
+          starts.push({ minute: firstMinute, crop: order.crop, trips: order.trips.length });
+          for (const [index, trip] of order.trips.entries()) {
+            const minute = minuteOf(trip);
+            const expected = ((firstMinute + (trip.seconds - first.seconds) / 60) % 60 + 60) % 60;
+            const distance = Math.abs(expected - minute);
+            if (Math.min(distance, 60 - distance) > 1 || index > 0 && trip.seconds <= order.trips[index - 1].seconds) {
+              reason = 'Repeat-trip timestamps disagree';
+            }
+            if (trip.crop) points.push({ minute, crop: trip.crop });
+          }
+        }
+      }
+      if (reason) {
+        result.excluded.push({ player: source.player, village: source.village, crop: source.defaultCrop, reason });
+        continue;
+      }
+      if (sum(points.map(point => point.crop)) !== source.defaultCrop) {
+        throw new Error(`Cannot reconcile the hourly schedule for ${source.player} / ${source.village}.`);
+      }
+      routes.push({ id: source.id, player: source.player, village: source.village, crop: source.defaultCrop, points, starts, shift: 0 });
+    }
+    if (!routes.length) return result;
+    const bins = Array(60).fill(0);
+    function place(route, shift, sign) {
+      for (const point of route.points) bins[(point.minute + shift) % 60] += sign * point.crop;
+    }
+    for (const route of routes) place(route, 0, 1);
+    result.before = { bins: [...bins], ...cropScheduleStats(bins) };
+    const distance = shift => Math.min(shift, 60 - shift);
+    const score = (stats, changes, movement) => [stats.peak5, stats.swing, stats.peakMinute, stats.gap, changes, movement];
+    function better(left, right) {
+      for (let index = 0; index < left.length; index++) {
+        const tolerance = 1e-8 * Math.max(1, Math.abs(left[index]), Math.abs(right[index]));
+        if (Math.abs(left[index] - right[index]) > tolerance) return left[index] < right[index];
+      }
+      return false;
+    }
+    let changes = 0, movement = 0;
+    const priority = [...routes].sort((a, b) => b.crop - a.crop || a.id.localeCompare(b.id));
+    function bestLimitedChange(limit) {
+      let best = null, bestScore = score(cropScheduleStats(bins), changes, movement);
+      for (const route of priority) {
+        const old = route.shift;
+        const otherChanges = changes - Number(old !== 0), otherMovement = movement - distance(old);
+        if (otherChanges >= limit) continue;
+        place(route, old, -1);
+        for (let shift = 0; shift < 60; shift++) {
+          if (shift === old) continue;
+          place(route, shift, 1);
+          const candidate = score(cropScheduleStats(bins), otherChanges + Number(shift !== 0), otherMovement + distance(shift));
+          if (better(candidate, bestScore)) {
+            best = { route, shift };
+            bestScore = candidate;
+          }
+          place(route, shift, -1);
+        }
+        place(route, old, 1);
+      }
+      if (!best) return false;
+      const { route, shift } = best, old = route.shift;
+      place(route, old, -1);
+      changes += Number(shift !== 0) - Number(old !== 0);
+      movement += distance(shift) - distance(old);
+      route.shift = shift;
+      place(route, shift, 1);
+      return true;
+    }
+    // Lazy searches every possible single-village edit. Higher-effort plans build on it.
+    bestLimitedChange(1);
+    if (mode !== 'lazy') {
+      for (let step = 0; step < 12; step++) {
+        if (!bestLimitedChange(3)) break;
+      }
+    }
+    // Shift a whole sending village together, so its existing repeat spacing stays intact.
+    for (let pass = 0; mode === 'optimal' && pass < 6; pass++) {
+      let moved = false;
+      for (const route of priority) {
+        const old = route.shift;
+        const otherChanges = changes - Number(old !== 0), otherMovement = movement - distance(old);
+        let bestShift = old, bestScore = score(cropScheduleStats(bins), changes, movement);
+        place(route, old, -1);
+        for (let shift = 0; shift < 60; shift++) {
+          if (shift === old) continue;
+          place(route, shift, 1);
+          const candidate = score(cropScheduleStats(bins), otherChanges + Number(shift !== 0), otherMovement + distance(shift));
+          if (better(candidate, bestScore)) { bestShift = shift; bestScore = candidate; }
+          place(route, shift, -1);
+        }
+        route.shift = bestShift;
+        changes = otherChanges + Number(bestShift !== 0);
+        movement = otherMovement + distance(bestShift);
+        place(route, bestShift, 1);
+        if (bestShift !== old) moved = true;
+      }
+      if (!moved) break;
+    }
+    result.after = { bins: [...bins], ...cropScheduleStats(bins) };
+    if (result.before.total !== result.after.total || result.changeLimit !== null && changes > result.changeLimit
+        || better(score(result.before, 0, 0), score(result.after, changes, movement))) {
+      throw new Error('The proposed crop schedule failed its volume or smoothing checks.');
+    }
+    result.total = result.before.total;
+    result.changed = changes;
+    result.improved = better(score(result.after, 0, 0), score(result.before, 0, 0));
+    result.rows = routes.map(route => ({
+      player: route.player, village: route.village, crop: route.crop,
+      shift: route.shift > 30 ? route.shift - 60 : route.shift,
+      starts: route.starts.map(start => ({ ...start, suggested: (start.minute + route.shift) % 60 })),
+      current: route.points.map(point => ({ ...point })),
+      suggested: route.points.map(point => ({ minute: (point.minute + route.shift) % 60, crop: point.crop }))
+    })).sort((a, b) => Number(b.shift !== 0) - Number(a.shift !== 0)
+      || Math.min(...a.starts.map(start => start.suggested)) - Math.min(...b.starts.map(start => start.suggested))
+      || a.player.localeCompare(b.player) || a.village.localeCompare(b.village));
+    return result;
+  }
   function analyse(rally, market = null) {
     const warnings = [...rally.warnings, ...(market?.warnings ?? [])];
     let comparisonIssue = '';
@@ -1026,7 +1297,7 @@ const Feeding = (() => {
       }
     };
   }
-  return Object.freeze({ parseRally, parseRallyPages, parseMarket, analyse, arrivalOverview, arrivalHour, normalize, key, contextName });
+  return Object.freeze({ parseRally, parseRallyPages, parseMarket, analyse, arrivalOverview, arrivalHour, optimizeCrop, cropScheduleStats, normalize, key, contextName });
 })();
 </script>
 <script id="feeding-ui">
@@ -1039,6 +1310,8 @@ const tone = value => value === null || value === 0 ? 'muted' : value < 0 ? 'neg
 let activeReport = null;
 let exportCapture = null;
 let activeView = 'players';
+let optimizerMode = 'lazy';
+const optimizerModeNames = { lazy: 'Lazy', light: 'Few changes', optimal: 'Optimal' };
 let activeHour = null;
 let rallyPageSequence = 1;
 const rallyInputs = () => [...$('rallyPages').querySelectorAll('textarea')];
@@ -1073,6 +1346,32 @@ function sourceRateNotes(source, includeSingleHourly = false) {
       ? `Batch pace: ${fmt(part.crop)} crop every ${duration}`
       : `Trip pace: avg ${fmt(part.crop)} crop every ${duration}`;
   });
+}
+function optimizerTimes(starts, suggested = false) {
+  return starts.map(start => `HH:${String(suggested ? start.suggested : start.minute).padStart(2, '0')}${start.trips > 1 ? ' (' + start.trips + 'x)' : ''}`).join(', ');
+}
+function optimizerShift(shift) {
+  return shift ? `${shift < 0 ? 'Earlier' : 'Later'} ${Math.abs(shift)} min` : 'Keep';
+}
+function optimizerTableRows(target, plan, printed = false) {
+  for (const entry of plan.rows) {
+    const row = node('tr');
+    row.dataset.player = entry.player; row.dataset.village = entry.village;
+    cell(row, entry.player).append(node('small', entry.village));
+    cell(row, fmt(entry.crop), printed ? 'num' : 'number');
+    cell(row, optimizerTimes(entry.starts), printed ? 'time' : '');
+    cell(row, optimizerTimes(entry.starts, true), entry.shift ? 'positive' : '');
+    cell(row, optimizerShift(entry.shift), printed ? '' : 'optimizer-shift ' + (entry.shift ? 'positive' : 'muted'));
+    target.append(row);
+  }
+}
+function optimizerExcludedRows(target, plan) {
+  for (const entry of plan.excluded) {
+    const row = node('tr');
+    cell(row, entry.player).append(node('small', entry.village));
+    cell(row, entry.reason);
+    target.append(row);
+  }
 }
 function initializeExportActions() {
   const status = document.getElementById('reportActionStatus');
@@ -1281,6 +1580,16 @@ function feedingReportHtml({ rally, market, report }) {
     }
     empty('reportDeliveryRows', 5, 'No upcoming deliveries.');
   }
+  const plan = report.optimizer;
+  if (!plan?.rows.length) {
+    for (const section of doc.querySelectorAll('[data-optimizer-section]')) section.remove();
+  } else {
+    get('reportOptimizerClock').textContent = clockLabel;
+    get('reportOptimizerSummary').textContent = `${optimizerModeNames[plan.mode]}${plan.changeLimit === null ? ' (best found, unrestricted)' : ` (up to ${plan.changeLimit} ${plan.changeLimit === 1 ? 'village' : 'villages'})`}: ${fmt(plan.total)} crop/h across ${plan.rows.length} villages; ${plan.changed} retimed. Peak five-minute arrivals: ${fmt(plan.before.peak5)} to ${fmt(plan.after.peak5)}. Longest gap: ${plan.before.gap} to ${plan.after.gap} minutes.`;
+    optimizerTableRows(get('reportOptimizerRows'), plan, true);
+    optimizerExcludedRows(get('reportOptimizerExcludedRows'), plan);
+    get('reportOptimizerSkipped').hidden = !plan.excluded.length;
+  }
   const script = doc.createElement('script');
   script.textContent = `(${initializeExportActions.toString()})();`;
   doc.body.append(script);
@@ -1315,11 +1624,19 @@ function clearResults() {
   activeHour = null;
   $('results').hidden = true;
   for (const id of ['playerRows', 'villageRows', 'feedingRows', 'warnings', 'arrivalHours', 'arrivalWarnings',
-    'minutePlot', 'hourTicks', 'hourDeliveryRows']) $(id).replaceChildren();
+    'minutePlot', 'hourTicks', 'hourDeliveryRows', 'optimizerWarning', 'optimizerChart', 'optimizerRows', 'optimizerExcludedRows']) $(id).replaceChildren();
   for (const id of ['arrivalTotal', 'arrivalCount', 'arrivalPeak', 'arrivalPeakCrop', 'arrivalMessage',
     'hourTitle', 'hourMeta', 'hourTotal', 'hourCount', 'hourPeak', 'hourPeakCrop', 'hourSelectionTitle',
     'hourSelectionSummary', 'hourScaleTop', 'hourScaleMiddle']) $(id).textContent = '';
   $('arrivalsTab').hidden = true;
+  $('optimizerTab').hidden = true;
+  $('optimizerResults').hidden = true;
+  $('optimizerSkipped').hidden = true;
+  $('optimizerModes').hidden = true;
+  for (const id of ['optimizerLazyEstimate', 'optimizerLightEstimate', 'optimizerOptimalEstimate']) $(id).textContent = '';
+  $('optimizerLimit').hidden = true;
+  $('optimizerLimit').textContent = '';
+  $('optimizerMessage').textContent = '';
   $('playerTitle').textContent = '';
   $('playerSummary').textContent = '';
 }
@@ -1466,19 +1783,106 @@ function renderArrivals(arrivals) {
   $('arrivalSummary').hidden = false;
   $('arrivalNote').hidden = false;
 }
+function showOptimizer() {
+  $('optimizerWarning').replaceChildren();
+  $('optimizerChart').replaceChildren();
+  $('optimizerRows').replaceChildren();
+  $('optimizerExcludedRows').replaceChildren();
+  $('optimizerResults').hidden = true;
+  $('optimizerSkipped').hidden = true;
+  $('optimizerModes').hidden = true;
+  $('optimizerWarning').hidden = true;
+  $('optimizerMessage').textContent = '';
+  try {
+    if (activeReport.comparisonIssue) throw new Error('Use troop and marketplace captures from the same village before planning.');
+    const plans = activeReport.optimizerPlans ??= Object.fromEntries(
+      Object.keys(optimizerModeNames).map(mode => [mode, Feeding.optimizeCrop(exportCapture.market, mode)])
+    );
+    const plan = activeReport.optimizer = plans[optimizerMode];
+    if (plan.error) throw new Error(plan.error);
+    optimizerExcludedRows($('optimizerExcludedRows'), plan);
+    $('optimizerSkipped').hidden = !plan.excluded.length;
+    if (plan.excluded.length) {
+      $('optimizerWarning').append(node('p', `${plan.excluded.length} sources need manual review and are excluded from this comparison.`));
+      $('optimizerWarning').hidden = false;
+    }
+    if (!plan.rows.length) {
+      $('optimizerMessage').textContent = 'No reliable hourly crop sources to schedule.';
+      return;
+    }
+    for (const [mode, suffix] of [['lazy', 'Lazy'], ['light', 'Light'], ['optimal', 'Optimal']]) {
+      const option = plans[mode];
+      $(`optimizer${suffix}`).setAttribute('aria-pressed', String(mode === optimizerMode));
+      $(`optimizer${suffix}Estimate`).textContent = `${fmt(option.after.peak5)} peak / 5 min \u00b7 ${option.changed} ${option.changed === 1 ? 'village' : 'villages'} retimed`;
+    }
+    $('optimizerModes').hidden = false;
+    $('optimizerTotal').textContent = fmt(plan.total);
+    $('optimizerCoverage').textContent = `${plan.rows.length} of ${plan.rows.length + plan.excluded.length} crop sources`;
+    $('optimizerPeak').textContent = fmt(plan.after.peak5);
+    $('optimizerPeakBefore').textContent = `Before: ${fmt(plan.before.peak5)}`;
+    $('optimizerGap').textContent = `${plan.after.gap} min`;
+    $('optimizerGapBefore').textContent = `Before: ${plan.before.gap} min`;
+    $('optimizerChanged').textContent = `${plan.changed} / ${plan.rows.length}`;
+    $('optimizerMessage').textContent = !plan.improved
+      ? 'No smoother timing found without changing shipment sizes or frequency.'
+      : plan.after.peak5 < plan.before.peak5
+        ? `Largest five-minute spike reduced by ${fmt((1 - plan.after.peak5 / plan.before.peak5) * 100)}%.`
+        : 'More evenly spaced arrivals. The largest shipments still limit the peak.';
+    const largest = Math.max(...plan.rows.flatMap(row => row.current.map(point => point.crop)));
+    $('optimizerLimit').hidden = plan.after.peak5 !== largest;
+    $('optimizerLimit').textContent = `One ${fmt(largest)}-crop shipment sets the remaining peak. Smaller, more frequent sends would be needed to smooth it further.`;
+    const buckets = Array.from({ length: 12 }, (_, index) => {
+      const start = index * 5;
+      return {
+        start, before: plan.before.bins.slice(start, start + 5).reduce((a, b) => a + b, 0),
+        after: plan.after.bins.slice(start, start + 5).reduce((a, b) => a + b, 0)
+      };
+    });
+    const max = Math.max(...buckets.flatMap(bucket => [bucket.before, bucket.after]));
+    for (const bucket of buckets) {
+      const group = node('div', undefined, 'optimizer-bucket'), bars = node('div', undefined, 'optimizer-bars');
+      group.dataset.current = String(bucket.before); group.dataset.proposed = String(bucket.after);
+      group.setAttribute('role', 'img');
+      group.title = `Minutes ${String(bucket.start).padStart(2, '0')}\u2013${String(bucket.start + 4).padStart(2, '0')}: ${fmt(bucket.before)} current / ${fmt(bucket.after)} suggested crop`;
+      group.setAttribute('aria-label', group.title);
+      for (const value of [bucket.before, bucket.after]) {
+        const bar = node('span');
+        bar.style.height = `${100 * value / max}%`;
+        bar.hidden = !value;
+        bars.append(bar);
+      }
+      group.append(bars, node('small', String(bucket.start).padStart(2, '0')));
+      $('optimizerChart').append(group);
+    }
+    optimizerTableRows($('optimizerRows'), plan);
+    $('optimizerResults').hidden = false;
+  } catch (error) {
+    $('optimizerWarning').replaceChildren(node('p', `Cannot build a schedule: ${error.message}`));
+    $('optimizerWarning').hidden = false;
+  }
+}
 function selectView(view) {
   if (!activeReport) return;
-  const arrivals = view === 'arrivals' && activeReport.hasMarket;
-  activeView = arrivals ? 'arrivals' : 'players';
+  const selected = activeReport.hasMarket && ['arrivals', 'optimizer'].includes(view) ? view : 'players';
+  const arrivals = selected === 'arrivals', optimizer = selected === 'optimizer';
+  activeView = selected;
   $('arrivalsTab').hidden = !activeReport.hasMarket;
-  for (const [id, selected] of [['playersTab', !arrivals], ['arrivalsTab', arrivals]]) {
-    $(id).setAttribute('aria-selected', String(selected));
-    $(id).tabIndex = selected ? 0 : -1;
+  $('optimizerTab').hidden = !activeReport.hasMarket;
+  for (const [id, chosen] of [['playersTab', selected === 'players'], ['arrivalsTab', arrivals], ['optimizerTab', optimizer]]) {
+    $(id).setAttribute('aria-selected', String(chosen));
+    $(id).tabIndex = chosen ? 0 : -1;
   }
-  $('playersPanel').hidden = arrivals;
+  $('playersPanel').hidden = selected !== 'players';
   $('arrivalsPanel').hidden = !arrivals;
-  $('feedingStats').hidden = arrivals;
-  if (arrivals) {
+  $('optimizerPanel').hidden = !optimizer;
+  $('feedingStats').hidden = selected !== 'players';
+  if (optimizer) {
+    showOptimizer();
+    const clock = exportCapture.market.clock;
+    $('supplyNote').textContent = `${clock ? (clock.zone || clock.kind + ' time') + ' \u00b7 ' : ''}${optimizerModeNames[optimizerMode]} hourly plan`;
+    const plan = activeReport.optimizer;
+    $('playerCount').textContent = plan?.rows.length ? `${plan.rows.length} villages in plan` : '';
+  } else if (arrivals) {
     const clock = activeReport.arrivals.clock;
     $('supplyNote').textContent = clock
       ? `${clock.kind} snapshot ${clock.text}${clock.zone ? ' (' + clock.zone + ')' : ''}`
@@ -1629,6 +2033,13 @@ $('exportReport').addEventListener('click', openExportReport);
 $('addRallyPage').addEventListener('click', addRallyPage);
 $('playersTab').addEventListener('click', () => selectView('players'));
 $('arrivalsTab').addEventListener('click', () => selectView('arrivals'));
+$('optimizerTab').addEventListener('click', () => selectView('optimizer'));
+for (const [mode, suffix] of [['lazy', 'Lazy'], ['light', 'Light'], ['optimal', 'Optimal']]) {
+  $(`optimizer${suffix}`).addEventListener('click', () => {
+    optimizerMode = mode;
+    selectView('optimizer');
+  });
+}
 $('arrivalHours').addEventListener('click', event => {
   const button = event.target.closest('button.arrival-open');
   if (!button) return;
@@ -1657,14 +2068,14 @@ $('wholeHour').addEventListener('click', () => {
 });
 $('viewTabs').addEventListener('keydown', event => {
   if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-  const tabs = [$('playersTab'), $('arrivalsTab')].filter(tab => !tab.hidden);
+  const tabs = [$('playersTab'), $('arrivalsTab'), $('optimizerTab')].filter(tab => !tab.hidden);
   const index = tabs.indexOf(document.activeElement);
   if (index < 0) return;
   event.preventDefault();
   const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
     : (index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
   tabs[next].focus({ preventScroll: true });
-  selectView(tabs[next].id === 'arrivalsTab' ? 'arrivals' : 'players');
+  selectView(tabs[next].id.replace('Tab', ''));
 });
 $('rallyPages').addEventListener('input', invalidate);
 $('marketPaste').addEventListener('input', invalidate);
@@ -1684,6 +2095,7 @@ for (const id of ['playerDialog', 'hourDialog']) $(id).addEventListener('click',
 });
 $('clear').addEventListener('click', () => {
   activeView = 'players';
+  optimizerMode = 'lazy';
   for (const page of [...$('rallyPages').children].slice(1)) page.remove();
   rallyPageSequence = 1;
   updateRallyPageLabels();

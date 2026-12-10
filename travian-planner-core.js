@@ -330,6 +330,19 @@
     if (!match) throw new Error('Enter target coordinates as (x|y), x,y or x y.');
     return {x:integer(Number(match[1]),-200,200,'Target X'), y:integer(Number(match[2]),-200,200,'Target Y')};
   }
+  function parseMapLink(value) {
+    let url;
+    try { url = new URL(value.trim()); }
+    catch { throw new Error('Paste a full TS12 map link with X and Y coordinates.'); }
+    if (url.origin !== SERVER || url.username || url.password) throw new Error('Use a map link from ts12.x1.europe.travian.com.');
+    if (!['/map','/map/','/karte.php'].includes(url.pathname)) throw new Error('Use a TS12 map link with X and Y coordinates.');
+    const coordinate = axis => {
+      const values = url.searchParams.getAll(axis), raw = values[0]?.trim().replace(/\u2212/g,'-');
+      if (values.length !== 1 || !/^[+-]?\d+$/.test(raw || '')) throw new Error(`Map link must contain one integer ${axis.toUpperCase()} coordinate.`);
+      return integer(Number(raw),-200,200,'Target '+axis.toUpperCase());
+    };
+    return {x:coordinate('x'),y:coordinate('y')};
+  }
   const fold = text => text.normalize('NFKD').replace(/\p{M}/gu,'').toLocaleLowerCase().trim();
   const isCoordinateQuery = text => /^[+\-\d|,()\s]+$/.test(text) && /[|,\s]/.test(text);
   const targetLabel = village => `${village.player} / ${village.name} (${village.x}|${village.y})`;
@@ -358,6 +371,7 @@
   }
   function resolveTarget(index,query) {
     const text = query.trim().replace(/\u2212/g,'-');
+    if (/^https?:\/\//i.test(text)) return parseMapLink(text);
     if (isCoordinateQuery(text)) return parseCoordinates(text);
     const normalized = fold(text);
     const matches = index.filter(entry => entry.name === normalized || entry.player === normalized || entry.label === normalized);
@@ -898,5 +912,5 @@
     profile.speedArtefacts = {account:savedProfile.speedArtefacts.account,villages:savedProfile.speedArtefacts.villages.filter(did => retainedIds.has(did))};
     return {profile,settings:validateSettings(value.version >= 7 ? value.settings : value.draft),...(reconcile ? {changes} : {})};
   }
-  globalThis.TravianDefence = Object.freeze({SERVER,ALLIANCES,TRIBES,HERO_ITEMS,SETUP_VERSION,parseMapSql,playersFromMap,parseCsvTable,parseTravcoCsv,makeLeaderRoster,parseTravcoVillageOverview,restoreVillageOverview,parseCoordinates,createTargetIndex,searchTargets,resolveTarget,targetLabel,normalizeClockTime,parseUTC,formatUTC,formatClock,travcoCallTimestamp,parseTravcoDefenceCalls,distance,travelSeconds,returnSeconds,makeProfile,validateProfile,relationship,heroVariants,makeLoads,buildPlan,defenceTargetTiming,buildCallPlans,buildLeaderPlan,leaderChoices,leaderTotal,leaderScore,availablePlanGroups,restoreSetup,MAP_LIMIT,integer,isoTime,formatDay,coordText,validateSettings});
+  globalThis.TravianDefence = Object.freeze({SERVER,ALLIANCES,TRIBES,HERO_ITEMS,SETUP_VERSION,parseMapSql,playersFromMap,parseCsvTable,parseTravcoCsv,makeLeaderRoster,parseTravcoVillageOverview,restoreVillageOverview,parseCoordinates,parseMapLink,createTargetIndex,searchTargets,resolveTarget,targetLabel,normalizeClockTime,parseUTC,formatUTC,formatClock,travcoCallTimestamp,parseTravcoDefenceCalls,distance,travelSeconds,returnSeconds,makeProfile,validateProfile,relationship,heroVariants,makeLoads,buildPlan,defenceTargetTiming,buildCallPlans,buildLeaderPlan,leaderChoices,leaderTotal,leaderScore,availablePlanGroups,restoreSetup,MAP_LIMIT,integer,isoTime,formatDay,coordText,validateSettings});
 })();

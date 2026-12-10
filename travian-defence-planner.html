@@ -189,7 +189,7 @@ a.send-wait{color:var(--green);text-underline-offset:3px}
     <div class="attack-grid">
       <div class="target-control">
         <div class="target-inputs">
-          <label for="target-query">Target<input id="target-query" type="text" role="combobox" aria-autocomplete="list" aria-controls="target-options" aria-expanded="false" placeholder="Player or village" autocomplete="off" spellcheck="false"></label>
+          <label for="target-query">Target<input id="target-query" type="text" role="combobox" aria-autocomplete="list" aria-controls="target-options" aria-expanded="false" placeholder="Player, village or map link" autocomplete="off" spellcheck="false"></label>
           <label for="target-x">X<input id="target-x" type="number" min="-200" max="200" step="1" autocomplete="off"></label>
           <label for="target-y">Y<input id="target-y" type="number" min="-200" max="200" step="1" autocomplete="off"></label>
         </div>
@@ -252,8 +252,8 @@ a.send-wait{color:var(--green);text-underline-offset:3px}
     message.hidden = false; message.classList.add('error');
     return;
   }
-  const {SERVER,TRIBES,HERO_ITEMS,SETUP_VERSION,parseMapSql,playersFromMap,createTargetIndex,searchTargets,resolveTarget,targetLabel,normalizeClockTime,parseUTC,formatUTC,formatClock,parseTravcoDefenceCalls,makeProfile,validateProfile,buildPlan,defenceTargetTiming,buildCallPlans,availablePlanGroups,restoreSetup,restoreVillageOverview,MAP_LIMIT,integer,isoTime,formatDay,coordText,validateSettings} = globalThis.TravianDefence;
-  if (!HERO_ITEMS || !buildCallPlans || !defenceTargetTiming || !restoreVillageOverview || SETUP_VERSION !== 10) {
+  const {SERVER,TRIBES,HERO_ITEMS,SETUP_VERSION,parseMapSql,parseMapLink,playersFromMap,createTargetIndex,searchTargets,resolveTarget,targetLabel,normalizeClockTime,parseUTC,formatUTC,formatClock,parseTravcoDefenceCalls,makeProfile,validateProfile,buildPlan,defenceTargetTiming,buildCallPlans,availablePlanGroups,restoreSetup,restoreVillageOverview,MAP_LIMIT,integer,isoTime,formatDay,coordText,validateSettings} = globalThis.TravianDefence;
+  if (!HERO_ITEMS || !buildCallPlans || !parseMapLink || !defenceTargetTiming || !restoreVillageOverview || SETUP_VERSION !== 10) {
     const message = document.getElementById('map-status');
     message.textContent = 'Update travian-planner-core.js beside this page to use the latest defence planner.';
     message.hidden = false; message.classList.add('error');
@@ -746,7 +746,12 @@ a.send-wait{color:var(--green);text-underline-offset:3px}
     clearTargetSelection();
     $('target-x').value = ''; $('target-y').value = '';
     status('target-detail','');
-    invalidate(); showSuggestions();
+    invalidate();
+    if (/^https?:\/\//i.test($('target-query').value.trim())) {
+      hideSuggestions();
+      try { presentTarget(parseMapLink($('target-query').value)); }
+      catch (error) { status('target-detail',error.message,true); }
+    } else showSuggestions();
   });
   for (const id of ['target-x','target-y']) $(id).addEventListener('input',() => {
     clearTargetSelection();

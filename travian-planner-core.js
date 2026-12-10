@@ -3,7 +3,7 @@
   const SERVER = 'https://ts12.x1.europe.travian.com';
   const ALLIANCES = ['L!', 'L#', 'L*'];
   const MAP_LIMIT = 40 * 1024 * 1024;
-  const SETUP_VERSION = 9;
+  const SETUP_VERSION = 10;
   const TRIBES = {
     1: {name:'Romans', units:[['Legionnaire',6],['Praetorian',5],['Imperian',7],['Equites Legati',16],['Equites Imperatoris',14],['Equites Caesaris',10],['Battering Ram',4],['Fire Catapult',3],['Senator',4],['Settler',5]]},
     2: {name:'Teutons', units:[['Clubswinger',7],['Spearman',7],['Axeman',6],['Scout',9],['Paladin',10],['Teutonic Knight',9],['Ram',4],['Catapult',3],['Chief',4],['Settler',5]]},
@@ -372,8 +372,9 @@
       if (candidates.length !== 1) throw new Error('Enter one attack time, such as 13:10:01.');
       text = candidates[0];
     }
+    if (/^\d{1,2}\.\d{1,2}\.\d{1,2}$/.test(text)) text = text.replace(/\./g,':');
     const match = /^(\d+)(?::([0-5]?\d)(?::([0-5]?\d)(?:\.(\d{1,3}))?)?)?$/.exec(text);
-    if (!match) throw new Error('Use H, H:MM or H:MM:SS. Minutes and seconds must be 00-59.');
+    if (!match) throw new Error('Use H, H:MM, H:MM:SS or HH.MM.SS. Minutes and seconds must be 00-59.');
     const hour = integer(Number(match[1]),0,23,'Attack hour');
     const clock = [hour,Number(match[2] || 0),Number(match[3] || 0)].map(n => String(n).padStart(2,'0')).join(':');
     const fraction = (match[4] || '').padEnd(3,'0');
@@ -752,7 +753,7 @@
   function planContext(villages,settings) {
     integer(settings.attackMs,0,253402300799999,'Attack time');
     integer(settings.referenceMs,0,253402300799999,'Reference time');
-    integer(settings.buffer,1,86400,'Safety margin (seconds)');
+    integer(settings.buffer,0,86400,'Safety margin (seconds)');
     if (settings.attackMs <= settings.referenceMs) throw new Error('The attack must land later than now. Check its UTC date and time.');
     distance(settings.target,settings.target);
     const cutoff = settings.attackMs-settings.buffer*1000;
@@ -793,14 +794,19 @@
     groups.sort((a,b) => compareOptions(a.options[0],b.options[0]) || a.origin.name.localeCompare(b.origin.name));
     return {kind:'players',settings,cutoff,target,groups,notices,playerId:profile.playerId};
   }
+  function defenceTargetTiming(mode = 'defence',buffer = 60) {
+    if (!['defence','intercept'].includes(mode)) throw new Error('Choose Def call or Intercept.');
+    return {mode,buffer:mode === 'intercept' ? 0 : integer(buffer,0,86400,'Safety margin (seconds)')};
+  }
   function buildCallPlans(villages,profile,calls,settings) {
-    if (!Array.isArray(calls) || !calls.length || calls.length > 50) throw new Error('Select between 1 and 50 defence calls.');
+    if (!Array.isArray(calls) || !calls.length || calls.length > 50) throw new Error('Select between 1 and 50 targets.');
     const seen = new Set();
     return calls.map(call => {
       if (!call || typeof call.key !== 'string' || !call.key || seen.has(call.key)) throw new Error('Missing or duplicate defence call.');
       seen.add(call.key);
-      const plan = buildPlan(villages,profile,{...settings,target:{x:call.x,y:call.y},attackMs:call.deadlineMs});
-      return {...plan,callKey:call.key,call,isCallDeadline:!call.isImpact};
+      const {mode,buffer} = defenceTargetTiming(call.mode,settings.buffer);
+      const plan = buildPlan(villages,profile,{...settings,target:{x:call.x,y:call.y},attackMs:call.deadlineMs,buffer});
+      return {...plan,callKey:call.key,call,targetMode:mode,isCallDeadline:mode === 'defence' && !call.isImpact};
     });
   }
   function buildLeaderPlan(villages,roster,settings) {
@@ -863,11 +869,11 @@
   }
   function validateSettings(settings) {
     if (!settings || typeof settings !== 'object') throw new Error('Invalid saved defence settings.');
-    integer(settings.buffer,1,86400,'Safety margin (seconds)');
+    integer(settings.buffer,0,86400,'Safety margin (seconds)');
     return {buffer:settings.buffer};
   }
   function restoreSetup(value,villages = [],{reconcile = false} = {}) {
-    if (!value || ![1,2,3,4,5,6,7,8,9].includes(value.version) || value.server !== SERVER || !value.profile) throw new Error('Not a supported TS12 defence setup.');
+    if (!value || ![1,2,3,4,5,6,7,8,9,10].includes(value.version) || value.server !== SERVER || !value.profile) throw new Error('Not a supported TS12 defence setup.');
     if (!villages.length) throw new Error('The current map.sql is not loaded. Reload the hosted page, then import your settings.');
     const player = playersFromMap(villages).find(p => p.id === value.profile.playerId);
     if (!player) throw new Error('The saved account is not in L!, L# or L* in this map.');
@@ -892,5 +898,5 @@
     profile.speedArtefacts = {account:savedProfile.speedArtefacts.account,villages:savedProfile.speedArtefacts.villages.filter(did => retainedIds.has(did))};
     return {profile,settings:validateSettings(value.version >= 7 ? value.settings : value.draft),...(reconcile ? {changes} : {})};
   }
-  globalThis.TravianDefence = Object.freeze({SERVER,ALLIANCES,TRIBES,HERO_ITEMS,SETUP_VERSION,parseMapSql,playersFromMap,parseCsvTable,parseTravcoCsv,makeLeaderRoster,parseTravcoVillageOverview,restoreVillageOverview,parseCoordinates,createTargetIndex,searchTargets,resolveTarget,targetLabel,normalizeClockTime,parseUTC,formatUTC,formatClock,travcoCallTimestamp,parseTravcoDefenceCalls,distance,travelSeconds,returnSeconds,makeProfile,validateProfile,relationship,heroVariants,makeLoads,buildPlan,buildCallPlans,buildLeaderPlan,leaderChoices,leaderTotal,leaderScore,availablePlanGroups,restoreSetup,MAP_LIMIT,integer,isoTime,formatDay,coordText,validateSettings});
+  globalThis.TravianDefence = Object.freeze({SERVER,ALLIANCES,TRIBES,HERO_ITEMS,SETUP_VERSION,parseMapSql,playersFromMap,parseCsvTable,parseTravcoCsv,makeLeaderRoster,parseTravcoVillageOverview,restoreVillageOverview,parseCoordinates,createTargetIndex,searchTargets,resolveTarget,targetLabel,normalizeClockTime,parseUTC,formatUTC,formatClock,travcoCallTimestamp,parseTravcoDefenceCalls,distance,travelSeconds,returnSeconds,makeProfile,validateProfile,relationship,heroVariants,makeLoads,buildPlan,defenceTargetTiming,buildCallPlans,buildLeaderPlan,leaderChoices,leaderTotal,leaderScore,availablePlanGroups,restoreSetup,MAP_LIMIT,integer,isoTime,formatDay,coordText,validateSettings});
 })();

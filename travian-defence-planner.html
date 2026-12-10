@@ -36,6 +36,8 @@ legend{margin-bottom:5px}summary{cursor:pointer}
 #travco-paste{display:block;min-height:145px;margin-top:8px;resize:vertical;font-size:12px}
 .call-list{margin-top:14px;border:1px solid var(--line);border-radius:9px;overflow:hidden}.call-list:empty{display:none}.call-list>.muted{padding:12px}.defence-call{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:18px;align-items:center;padding:11px 12px;border-bottom:1px solid var(--line);min-width:0}.defence-call:last-child{border-bottom:0}.call-heading{min-width:0;overflow-wrap:anywhere}.call-location{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;margin-top:4px;font-size:12px}.call-actions{justify-self:end}.call-actions button{min-height:36px}.call-time .digits{font-size:23px;color:var(--green)}.call-selected{font-size:11px;color:var(--green)}
 .call-demand{display:flex;gap:6px 12px;flex-wrap:wrap;margin-top:6px;font-size:12px}.defence-call.call-filled{border-left:3px solid var(--gold);background:#201c15}.call-filled .call-time .digits{color:var(--dim)}
+.target-type{display:flex;align-items:center;gap:8px}.target-type select{width:auto;margin:0;padding:5px 8px}.target-origin{font-size:11px;color:var(--dim)}
+.call-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:160px}.target-list-heading{margin-top:20px;padding-top:14px;border-top:1px solid var(--line)}
 .actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:16px}
 .check{display:flex;align-items:center;gap:6px;font-weight:400}.checks{display:flex;gap:6px;flex-wrap:wrap}
 .chip{display:flex;align-items:center;gap:5px;font-weight:400;font-size:11px;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--field)}
@@ -168,22 +170,22 @@ a.send-wait{color:var(--green);text-underline-offset:3px}
   <section id="defence-panel" class="panel setup" aria-label="Defence planning">
     <div class="section-heading target-toolbar">
       <nav class="target-tabs" role="tablist" aria-label="Target source">
-        <button id="tab-target" type="button" role="tab" aria-selected="true" aria-controls="target-panel">Defence target</button>
+        <button id="tab-target" type="button" role="tab" aria-selected="true" aria-controls="target-panel">Manual target</button>
         <button id="tab-calls" type="button" role="tab" aria-selected="false" aria-controls="calls-panel" tabindex="-1">Travco calls</button>
       </nav>
-      <label class="buffer">Arrive <input id="buffer-seconds" type="number" min="1" max="86400" step="1" value="60" aria-label="Seconds before the deadline"> seconds before</label>
+      <label class="buffer">Def calls: arrive <input id="buffer-seconds" type="number" min="0" max="86400" step="1" value="60" aria-label="Seconds before the deadline"> seconds before</label>
     </div>
 
   <div id="calls-panel" role="tabpanel" aria-labelledby="tab-calls" hidden>
-    <div class="section-heading"><h2>Travco defence calls</h2><button id="clear-calls" type="button" class="small">Clear</button></div>
+    <div class="section-heading"><h2>Travco defence calls</h2><button id="clear-calls" type="button" class="small">Clear paste</button></div>
     <label class="spaced" for="travco-paste">Import calls<textarea id="travco-paste" placeholder="Paste Travco page or Discord calls" spellcheck="false"></textarea></label>
+    <p class="muted spaced">Pastes add or update targets. Earlier targets stay until removed.</p>
     <p id="calls-status" class="status" role="status" hidden></p>
-    <div id="calls-selection" class="section-heading spaced" hidden><label class="check"><input id="calls-all" type="checkbox">All calls</label><span id="calls-selection-count" class="muted"></span><button id="calculate-calls" type="button" class="primary" disabled>Calculate selected calls</button></div>
-    <div id="defence-call-list" class="call-list" role="list"></div>
   </div>
 
   <div id="target-panel" role="tabpanel" aria-labelledby="tab-target">
-    <h2 id="attack-heading">Defence target</h2>
+    <div class="section-heading"><h2 id="attack-heading">Defence target</h2><label class="target-type">Type<select id="target-mode"><option value="defence">Def call</option><option value="intercept">Intercept</option></select></label></div>
+    <p id="intercept-hint" class="muted spaced" hidden>Land exactly at the entered UTC time (0 seconds before).</p>
     <div class="attack-grid">
       <div class="target-control">
         <div class="target-inputs">
@@ -203,17 +205,22 @@ a.send-wait{color:var(--green);text-underline-offset:3px}
           <label class="visually-hidden" for="attack-date">Attack date (UTC)</label>
           <input id="attack-date" type="date" min="1000-01-01" max="9999-12-31">
           <label class="visually-hidden" for="attack-time">Attack time (UTC)</label>
-          <input id="attack-time" type="text" placeholder="13:10:01" autocomplete="off" spellcheck="false">
+          <input id="attack-time" type="text" placeholder="13:10:01 or 13.10.01" autocomplete="off" spellcheck="false">
         </div>
       </fieldset>
     </div>
     <div class="actions">
-      <button id="calculate" type="button" class="primary" disabled>Calculate</button>
+      <button id="add-target" type="button" class="primary">Add target</button>
+      <button id="calculate" type="button" disabled>Calculate only</button>
     </div>
   </div>
     <p id="selected-call-status" class="status" role="status" hidden></p>
     <p id="plan-status" class="muted spaced" role="status" hidden></p>
     <p id="plan-error" class="status error" role="alert" hidden></p>
+    <div class="section-heading target-list-heading"><h3>Targets</h3><button id="remove-all-targets" class="small" type="button" disabled>Remove all</button></div>
+    <div id="calls-selection" class="section-heading spaced" hidden><label class="check"><input id="calls-all" type="checkbox">All targets</label><span id="calls-selection-count" class="muted"></span><button id="calculate-calls" type="button" class="primary" disabled>Calculate selected targets</button></div>
+    <p id="target-list-status" class="status" role="status" hidden></p>
+    <div id="defence-call-list" class="call-list" role="list"></div>
   </section>
 
   <section id="results" class="panel" aria-labelledby="results-heading" hidden>
@@ -245,8 +252,8 @@ a.send-wait{color:var(--green);text-underline-offset:3px}
     message.hidden = false; message.classList.add('error');
     return;
   }
-  const {SERVER,TRIBES,HERO_ITEMS,SETUP_VERSION,parseMapSql,playersFromMap,createTargetIndex,searchTargets,resolveTarget,targetLabel,normalizeClockTime,parseUTC,formatUTC,formatClock,parseTravcoDefenceCalls,makeProfile,validateProfile,buildPlan,buildCallPlans,availablePlanGroups,restoreSetup,restoreVillageOverview,MAP_LIMIT,integer,isoTime,formatDay,coordText,validateSettings} = globalThis.TravianDefence;
-  if (!HERO_ITEMS || !buildCallPlans || !restoreVillageOverview || SETUP_VERSION !== 9) {
+  const {SERVER,TRIBES,HERO_ITEMS,SETUP_VERSION,parseMapSql,playersFromMap,createTargetIndex,searchTargets,resolveTarget,targetLabel,normalizeClockTime,parseUTC,formatUTC,formatClock,parseTravcoDefenceCalls,makeProfile,validateProfile,buildPlan,defenceTargetTiming,buildCallPlans,availablePlanGroups,restoreSetup,restoreVillageOverview,MAP_LIMIT,integer,isoTime,formatDay,coordText,validateSettings} = globalThis.TravianDefence;
+  if (!HERO_ITEMS || !buildCallPlans || !defenceTargetTiming || !restoreVillageOverview || SETUP_VERSION !== 10) {
     const message = document.getElementById('map-status');
     message.textContent = 'Update travian-planner-core.js beside this page to use the latest defence planner.';
     message.hidden = false; message.classList.add('error');
@@ -272,6 +279,7 @@ a.send-wait{color:var(--green);text-underline-offset:3px}
   const heroItemVillages = new Set();
   const resultVillageSelections = new Map();
   const selectedCalls = new Set();
+  let targets = new Map(), manualTargetSequence = 0;
   let resultView = 'villages', sendOrderPage = 0, setupCollapsed = false;
   let callsSnapshot = null, callsError = '', callsViewKey = '', selectedCall = null;
   let targetIndex = [], targetPoint = null, suggestions = [], activeSuggestion = -1;
@@ -311,10 +319,19 @@ a.send-wait{color:var(--green);text-underline-offset:3px}
       showTargetTab(targetTabs[next]); $('tab-'+targetTabs[next]).focus();
     });
   }
+  const activeTargets = () => [...targets.values()].filter(call => call.deadlineMs > Date.now())
+    .sort((a,b) => Number(a.filled)-Number(b.filled) || a.deadlineMs-b.deadlineMs || a.key.localeCompare(b.key));
+  const missingFromPaste = call => !!call && call.source !== 'manual' && callsSnapshot && !callsSnapshot.calls.some(value => value.key === call.key);
+  function updateTargetMode() {
+    const intercept = $('target-mode').value === 'intercept';
+    $('deadline-kind').textContent = intercept ? 'Intercept lands' : selectedCall && !selectedCall.isImpact ? 'Call deadline' : 'Attack lands';
+    $('intercept-hint').hidden = !intercept;
+  }
   function clearCallSelection() {
-    selectedCall = null; $('deadline-kind').textContent = 'Attack lands';
+    selectedCall = null; updateTargetMode();
     status('selected-call-status','');
   }
+  $('target-mode').addEventListener('change',() => { clearCallSelection(); invalidate(); });
   function updateCallControls(active) {
     const checked = active.filter(call => selectedCalls.has(call.key)).length;
     $('calls-selection').hidden = !active.length;
@@ -323,13 +340,14 @@ a.send-wait{color:var(--green);text-underline-offset:3px}
     $('calls-all').disabled = mapBusy || !active.length;
     $('calls-selection-count').textContent = `${checked} selected`;
     $('calculate-calls').disabled = mapBusy || !selectedId || !checked;
+    $('remove-all-targets').disabled = mapBusy || !targets.size;
   }
   function renderCalls(force = false) {
-    const now = Date.now(), active = callsSnapshot ? callsSnapshot.calls.filter(call => call.deadlineMs > now) : [];
+    const now = Date.now(), active = activeTargets();
     const activeKeys = new Set(active.map(call => call.key));
     for (const key of selectedCalls) if (!activeKeys.has(key)) selectedCalls.delete(key);
     updateCallControls(active);
-    const key = active.map(call => call.key).join(',')+';'+(selectedCall?.key || '')+';'+[...selectedCalls].join(',')+';'+callsError;
+    const key = active.map(call => call.key).join(',')+';'+(selectedCall?.key || '')+';'+[...selectedCalls].join(',')+';'+callsError+';'+$('buffer-seconds').value;
     if (force || key !== callsViewKey) {
       callsViewKey = key;
       $('defence-call-list').innerHTML = active.map(call => {
@@ -337,17 +355,22 @@ a.send-wait{color:var(--green);text-underline-offset:3px}
         const player = call.player || village?.player || 'Defence call', alliance = call.alliance || village?.alliance || '';
         const name = call.villageName || village?.name, url = village ? `${SERVER}/karte.php?d=${village.tileId}` : mapUrl(call);
         const remaining = call.filled ? 'Filled - no more troops needed' : call.troopsMissing === null ? 'Remaining troops unknown' : `${call.troopsMissing.toLocaleString('en-GB')} troops still needed`;
-        return `<article class="defence-call${call.filled ? ' call-filled' : ''}" role="listitem" data-filled="${call.filled}"><div class="call-heading"><label class="call-choice"><input type="checkbox" data-call-select="${escape(call.key)}"${selectedCalls.has(call.key) ? ' checked' : ''}${mapBusy ? ' disabled' : ''} aria-label="Select call for ${escape(player)} ${coordText(call)} at ${formatUTC(call.deadlineMs)}"><strong>${escape(player)}</strong>${alliance ? ` <span class="muted">[${escape(alliance)}]</span>` : ''}${selectedCall?.key === call.key ? ' <span class="call-selected">Selected</span>' : ''}</label><div class="call-location">${name ? `<a href="${escape(url)}" target="_blank" rel="noopener noreferrer">${escape(name)}</a>` : ''}${coordinateLink(call)}</div>
-          <div class="call-demand"><strong class="${call.filled || call.troopsMissing === null ? 'warn' : 'good'}">${remaining}</strong>${call.troopsNeeded === null ? '' : `<span class="muted">Target: ${call.troopsNeeded.toLocaleString('en-GB')}</span>`}</div></div>
-          <div class="call-time">${call.isImpact ? '<span class="sub">Impact</span>' : ''}<span class="digits">${formatClock(call.deadlineMs)}</span><span class="sub">${formatDay(call.deadlineMs)} UTC</span></div><div class="call-actions"><button type="button" class="small" data-call-key="${escape(call.key)}"${call.filled ? ' title="This call is already filled"' : ''}${mapBusy || !selectedId ? ' disabled' : ''}>Calculate</button></div></article>`;
+        const intercept = call.mode === 'intercept', source = call.source === 'manual' ? 'Manual' : call.isImpact ? 'Discord' : 'Travco';
+        const margin = $('buffer-seconds').valueAsNumber, validMargin = Number.isInteger(margin) && margin >= 0 && margin <= 86400;
+        return `<article class="defence-call${call.filled ? ' call-filled' : ''}" role="listitem" data-filled="${call.filled}" data-target-key="${escape(call.key)}" data-target-source="${call.source}"><div class="call-heading"><label class="call-choice"><input type="checkbox" data-call-select="${escape(call.key)}"${selectedCalls.has(call.key) ? ' checked' : ''}${mapBusy ? ' disabled' : ''} aria-label="Select target for ${escape(player)} ${coordText(call)} at ${formatUTC(call.deadlineMs)}"><strong>${escape(player)}</strong>${alliance ? ` <span class="muted">[${escape(alliance)}]</span>` : ''}${selectedCall?.key === call.key ? ' <span class="call-selected">Selected</span>' : ''}</label><div class="call-location">${name ? `<a href="${escape(url)}" target="_blank" rel="noopener noreferrer">${escape(name)}</a>` : ''}${coordinateLink(call)}<span class="target-origin">${source}</span></div>
+          ${call.source === 'manual' ? '' : `<div class="call-demand"><strong class="${call.filled || call.troopsMissing === null ? 'warn' : 'good'}">${remaining}</strong>${call.troopsNeeded === null ? '' : `<span class="muted">Target: ${call.troopsNeeded.toLocaleString('en-GB')}</span>`}</div>`}
+          <label class="target-type spaced"><span class="visually-hidden">Target type for ${escape(player)} ${coordText(call)}</span><select data-target-mode="${escape(call.key)}"${mapBusy ? ' disabled' : ''}><option value="defence"${!intercept ? ' selected' : ''}>Def call</option><option value="intercept"${intercept ? ' selected' : ''}>Intercept</option></select><span class="muted">${intercept ? 'Exact arrival' : validMargin ? margin+'s before' : 'Check arrival margin'}</span></label>
+          ${missingFromPaste(call) ? '<span class="sub warn">Missing from latest paste; kept in targets.</span>' : ''}</div>
+          <div class="call-time"><span class="sub">${intercept ? 'Intercept' : call.isImpact ? 'Impact' : 'Deadline'}</span><span class="digits">${formatClock(call.deadlineMs)}</span><span class="sub">${formatDay(call.deadlineMs)} UTC</span></div><div class="call-actions"><button type="button" class="small" data-call-key="${escape(call.key)}"${call.filled ? ' title="This call is already filled"' : ''}${mapBusy || !selectedId ? ' disabled' : ''}>Calculate</button><button type="button" class="small" data-remove-target="${escape(call.key)}"${mapBusy ? ' disabled' : ''}>Remove</button></div></article>`;
       }).join('');
-      if (callsSnapshot && !active.length) $('defence-call-list').innerHTML = '<p class="muted">No active calls.</p>';
-      const past = callsSnapshot ? callsSnapshot.calls.length-active.length : 0;
+      if (!active.length) $('defence-call-list').innerHTML = '<p class="muted">No active targets. Add a target or paste Travco calls.</p>';
+      const imported = callsSnapshot?.calls.filter(call => call.deadlineMs > now) || [];
+      const past = callsSnapshot ? callsSnapshot.calls.length-imported.length : 0;
       const partial = callsSnapshot && callsSnapshot.reportedCount !== null && callsSnapshot.rows < callsSnapshot.reportedCount;
       const warnings = callsSnapshot?.warnings || [];
-      const filled = active.filter(call => call.filled).length;
+      const filled = imported.filter(call => call.filled).length;
       const message = callsError ? `Import failed: ${callsError}${callsSnapshot ? ' Previous calls kept.' : ''}`
-        : [active.length ? `${active.length} ${active.length === 1 ? 'call' : 'calls'}` : '',
+        : [imported.length ? `${imported.length} ${imported.length === 1 ? 'call' : 'calls'}` : '',
           filled ? `${filled} filled` : '',
           partial ? `Partial import: ${callsSnapshot.rows}/${callsSnapshot.reportedCount}` : '',
           warnings.length ? `${warnings.length} ${warnings.length === 1 ? 'call' : 'calls'} skipped. ${warnings[0]}` : ''].filter(Boolean).join('; ');
@@ -362,8 +385,8 @@ a.send-wait{color:var(--green);text-underline-offset:3px}
       const expired = selectedCall.deadlineMs <= now;
       const village = villages.find(v => v.x === selectedCall.x && v.y === selectedCall.y);
       const mismatch = village && !!selectedCall.player && village.player.normalize('NFC').toLocaleLowerCase() !== selectedCall.player.normalize('NFC').toLocaleLowerCase();
-      const missing = callsSnapshot && !callsSnapshot.calls.some(call => call.key === selectedCall.key);
-      const warnings = [selectedCall.filled ? 'Filled - no more troops needed.' : '',expired ? selectedCall.isImpact ? 'Impact passed.' : 'Deadline passed.' : '',missing ? 'Missing from latest paste.' : '',mismatch ? 'Map owner differs; verify target.' : ''].filter(Boolean);
+      const missing = missingFromPaste(selectedCall);
+      const warnings = [selectedCall.filled ? 'Filled - no more troops needed.' : '',expired ? selectedCall.mode === 'intercept' ? 'Interception time passed.' : selectedCall.isImpact ? 'Impact passed.' : 'Deadline passed.' : '',missing ? 'Missing from latest paste.' : '',mismatch ? 'Map owner differs; verify target.' : ''].filter(Boolean);
       const message = warnings.length ? `${coordText(selectedCall)} ${warnings.join(' ')}` : '';
       if ($('selected-call-status').textContent !== message) status('selected-call-status',message);
       $('selected-call-status').classList.toggle('warn',!!selectedCall.filled || expired || !!mismatch || !!missing);
@@ -373,17 +396,18 @@ a.send-wait{color:var(--green);text-underline-offset:3px}
   $('travco-paste').addEventListener('input',() => {
     const text = $('travco-paste').value;
     if (!text.trim()) {
-      if (lastPlan?.source === 'calls') invalidate();
-      selectedCalls.clear();
-      callsSnapshot = null; callsError = ''; clearCallSelection();
+      callsSnapshot = null; callsError = '';
+      if (lastPlan) rerenderPlan(Date.now());
     } else {
       try {
         if (typeof parseTravcoDefenceCalls !== 'function') throw new Error('Update travian-planner-core.js beside this page to read Travco calls.');
         const next = parseTravcoDefenceCalls(text);
         if (next.calls.some(call => typeof call.filled !== 'boolean' || !Object.hasOwn(call,'troopsMissing') || !Object.hasOwn(call,'troopsNeeded'))) throw new Error('Update travian-planner-core.js to read troop requirements and filled calls.');
-        callsSnapshot = next; callsError = '';
-        if (lastPlan?.source === 'calls' && lastPlan.plans.some(plan => !next.calls.some(call => call.key === plan.callKey))) invalidate();
-        const refreshed = selectedCall && next.calls.find(call => call.key === selectedCall.key);
+        const merged = new Map(targets);
+        for (const call of next.calls) merged.set(call.key,{...call,source:'travco',mode:targets.get(call.key)?.mode ?? 'defence'});
+        if (merged.size > 1000) throw new Error('At most 1,000 targets can be listed. Remove old targets before importing more.');
+        targets = merged; callsSnapshot = next; callsError = '';
+        const refreshed = selectedCall && targets.get(selectedCall.key);
         if (refreshed) selectedCall = refreshed;
         if (lastPlan) renderPlan(false);
       } catch (error) { callsError = error.message; }
@@ -391,43 +415,71 @@ a.send-wait{color:var(--green);text-underline-offset:3px}
     renderCalls(true); syncDisplayTimer();
   });
   $('clear-calls').addEventListener('click',() => {
-    if (lastPlan?.source === 'calls') invalidate();
-    selectedCalls.clear();
     $('travco-paste').value = ''; callsSnapshot = null; callsError = '';
-    clearCallSelection(); renderCalls(true); syncDisplayTimer();
+    renderCalls(true); if (lastPlan) rerenderPlan(Date.now()); syncDisplayTimer();
   });
   $('calls-all').addEventListener('change',() => {
     selectedCalls.clear();
-    if ($('calls-all').checked) for (const call of callsSnapshot?.calls || []) if (call.deadlineMs > Date.now()) selectedCalls.add(call.key);
+    if ($('calls-all').checked) for (const call of activeTargets()) selectedCalls.add(call.key);
     if (lastPlan?.source === 'calls') invalidate();
     renderCalls(true);
   });
   $('defence-call-list').addEventListener('change',event => {
+    const type = event.target.closest('select[data-target-mode]');
+    if (type) {
+      try {
+        const previous = targets.get(type.dataset.targetMode);
+        if (!previous) throw new Error('This target is no longer available.');
+        const {mode} = defenceTargetTiming(type.value,0), next = {...previous,mode};
+        targets.set(next.key,next);
+        if (selectedCall?.key === next.key) { selectedCall = next; $('target-mode').value = mode; updateTargetMode(); }
+        invalidate(); renderCalls(true);
+      } catch (error) { status('target-list-status',error.message,true); renderCalls(true); }
+      return;
+    }
     const input = event.target.closest('input[data-call-select]');
     if (!input) return;
     if (input.checked) selectedCalls.add(input.dataset.callSelect); else selectedCalls.delete(input.dataset.callSelect);
     if (lastPlan?.source === 'calls') invalidate();
     renderCalls(true);
   });
+  function removeTargets(keys) {
+    const removed = new Set(keys);
+    for (const key of removed) { targets.delete(key); selectedCalls.delete(key); }
+    if (selectedCall && removed.has(selectedCall.key)) clearCallSelection();
+    if (lastPlan?.plans.some(plan => removed.has(plan.callKey))) {
+      const plans = lastPlan.plans.filter(plan => !removed.has(plan.callKey));
+      if (plans.length) { lastPlan = {...lastPlan,plans}; prunePlans(Date.now()); rerenderPlan(Date.now(),true); }
+      else { invalidate(); status('plan-status',''); }
+    }
+    status('target-list-status',`${removed.size} ${removed.size === 1 ? 'target removed' : 'targets removed'}.`);
+    renderCalls(true); syncDisplayTimer();
+  }
+  $('remove-all-targets').addEventListener('click',() => {
+    if (targets.size && confirm(`Remove all ${targets.size} targets? Your account setup will be kept.`)) removeTargets([...targets.keys()]);
+  });
   $('defence-call-list').addEventListener('click',event => {
+    const remove = event.target.closest('button[data-remove-target]');
+    if (remove) { if (!remove.disabled) removeTargets([remove.dataset.removeTarget]); return; }
     const button = event.target.closest('button[data-call-key]');
     if (!button || button.disabled) return;
-    const call = callsSnapshot?.calls.find(value => value.key === button.dataset.callKey);
+    const call = targets.get(button.dataset.callKey);
     if (!call || call.deadlineMs <= Date.now()) {
-      updateDisplay(); status('calls-status',!call ? 'Call no longer available. Choose another call.'
-        : `This ${call.isImpact ? 'impact time' : 'call deadline'} has passed. Choose another call.`,true); return;
+      updateDisplay(); status('target-list-status',!call ? 'Target no longer available. Choose another target.'
+        : 'This target time has passed. Choose another target.',true); return;
     }
     selectedCall = call;
     presentTarget(call);
     $('attack-date').value = isoTime(call.deadlineMs).slice(0,10);
     $('attack-time').value = formatClock(call.deadlineMs); $('attack-time').setAttribute('aria-invalid','false');
-    $('deadline-kind').textContent = call.isImpact ? 'Attack lands' : 'Call deadline';
+    $('target-mode').value = call.mode; updateTargetMode();
     renderCalls(true);
     if (calculateDefence()) $('results').scrollIntoView({block:'start'});
   });
   function enableControls() {
     $('player-select').disabled = !players.length || mapBusy;
     $('calculate').disabled = mapBusy || !selectedId;
+    $('add-target').disabled = mapBusy;
     $('save-setup').disabled = !selectedId || mapBusy;
     $('setup-file').disabled = mapBusy;
     $('setup-import').disabled = mapBusy;
@@ -437,11 +489,12 @@ a.send-wait{color:var(--green);text-underline-offset:3px}
     $('remember-setup').disabled = mapBusy;
     $('setup-collapse').disabled = !selectedId;
     for (const button of $('defence-call-list').querySelectorAll('[data-call-key]')) {
-      const call = callsSnapshot?.calls.find(value => value.key === button.dataset.callKey);
+      const call = targets.get(button.dataset.callKey);
       button.disabled = mapBusy || !selectedId || !call;
     }
     for (const input of $('defence-call-list').querySelectorAll('[data-call-select]')) input.disabled = mapBusy;
-    updateCallControls(callsSnapshot?.calls.filter(call => call.deadlineMs > Date.now()) || []);
+    for (const input of $('defence-call-list').querySelectorAll('[data-target-mode],[data-remove-target]')) input.disabled = mapBusy;
+    updateCallControls(activeTargets());
   }
   function renderSetupSummary() {
     const profile = currentProfile(), player = currentPlayer();
@@ -758,7 +811,7 @@ a.send-wait{color:var(--green);text-underline-offset:3px}
     if (event.inputType === 'insertFromPaste') normalizeAttackInput();
   });
   $('attack-date').addEventListener('input',() => { clearCallSelection(); invalidate(); });
-  $('buffer-seconds').addEventListener('input',() => { invalidate(); saveBrowserSetup(); });
+  $('buffer-seconds').addEventListener('input',() => { invalidate(); renderCalls(true); saveBrowserSetup(); });
   $('attack-date').value = isoTime(Date.now()).slice(0,10);
   function defenceSettings() {
     return validateSettings({buffer:$('buffer-seconds').valueAsNumber});
@@ -931,7 +984,7 @@ a.send-wait{color:var(--green);text-underline-offset:3px}
       return equipment.length ? [{option:{...option,equipment},index}] : [];
     });
   }
-  const callForPlan = plan => callsSnapshot?.calls.find(call => call.key === plan.callKey) || plan.call;
+  const callForPlan = plan => targets.get(plan.callKey) || plan.call;
   const targetName = plan => plan.target ? `${plan.target.name} - ${plan.target.player}` : plan.call?.villageName || 'Unknown village';
   function clockUrl(option,plan) {
     const label = village => [village?.player,village?.name].filter(Boolean).join(' / ');
@@ -965,8 +1018,8 @@ a.send-wait{color:var(--green);text-underline-offset:3px}
   const copyHtml = entry => `<button class="small" type="button" data-copy-plan="${entry.planIndex}" data-copy-group="${entry.groupIndex}" data-copy-option="${entry.index}">Copy</button>`;
   function destinationHtml(plan) {
     return `<strong>${escape(targetName(plan))}</strong> ${coordinateLink(plan.settings.target)}
-      <span class="sub">Defence lands ${formatClock(plan.cutoff)} &middot; ${formatDay(plan.cutoff)} UTC</span>
-      <span class="sub">${plan.isCallDeadline ? 'Deadline' : 'Impact'} ${formatClock(plan.settings.attackMs)}</span>${callForPlan(plan)?.filled ? '<span class="hero-flag">Filled - no more troops needed</span>' : ''}`;
+      <span class="sub">${plan.targetMode === 'intercept' ? 'Intercept lands' : 'Defence lands'} ${formatClock(plan.cutoff)} &middot; ${formatDay(plan.cutoff)} UTC</span>
+      <span class="sub">${plan.targetMode === 'intercept' ? 'Exact arrival (0s before)' : `${plan.isCallDeadline ? 'Deadline' : 'Impact'} ${formatClock(plan.settings.attackMs)}; ${plan.settings.buffer}s before`}</span>${callForPlan(plan)?.filled ? '<span class="hero-flag">Filled - no more troops needed</span>' : ''}`;
   }
   function optionTable(entries,now) {
     return `<div class="table-wrap"><table><thead><tr><th>Troops / hero</th><th>Travel</th><th>Send (UTC)</th><th></th></tr></thead><tbody>${entries.map(entry => {
@@ -1000,22 +1053,22 @@ a.send-wait{color:var(--green);text-underline-offset:3px}
       callForPlan(value)?.filled ? `${coordText(value.settings.target)} Filled - no more troops needed.` : '',
       !value.groups.length && !value.notices.length ? `${multiple ? coordText(value.settings.target)+' '+formatUTC(value.settings.attackMs)+': ' : ''}No available options for this landing time.` : '',
       !value.target ? `${multiple ? coordText(value.settings.target)+' ' : ''}Target not found in map.sql. Verify coordinates.` : '',
-      value.callKey && callsSnapshot && !callsSnapshot.calls.some(call => call.key === value.callKey) ? `${coordText(value.settings.target)} Missing from latest paste.` : '',
+      missingFromPaste(callForPlan(value)) ? `${coordText(value.settings.target)} Missing from latest paste.` : '',
       ...value.notices
     ].filter(Boolean)))];
     const filled = plans.filter(value => callForPlan(value)?.filled).length;
     const noticeHtml = multiple && notices.length > 1
       ? `<details class="notice" data-details-key="call-notices"><summary>${notices.length} notices${filled ? `; ${filled} filled ${filled === 1 ? 'call' : 'calls'}` : ''}</summary>${notices.map(message => `<p class="spaced">${linkedCoordinates(message)}</p>`).join('')}</details>`
       : notices.map(message => `<p class="notice">${linkedCoordinates(message)}</p>`).join('');
-    const metadata = multiple ? `<details data-details-key="result-targets"><summary>${plans.length} defence calls</summary>${plans.map(value => `<div class="call-destination spaced">${destinationHtml(value)}</div>`).join('')}</details>`
+    const metadata = multiple ? `<details data-details-key="result-targets"><summary>${plans.length} targets</summary>${plans.map(value => `<div class="call-destination spaced">${destinationHtml(value)}</div>`).join('')}</details>`
       : `<p><strong>${escape(targetName(plan))} ${coordinateLink(plan.settings.target)}</strong></p>
       <div class="timing-summary">
-        <div><span class="eyebrow">${plan.isCallDeadline ? 'Call deadline' : 'Attack lands'}</span><span class="digits">${formatClock(plan.settings.attackMs)}</span><span class="sub">${formatDay(plan.settings.attackMs)} UTC</span></div>
-        <div><span class="eyebrow">Defence lands</span><span class="digits good">${formatClock(plan.cutoff)}</span><span class="sub">${formatDay(plan.cutoff)} UTC</span></div>
+        <div><span class="eyebrow">${plan.targetMode === 'intercept' ? 'Intercept time' : plan.isCallDeadline ? 'Call deadline' : 'Attack lands'}</span><span class="digits">${formatClock(plan.settings.attackMs)}</span><span class="sub">${formatDay(plan.settings.attackMs)} UTC</span></div>
+        <div><span class="eyebrow">${plan.targetMode === 'intercept' ? 'Exact arrival' : 'Defence lands'}</span><span class="digits good">${formatClock(plan.cutoff)}</span><span class="sub">${formatDay(plan.cutoff)} UTC</span></div>
       </div>`;
     $('result-meta').innerHTML = `${metadata}
       ${total ? `<p class="muted"><strong class="good">${total} available ${total === 1 ? 'option' : 'options'}</strong></p>` : ''}
-      ${multiple ? '<p class="notice">Rows are alternatives. Troops and the single hero are not reserved between calls.</p>' : ''}
+      ${multiple ? '<p class="notice">Rows are alternatives. Troops and the single hero are not reserved between targets.</p>' : ''}
       ${noticeHtml}`;
     $('result-village-filters').hidden = !groups.length;
     $('result-village-chips').innerHTML = groups.map(group => `<div class="chip village-filter"><label class="check"><input type="checkbox" data-result-filter="${group.origin.did}"${resultVillageSelected(group) ? ' checked' : ''}><span>${escape(group.origin.name)}</span></label>${coordinateLink(group.origin)}
@@ -1085,7 +1138,7 @@ a.send-wait{color:var(--green);text-underline-offset:3px}
     $('results').querySelector(`input[data-hero-items="${village}"]`)?.focus({preventScroll:true});
   });
   function syncDisplayTimer() {
-    const needed = !!lastPlan?.plans.some(plan => plan.groups.length) || !!callsSnapshot?.calls.some(call => call.deadlineMs > Date.now());
+    const needed = !!lastPlan?.plans.some(plan => plan.groups.length) || activeTargets().length > 0;
     if (needed && sendTimer === null) sendTimer = setInterval(updateDisplay,1000);
     else if (!needed && sendTimer !== null) { clearInterval(sendTimer); sendTimer = null; }
   }
@@ -1106,20 +1159,44 @@ a.send-wait{color:var(--green);text-underline-offset:3px}
     renderCalls(); syncDisplayTimer();
   }
   document.addEventListener('visibilitychange',() => { if (!document.hidden) updateDisplay(); });
+  function readManualTarget() {
+    const target = readTarget(), time = normalizeClockTime($('attack-time').value), mode = $('target-mode').value;
+    defenceTargetTiming(mode,0);
+    const deadlineMs = parseUTC(`${$('attack-date').value}T${time}`,mode === 'intercept' ? 'Interception time' : 'Attack landing');
+    if (deadlineMs <= Date.now()) throw new Error('The target time must be later than now. Check its UTC date and time.');
+    const village = villages.find(value => value.x === target.x && value.y === target.y);
+    return {...target,mode,deadlineMs,isImpact:true,source:'manual',player:village?.player || '',alliance:village?.alliance || '',
+      villageName:village?.name || '',troopsNeeded:null,troopsMissing:null,filled:false};
+  }
+  $('add-target').addEventListener('click',() => {
+    try {
+      const target = readManualTarget();
+      const existing = [...targets.values()].find(value => value.source === 'manual' && value.x === target.x && value.y === target.y
+        && value.deadlineMs === target.deadlineMs && value.mode === target.mode);
+      if (!existing && targets.size >= 1000) throw new Error('At most 1,000 targets can be listed. Remove old targets before adding more.');
+      const entry = existing || {...target,key:`manual:${++manualTargetSequence}`};
+      targets.set(entry.key,entry); selectedCalls.add(entry.key); selectedCall = entry;
+      invalidate();
+      presentTarget(entry); $('attack-time').value = formatClock(entry.deadlineMs); $('attack-time').setAttribute('aria-invalid','false');
+      updateTargetMode(); renderCalls(true); syncDisplayTimer(); status('plan-error','');
+      status('target-list-status',existing ? 'Target already listed; selected.' : `${entry.mode === 'intercept' ? 'Intercept' : 'Def call'} target added and selected.`);
+    } catch (error) { status('plan-error',error.message,true); }
+  });
   function calculateDefence() {
     invalidate();
     try {
       if (!currentProfile()) throw new Error('Select your account in Setup first.');
       const target = readTarget(), time = normalizeClockTime($('attack-time').value);
-      const preferences = defenceSettings(), calculatedAt = Date.now();
+      const {mode,buffer} = defenceTargetTiming($('target-mode').value,$('buffer-seconds').valueAsNumber), calculatedAt = Date.now();
       const settings = {target,attackMs:parseUTC(`${$('attack-date').value}T${time}`,'Attack landing'),
         referenceMs:calculatedAt,
-        buffer:preferences.buffer,calculatedAt};
-      const activeCall = selectedCall && selectedCall.x === target.x && selectedCall.y === target.y && selectedCall.deadlineMs === settings.attackMs ? selectedCall : null;
+        buffer,calculatedAt};
+      const activeCall = selectedCall && selectedCall.x === target.x && selectedCall.y === target.y && selectedCall.deadlineMs === settings.attackMs && selectedCall.mode === mode ? selectedCall : null;
       const plan = buildPlan(villages,currentProfile(),settings);
       plan.callKey = activeCall?.key ?? null;
       plan.call = activeCall;
-      plan.isCallDeadline = !!activeCall && !activeCall.isImpact;
+      plan.targetMode = mode;
+      plan.isCallDeadline = mode === 'defence' && !!activeCall && !activeCall.isImpact;
       const now = Date.now();
       plan.groups = availablePlanGroups(plan,now);
       lastPlan = {plans:[plan],playerId:plan.playerId,calculatedAt,source:'single'}; sendOrderPage = 0;
@@ -1142,8 +1219,8 @@ a.send-wait{color:var(--green);text-underline-offset:3px}
     invalidate();
     try {
       if (!currentProfile()) throw new Error('Select your account in Setup first.');
-      const calculatedAt = Date.now(), calls = callsSnapshot?.calls.filter(call => selectedCalls.has(call.key)) || [];
-      const plans = buildCallPlans(villages,currentProfile(),calls,{referenceMs:calculatedAt,calculatedAt,buffer:defenceSettings().buffer});
+      const calculatedAt = Date.now(), calls = activeTargets().filter(call => selectedCalls.has(call.key));
+      const plans = buildCallPlans(villages,currentProfile(),calls,{referenceMs:calculatedAt,calculatedAt,buffer:$('buffer-seconds').valueAsNumber});
       lastPlan = {plans,playerId:currentProfile().playerId,calculatedAt,source:'calls'};
       clearCallSelection(); resultView = 'send-order'; sendOrderPage = 0;
       prunePlans(Date.now()); renderPlan(); updateDisplay(); status('plan-status','');
@@ -1176,12 +1253,12 @@ a.send-wait{color:var(--green);text-underline-offset:3px}
     }
     const detail = armyDetail(option);
     const text = [
-      `TS12 defence - ${option.origin.player}`,
+      `TS12 ${plan.targetMode === 'intercept' ? 'intercept' : 'defence'} - ${option.origin.player}`,
       `From: ${option.origin.name} ${coordText(option.origin)} -> ${coordText(plan.settings.target)}`,
       `Troops: ${option.load.label}${detail ? '. '+detail : ''}`,
       `Equipment: ${option.equipment.map(e => e.label).join(' OR ')}`,
       `Send: ${formatUTC(option.sendAt)}`,
-      `Arrival: ${formatUTC(plan.cutoff)}; ${plan.isCallDeadline ? 'call deadline' : 'attack'}: ${formatUTC(plan.settings.attackMs)}`,
+      `Arrival: ${formatUTC(plan.cutoff)}; ${plan.targetMode === 'intercept' ? 'intercept (exact)' : plan.isCallDeadline ? 'call deadline' : 'attack'}: ${formatUTC(plan.settings.attackMs)}`,
       `Travel: ${duration(option.seconds)}`,
       option.artefact > 1 ? artefactText(option.artefact) : '',
       callForPlan(plan)?.filled ? 'Filled call - no more troops needed.' : '',

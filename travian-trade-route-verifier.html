@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com/beacon.min.js; style-src 'unsafe-inline'; connect-src 'self' https://raw.githubusercontent.com/acelarper/travian-dump/main/map.sql https://cloudflareinsights.com/cdn-cgi/rum; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Trade route verifier</title>
+<style>
+:root{color-scheme:dark;--bg:#0e1013;--panel:#171b20;--field:#101419;--line:#303840;--dim:#a1adb7;--text:#edf1f3;--accent:#b0dfcf;--bad:#ffa6ac}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 "Segoe UI",system-ui,sans-serif}
+main{max-width:1080px;margin:auto;padding:40px 24px}
+h1,h2,p{margin:0}
+h1{font-size:26px;letter-spacing:-.7px;font-weight:600;margin-bottom:18px}
+h2{font-size:17px;font-weight:600}
+.panel{min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-bottom:16px}
+summary{cursor:pointer;color:var(--dim)}
+#source>summary{color:var(--text);font-weight:550}
+#importForm{margin-top:12px}
+textarea,input,select,button{font:inherit}
+textarea,input,select{background:var(--field);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px 8px;max-width:100%}
+textarea{display:block;width:100%;min-height:80px;resize:vertical}
+button{cursor:pointer;border:1px solid transparent;border-radius:7px;background:var(--accent);color:#14261f;font-weight:600;padding:7px 13px}
+button.secondary{color:var(--text);background:var(--field);border-color:var(--line)}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.actions,.controls,.heading{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.actions,.controls{margin-top:12px}
+.controls{align-items:flex-end}
+.controls label{display:grid;gap:3px;color:var(--dim);font-size:12px}
+.controls input,.controls select{font-size:14px;min-height:36px}
+.heading{justify-content:space-between}
+.muted,small{color:var(--dim);font-size:12px}
+.notice{margin-top:10px;font-size:13px}
+.error,[data-state=over]{color:var(--bad)}
+[data-state=fit],.proposed{color:var(--accent)}
+#summary{display:block;font-size:16px;font-weight:600;margin:18px 0 8px}
+.scroll{max-width:100%;overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
+thead th{font-weight:500;color:var(--dim);font-size:12px;white-space:nowrap}
+tbody th{font-weight:500;overflow-wrap:anywhere;min-width:9em}
+td{white-space:nowrap}
+td small,th small{display:block;font-weight:400}
+input[type=number]{width:5.2em}
+input[type=time]{width:10em}
+td[data-label=Trips] input{width:3.5em}
+.proposed{margin-top:3px}
+.village-options a{display:block}
+.note-row{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+@media(max-width:720px){
+  main{padding:24px 12px}.panel{padding:14px}
+  .scroll{overflow:visible}
+  thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  table,tbody{display:block}tbody tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px 12px;padding:12px 0;border-bottom:1px solid var(--line)}
+  th,td{border:0;padding:0;min-width:0}tbody th{grid-column:1/-1}
+  td::before{display:block;content:attr(data-label);font-size:11px;color:var(--dim)}
+  input[type=time]{width:100%;font-size:12px;padding:5px 2px}
+}
+</style>
+<!-- travian-tools:loader -->
+<script id="travian-tools-script" src="travian-navigation.js" data-page="travian-trade-route-verifier.html" defer></script>
+<!-- /travian-tools:loader -->
+</head>
+<body>
+<main>
+  <h1>Trade route verifier</h1>
+  <details id="source" class="panel" open>
+    <summary>Marketplace text</summary>
+    <form id="importForm">
+      <textarea id="paste" aria-label="Marketplace Trade routes page" placeholder="Paste the Trade routes page" rows="4" spellcheck="false"></textarea>
+      <div class="actions">
+        <button type="submit">Verify routes</button><button type="button" class="secondary" id="openFile">Open .txt</button>
+        <input id="file" type="file" accept=".txt,text/plain" hidden>
+      </div>
+      <p id="importError" class="notice error" role="alert" hidden></p>
+    </form>
+  </details>
+  <section id="results" class="panel" aria-labelledby="origin" hidden>
+    <div class="heading"><h2 id="origin" tabindex="-1"></h2><span id="routeCount" class="muted"></span></div>
+    <div class="note-row"><p id="mapNote" class="notice muted" role="status" hidden></p><button id="retry" class="secondary" type="button" hidden>Retry map</button></div>
+    <form id="editor" novalidate>
+      <div class="controls">
+        <label>Merchant limit<input id="fleet" type="number" min="0" max="1000000" step="1" placeholder="Limit" title="Merchants available for these routes; defaults to the marketplace level"></label>
+        <label>Repeat assumption (all routes)<select id="period"></select></label>
+        <button type="submit" class="secondary">Recheck</button>
+      </div>
+      <p id="clockNote" class="notice muted" hidden>No page clock: listed starts are treated as the same day.</p>
+      <output id="summary" aria-live="polite"></output>
+      <div class="scroll">
+        <table aria-label="Trade routes">
+          <thead><tr><th>Destination</th><th>Send at</th><th>One way</th><th title="Back-to-back round trips per start">Trips</th><th>Merchants</th><th title="Maximum while this route is out, with other routes unchanged">Max / trip</th><th>Fleet check</th></tr></thead>
+          <tbody id="routeRows"></tbody>
+        </table>
+      </div>
+      <div class="actions">
+        <button type="button" id="suggest" class="secondary"></button>
+        <span id="proposal" role="status"></span><button type="button" id="apply" hidden>Use in draft</button>
+      </div>
+    </form>
+  </section>
+</main>
+<script src="travian-planner-core.js"></script>
+<script src="travian-trade-routes.js"></script>
+<script>
+'use strict';
+(() => {
+  const api = globalThis.TravianTradeRoutes, shared = globalThis.TravianDefence;
+  const $ = id => document.getElementById(id);
+  const node = (tag, text) => {
+    const el = document.createElement(tag);
+    if (text !== undefined) el.textContent = text;
+    return el;
+  };
+  const note = (id, text) => { $(id).textContent = text; $(id).hidden = !text; };
+  const emptyIndex = new Map();
+  let page = null, world = null, loading = false, rows = [], suggestion = null, revision = 0;
+  for (const period of api.PERIODS) {
+    const label = !period ? 'Listed starts only' : period < 3600 ? `Every ${period / 60} min`
+      : period === 3600 ? 'Every hour' : period === 86400 ? 'Daily' : `Every ${period / 3600} hours`;
+    $('period').add(new Option(label, period));
+  }
+  $('suggest').textContent = `Suggest times (\u00b1${api.SHIFT_MINUTES} min)`;
+
+  function mapLink(text, point) {
+    const a = node('a', text), url = new URL('/map', shared.SERVER);
+    url.searchParams.set('x', point.x); url.searchParams.set('y', point.y);
+    a.href = url.href; a.target = '_blank'; a.rel = 'noopener noreferrer';
+    return a;
+  }
+  function showPlaces() {
+    if (!page) return;
+    const lookup = route => api.destinations(route, page.places, world || emptyIndex);
+    const origin = lookup({ name: page.origin });
+    $('origin').replaceChildren(origin.length === 1 ? mapLink(page.origin, origin[0]) : page.origin || 'Routes');
+    page.routes.forEach((route, i) => {
+      const points = lookup(route), cell = rows[i].destination;
+      if (points.length === 1) {
+        const a = mapLink(route.name, points[0]);
+        a.append(node('small', shared.coordText(points[0]))); cell.replaceChildren(a);
+      } else if (points.length) {
+        const choices = node('details'); choices.className = 'village-options';
+        choices.append(node('summary', `${route.name} (${points.length} matches)`));
+        for (const p of points) choices.append(mapLink(`${p.player || route.name} ${shared.coordText(p)}`, p));
+        cell.replaceChildren(choices);
+      } else cell.replaceChildren(route.name, node('small', loading ? 'Looking up...' : 'No coordinates'));
+    });
+  }
+  async function loadMap() {
+    if (world || loading) return;
+    loading = true; $('retry').hidden = true; note('mapNote', 'Loading map.sql...'); showPlaces();
+    try {
+      const url = location.protocol === 'file:' ? 'https://raw.githubusercontent.com/acelarper/travian-dump/main/map.sql' : new URL('map.sql', location.href);
+      const response = await fetch(url, { credentials: 'omit', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(20000) });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      if (Number(response.headers.get('content-length')) > shared.MAP_LIMIT) throw new Error('File exceeds 40 MB');
+      world = api.indexPlaces(shared.parseMapSql(await response.text()));
+      note('mapNote', '');
+    } catch (error) {
+      note('mapNote', `Map unavailable (${error.message}). Using pasted coordinates.`);
+      $('retry').hidden = false;
+    } finally { loading = false; showPlaces(); }
+  }
+  function makeRow(route) {
+    const tr = node('tr'), destination = node('th');
+    destination.scope = 'row'; tr.append(destination);
+    const cell = label => { const td = node('td'); td.dataset.label = label; tr.append(td); return td; };
+    const field = (type, value, label, min, max) => {
+      const input = node('input');
+      input.type = type; input.step = '1'; input.value = value;
+      if (min !== undefined) { input.min = min; input.max = max; }
+      input.setAttribute('aria-label', `${route.name}: ${label}`);
+      cell(label).append(input); return input;
+    };
+    const start = field('time', api.formatTime(route.start), 'Send at'), proposed = node('small');
+    proposed.className = 'proposed'; start.after(proposed);
+    cell('One way').textContent = api.formatTime(route.oneWay);
+    const trips = field('number', route.trips, 'Trips', 1, 3), merchants = field('number', route.merchants, 'Merchants', 1, 1000000);
+    const max = cell('Max / trip'), status = cell('Fleet check');
+    $('routeRows').append(tr);
+    return { destination, start, proposed, trips, merchants, max, status };
+  }
+  function clearProposal() {
+    suggestion = null; $('proposal').textContent = ''; $('apply').hidden = true;
+    for (const row of rows) row.proposed.textContent = '';
+  }
+  function invalidate() {
+    clearProposal();
+    for (const row of rows) { row.max.textContent = row.status.textContent = '\u2014'; delete row.status.dataset.state; }
+    $('summary').textContent = 'Recheck edits.'; delete $('summary').dataset.state;
+    $('clockNote').hidden = !page || page.clock !== null || $('period').value !== '0';
+  }
+  function balance(peak, fleet) {
+    return `peak ${peak} / ${fleet} \u00b7 ${peak > fleet ? `${peak - fleet} short` : `${fleet - peak} spare`}`;
+  }
+  function check() {
+    invalidate();
+    try {
+      const routes = page.routes.map((r, i) => {
+        const row = rows[i];
+        if (!row.start.value) throw new Error(`${r.name}: enter a send time.`);
+        return { ...r, start: api.readTime(row.start.value), merchants: row.merchants.valueAsNumber, trips: row.trips.valueAsNumber };
+      });
+      const fleet = $('fleet').value === '' && !$('fleet').validity.badInput ? null : $('fleet').valueAsNumber;
+      const settings = { fleet, period: Number($('period').value), clock: page.clock };
+      const result = api.analyze(routes, settings);
+      $('summary').textContent = fleet === null ? `Peak ${result.peak} \u00b7 Enter a merchant limit.`
+        : `${result.spare < 0 ? 'Over capacity' : 'Fits'} \u00b7 ${balance(result.peak, fleet)}`;
+      if (fleet !== null) $('summary').dataset.state = result.spare < 0 ? 'over' : 'fit';
+      result.rows.forEach(({ max, over }, i) => {
+        if (max === null) return;
+        rows[i].max.textContent = max;
+        rows[i].status.textContent = over ? `Over by ${over}` : 'Fits';
+        rows[i].status.dataset.state = over ? 'over' : 'fit';
+      });
+      return { routes, settings };
+    } catch (error) { $('summary').textContent = error.message; $('summary').dataset.state = 'over'; return null; }
+  }
+  function resetSource() {
+    revision++; page = null; rows = []; clearProposal(); $('results').hidden = true; note('importError', '');
+  }
+  function verify() {
+    resetSource();
+    try { page = api.parsePage($('paste').value); }
+    catch (error) { $('source').open = true; note('importError', error.message); return; }
+    $('routeRows').replaceChildren(); rows = page.routes.map(makeRow);
+    $('fleet').value = page.fleet ?? ''; $('period').value = '0';
+    $('routeCount').textContent = `${rows.length} ${rows.length === 1 ? 'route' : 'routes'}`;
+    $('source').open = false; $('results').hidden = false;
+    showPlaces(); check(); $('origin').focus(); loadMap();
+  }
+  $('importForm').addEventListener('submit', event => { event.preventDefault(); verify(); });
+  $('paste').addEventListener('input', resetSource);
+  $('openFile').addEventListener('click', () => $('file').click());
+  $('file').addEventListener('change', async () => {
+    const file = $('file').files[0];
+    if (!file) return;
+    resetSource(); const version = revision; $('file').value = '';
+    try {
+      if (file.size > 1024 * 1024) throw new Error('Choose a marketplace text file up to 1 MB.');
+      const text = await file.text();
+      if (revision === version) { $('paste').value = text; verify(); }
+    } catch (error) { if (revision === version) note('importError', error.message); }
+  });
+  $('retry').addEventListener('click', loadMap);
+  $('editor').addEventListener('input', invalidate);
+  $('editor').addEventListener('submit', event => { event.preventDefault(); check(); });
+  $('suggest').addEventListener('click', () => {
+    const draft = check();
+    if (!draft) return;
+    try {
+      const plan = api.suggestTimes(draft.routes, draft.settings);
+      if (!plan.changes) { $('proposal').textContent = 'No lower peak found within this shift.'; return; }
+      suggestion = plan;
+      plan.starts.forEach((start, i) => {
+        if (start !== draft.routes[i].start) rows[i].proposed.textContent = `\u2192 ${api.formatTime(start)}`;
+      });
+      const predicted = draft.settings.fleet === null ? `peak ${plan.peak}` : balance(plan.peak, draft.settings.fleet);
+      $('proposal').textContent = `Suggested ${predicted} \u00b7 ${plan.changes} ${plan.changes === 1 ? 'change' : 'changes'}`;
+      $('apply').hidden = false;
+    } catch (error) { $('proposal').textContent = error.message; }
+  });
+  $('apply').addEventListener('click', () => {
+    if (!suggestion) return;
+    suggestion.starts.forEach((start, i) => { rows[i].start.value = api.formatTime(start); });
+    check();
+  });
+})();
+</script>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"340927ebc211466b92ab0a2bde9e1496"}'></script>
+</body>
+</html>

@@ -1,11 +1,10 @@
 'use strict';
 (() => {
   const { integer, parseCoordinates } = globalThis.TravianDefence;
-  const DAY = 86400, SHIFT_MINUTES = 30;
-  const PERIODS = Object.freeze([0, 900, 1800, 3600, 7200, 10800, 14400, 21600, 28800, 43200, DAY]);
+  const HOUR = 3600;
   const key = name => name.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
-  const mod = (value, period) => ((value % period) + period) % period;
-  const absoluteStart = (start, clock) => start < clock ? start + DAY : start;
+  const minuteOf = start => Math.floor(start / 60) % 60;
+  const withMinute = (start, minute) => start + (integer(minute, 0, 59, 'Departure minute') - minuteOf(start)) * 60;
   const coordSuffix = /(\(\s*[+\-\u2212]?\d+\s*\|\s*[+\-\u2212]?\d+\s*\))$/;
 
   function readTime(text, duration = false) {
@@ -37,7 +36,6 @@
     const clocks = lines.filter(line => /^Local time:/i.test(line));
     if (levels.length > 1 || clocks.length > 1) throw new Error('Paste routes from one sending village at a time.');
     const fleet = levels.length ? integer(Number(levels[0].replace(/^Marketplace Level\s*/i, '')), 1, 20, 'Marketplace level') : null;
-    const clock = clocks.length ? readTime(clocks[0].replace(/^Local time:\s*/i, '').split(' ')[0]) : null;
     const population = lines.findIndex(line => /^Population:/i.test(line));
     const origin = population > 0 ? lines[population - 1] : '';
     const routes = [], places = [];
@@ -64,7 +62,7 @@
         if (lines[i].match(coordSuffix)?.[0] === lines[i]) places.push({ name: lines[i - 1], ...parseCoordinates(lines[i]) });
       }
     }
-    return { routes, fleet, clock, origin, places: indexPlaces(places) };
+    return { routes, fleet, origin, places: indexPlaces(places) };
   }
   function destinations(route, places, world) {
     if (route.point) return [route.point];
@@ -74,54 +72,29 @@
     return hints ? hints.map(p => matches.find(v => v.x === p.x && v.y === p.y) || p) : matches;
   }
 
-  // Each departure holds its merchants until the last return, excluding the return instant.
-  // For a repeated route, whole periods are permanently busy; only the remainder moves.
-  function footprint(route, period, clock) {
+  function cycle(route) {
     const duration = 2 * route.oneWay * route.trips;
-    if (!period) {
-      const start = absoluteStart(route.start, clock);
-      return { base: 0, spans: [[start, start + duration]] };
-    }
-    const start = route.start % period, tail = duration % period, end = start + tail;
-    const spans = !tail ? [] : end <= period ? [[start, end]] : [[0, end - period], [start, period]];
-    return { base: Math.floor(duration / period), spans };
+    return { base: Math.floor(duration / HOUR), tail: duration % HOUR, phase: route.start % HOUR };
   }
-  function profile(routes, windows, period, skip = -1) {
-    const events = new Map([[0, 0]]);
-    if (period) events.set(period, 0);
-    const add = (time, delta) => events.set(time, (events.get(time) || 0) + delta);
-    let busy = 0, peak = 0;
-    for (const [i, { base, spans }] of windows.entries()) {
-      if (i === skip) continue;
-      const count = routes[i].merchants;
-      busy += base * count;
-      for (const [from, to] of spans) { add(from, count); add(to, -count); }
-    }
-    const times = [...events.keys()].sort((a, b) => a - b), spans = [];
-    for (let i = 0; i < times.length - 1; i++) {
-      busy += events.get(times[i]);
-      peak = Math.max(peak, busy);
-      spans.push({ from: times[i], to: times[i + 1], busy });
-    }
-    return { peak, spans };
-  }
-  function analyze(routes, { fleet, period = 0, clock = null }) {
+  const copiesAt = ({ base, tail, phase }, tick) => base + Number((tick - phase + HOUR) % HOUR < tail);
+
+  function analyze(routes, fleet) {
     if (!routes.length) throw new Error('No routes to check.');
     if (fleet !== null) integer(fleet, 0, 1000000, 'Merchant limit');
-    if (!PERIODS.includes(period)) throw new Error('Choose a listed repeat interval.');
-    if (clock !== null) integer(clock, 0, DAY - 1, 'Page clock');
     for (const route of routes) {
-      integer(route.start, 0, DAY - 1, `${route.name}: send time`);
+      integer(route.start, 0, 24 * HOUR - 1, `${route.name}: send time`);
       integer(route.oneWay, 1, 3599999, `${route.name}: travel time`);
       integer(route.merchants, 1, 1000000, `${route.name}: merchants`);
       integer(route.trips, 1, 3, `${route.name}: trips per start`);
     }
-    const windows = routes.map(route => footprint(route, period, clock ?? 0));
-    const { peak, spans } = profile(routes, windows, period);
-    const rows = windows.map((window, i) => {
+    // Between departures there are only returns. At the return second the merchant is free.
+    const cycles = routes.map(cycle), ticks = [...new Set(cycles.map(c => c.phase))];
+    const loads = ticks.map(t => cycles.reduce((sum, c, i) => sum + copiesAt(c, t) * routes[i].merchants, 0));
+    const peak = Math.max(...loads);
+    const rows = cycles.map((c, i) => {
       let max = Infinity, rowPeak = 0;
-      for (const { from, busy } of spans) {
-        const copies = window.base + Number(window.spans.some(([a, b]) => a <= from && from < b));
+      for (let j = 0; j < ticks.length; j++) {
+        const copies = copiesAt(c, ticks[j]), busy = loads[j];
         if (!copies) continue;
         rowPeak = Math.max(rowPeak, busy);
         const others = busy - copies * routes[i].merchants;
@@ -132,64 +105,88 @@
     return { peak, spare: fleet === null ? null : fleet - peak, rows };
   }
 
-  function placement(others, window, count) {
-    let peak = others.peak, overlap = 0;
-    for (const [a, b] of window.spans) {
-      peak = Math.max(peak, count);
-      for (const { from, to, busy } of others.spans) {
-        if (from >= b) break;
-        const length = Math.min(b, to) - Math.max(a, from);
-        if (length > 0) { peak = Math.max(peak, busy + count); overlap += busy * length; }
-      }
-    }
-    return { peak: peak + window.base * count, overlap };
-  }
-  function suggestTimes(routes, settings) {
-    const before = analyze(routes, settings), period = settings.period ?? 0, clock = settings.clock ?? 0;
+  function suggestTimes(routes, fleet, priorMinutes = []) {
+    integer(fleet, 0, 1000000, 'Merchant limit');
+    const before = analyze(routes, fleet), starts = routes.map(r => r.start);
+    const unchanged = status => ({ status, starts: starts.slice(), peak: before.peak, changes: 0 });
+    if (before.spare >= 0) return unchanged('fits');
     if (routes.length > 150) throw new Error('Time suggestions support up to 150 routes.');
-    const draft = routes.map(route => ({ ...route })), windows = draft.map(route => footprint(route, period, clock));
-    const order = draft.map((_, i) => i).sort((a, b) => draft[b].merchants - draft[a].merchants || draft[b].oneWay - draft[a].oneWay);
-    const offsets = [0];
-    for (let m = 1; m <= SHIFT_MINUTES; m++) offsets.push(m * 60, -m * 60);
-    const dated = !period || settings.clock != null;
-    const candidates = routes.map(route => offsets.flatMap(offset => {
-      const absolute = absoluteStart(route.start, clock) + offset;
-      if (dated && (absolute < clock || absolute >= clock + DAY)) return [];
-      const start = mod(absolute, DAY);
-      return [{ start, window: footprint({ ...route, start }, period, clock) }];
-    }));
-    function move(i, candidate) { draft[i].start = candidate.start; windows[i] = candidate.window; }
-    const target = before.spare !== null && before.spare < 0 ? settings.fleet : null;
-    for (let pass = 0; pass < 4; pass++) {
-      let changed = false, fits = false;
-      for (const i of order) {
-        const others = profile(draft, windows, period, i);
-        let best, bestScore;
-        for (const candidate of candidates[i]) {
-          const score = placement(others, candidate.window, draft[i].merchants);
-          if (target !== null && score.peak <= target) { best = candidate; fits = true; break; }
-          // On a peak plateau, reduce merchant-seconds overlapping other routes.
-          if (!best || score.peak < bestScore.peak || (score.peak === bestScore.peak && score.overlap < bestScore.overlap)) {
-            best = candidate; bestScore = score;
-          }
+    const cycles = routes.map(cycle);
+    const base = cycles.reduce((sum, c, i) => sum + c.base * routes[i].merchants, 0);
+    const tails = cycles.map((c, i) => c.tail ? routes[i].merchants : 0);
+    const minimum = base + Math.max(Math.max(...tails), Math.ceil(cycles.reduce((sum, c, i) => sum + c.tail * tails[i], 0) / HOUR));
+    if (minimum > fleet) return { ...unchanged('insufficient'), minimum };
+    const minutes = [...new Set([...starts.map(minuteOf), ...priorMinutes.map(m => integer(m, 0, 59, 'Existing minute'))])];
+    if (minutes.length < 2) return unchanged('no-fit');
+
+    // Only possible departure seconds need capacity checks, including seconds preserved from the paste.
+    const seconds = [...new Set(routes.filter((_, i) => tails[i]).map(r => r.start % 60))];
+    const ticks = minutes.flatMap(m => seconds.map(s => 60 * m + s)).sort((a, b) => a - b), n = ticks.length;
+    const lowerBound = value => {
+      let a = 0, b = n;
+      while (a < b) { const mid = (a + b) >>> 1; if (ticks[mid] < value) a = mid + 1; else b = mid; }
+      return a;
+    };
+    const loads = Array(n).fill(base);
+    // Wrapped trips extend beyond index n; the return index itself is already free.
+    const book = ({ from, to }, count) => { for (let j = from; j < to; j++) loads[j % n] += count; };
+    const covers = ({ from, to }, j) => (from <= j && j < to) || j + n < to;
+    const movable = [];
+    let minimumBookings = 0;
+    for (const [i, { tail, phase }] of cycles.entries()) {
+      if (!tail) continue;
+      const current = minuteOf(phase), count = tails[i];
+      const options = minutes.map(minute => {
+        const start = minute * 60 + phase % 60, end = start + tail, diff = Math.abs(minute - current);
+        return { minute, distance: Math.min(diff, 60 - diff), from: lowerBound(start), to: lowerBound(end % HOUR) + (end >= HOUR ? n : 0) };
+      }).sort((a, b) => a.distance - b.distance || a.minute - b.minute);
+      const original = options[0];
+      book(original, count);
+      minimumBookings += count * Math.min(...options.map(o => o.to - o.from));
+      movable.push({ i, count, original, options: options.slice(1) });
+    }
+    // Even the cheapest placement of each route needs this much capacity across the candidate ticks.
+    if (minimumBookings > (fleet - base) * n) return unchanged('no-fit');
+    movable.sort((a, b) => b.count - a.count || a.i - b.i);
+
+    // In any fit, an overloaded instant must lose at least one of its original shipments.
+    // Branch on those shipments, increasing the edit budget before trying more disruptive plans.
+    const moves = [], seen = new Set();
+    let work = 2_000_000, best = null, bestDistance = Infinity, deeper;
+    function search(left, distance) {
+      work -= n + movable.length;
+      if (work <= 0 || distance >= bestDistance) return;
+      let conflict = -1;
+      for (let j = 0; j < n; j++) if (loads[j] > fleet && (conflict < 0 || loads[j] > loads[conflict])) conflict = j;
+      if (conflict < 0) { best = starts.slice(); bestDistance = distance; return; }
+      if (!left) { deeper = true; return; }
+      const state = moves.slice().sort((a, b) => a - b).join(',');
+      if (seen.has(state)) return;
+      seen.add(state);
+      const pool = movable.filter(r => starts[r.i] === routes[r.i].start && covers(r.original, conflict));
+      const deficit = loads[conflict] - fleet;
+      if (pool.slice(0, left).reduce((sum, r) => sum + r.count, 0) < deficit) { deeper = true; return; }
+      for (const { i, count, original, options } of pool) {
+        book(original, -count);
+        for (const o of options) {
+          if (work <= 0 || distance + o.distance >= bestDistance) break;
+          if (covers(o, conflict)) continue;
+          book(o, count); starts[i] = withMinute(routes[i].start, o.minute); moves.push(i * 60 + o.minute);
+          search(left - 1, distance + o.distance);
+          moves.pop(); starts[i] = routes[i].start; book(o, -count);
         }
-        if (best.start !== draft[i].start) { move(i, best); changed = true; }
-        if (fits) break;
+        book(original, count);
+        if (work <= 0) break;
       }
-      if (!changed || fits) break;
     }
-    const peak = profile(draft, windows, period).peak;
-    if (peak >= before.peak) return { starts: routes.map(r => r.start), peak: before.peak, changes: 0 };
-    // Restore unnecessary changes and prefer the smallest shift that still meets the goal.
-    const goal = target !== null && peak <= target ? target : peak;
-    for (const i of order.slice().reverse()) {
-      if (draft[i].start === routes[i].start) continue;
-      const others = profile(draft, windows, period, i);
-      const nearest = candidates[i].find(c => placement(others, c.window, draft[i].merchants).peak <= goal);
-      move(i, nearest);
+    for (let edits = Math.ceil(-before.spare / movable[0].count); edits <= movable.length; edits++) {
+      deeper = false; seen.clear(); search(edits, 0);
+      if (best || work <= 0 || !deeper) break;
     }
-    const starts = draft.map(r => r.start);
-    return { starts, peak: analyze(draft, settings).peak, changes: starts.filter((start, i) => start !== routes[i].start).length };
+    if (!best) return unchanged(work <= 0 ? 'limit' : 'no-fit');
+    const checked = analyze(routes.map((r, i) => ({ ...r, start: best[i] })), fleet);
+    if (checked.spare < 0) throw new Error('The proposed minutes did not pass the fleet check.');
+    return { status: 'suggested', starts: best, peak: checked.peak, changes: best.filter((s, i) => s !== starts[i]).length };
   }
-  globalThis.TravianTradeRoutes = Object.freeze({ parsePage, indexPlaces, destinations, analyze, suggestTimes, readTime, formatTime, PERIODS, SHIFT_MINUTES });
+  globalThis.TravianTradeRoutes = Object.freeze({ parsePage, indexPlaces, destinations, analyze, suggestTimes, readTime, formatTime, minuteOf, withMinute });
 })();

@@ -7,7 +7,7 @@
 <meta name="referrer" content="no-referrer">
 <title>Trade route verifier</title>
 <style>
-:root{color-scheme:dark;--bg:#0e1013;--panel:#171b20;--field:#101419;--line:#303840;--dim:#a1adb7;--text:#edf1f3;--accent:#b0dfcf;--bad:#ffa6ac}
+:root{color-scheme:dark;--bg:#0e1013;--panel:#171b20;--field:#101419;--line:#303840;--dim:#a1adb7;--text:#edf1f3;--accent:#b0dfcf;--fit:#98e9b0;--bad:#ffa6ac}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 "Segoe UI",system-ui,sans-serif}
@@ -19,25 +19,28 @@ h2{font-size:17px;font-weight:600}
 summary{cursor:pointer;color:var(--dim)}
 #source>summary{color:var(--text);font-weight:550}
 #importForm{margin-top:12px}
-textarea,input,select,button{font:inherit}
-textarea,input,select{background:var(--field);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px 8px;max-width:100%}
+textarea,input,button{font:inherit}
+textarea,input{background:var(--field);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px 8px;max-width:100%}
 textarea{display:block;width:100%;min-height:80px;resize:vertical}
 button{cursor:pointer;border:1px solid transparent;border-radius:7px;background:var(--accent);color:#14261f;font-weight:600;padding:7px 13px}
 button.secondary{color:var(--text);background:var(--field);border-color:var(--line)}
 a{color:var(--accent);text-decoration:none}
 a:hover{text-decoration:underline}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.actions,.controls,.heading{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.actions,.controls{margin-top:12px}
-.controls{align-items:flex-end}
-.controls label{display:grid;gap:3px;color:var(--dim);font-size:12px}
-.controls input,.controls select{font-size:14px;min-height:36px}
-.heading{justify-content:space-between}
+.actions,.controls,.heading,.overview{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.actions{margin-top:12px}.heading,.overview{justify-content:space-between}
+.overview{margin:14px 0}
+.controls{gap:16px}.controls label{display:flex;align-items:center;gap:6px;color:var(--dim);font-size:12px}
+.text-button{background:none;color:var(--accent);padding:4px 0;font-size:12px}
+.text-button:hover{text-decoration:underline}
 .muted,small{color:var(--dim);font-size:12px}
 .notice{margin-top:10px;font-size:13px}
-.error,[data-state=over]{color:var(--bad)}
-[data-state=fit],.proposed{color:var(--accent)}
-#summary{display:block;font-size:16px;font-weight:600;margin:18px 0 8px}
+.error,.shortage{color:var(--bad)}
+#summary{display:flex;flex:1 1 270px;align-items:baseline;gap:6px 16px;flex-wrap:wrap;padding:12px 16px;border:1px solid var(--line);border-radius:9px}
+#summary[data-state=fit]{background:#152c20;border-color:#376446;color:var(--fit)}
+#summary[data-state=over]{background:#312024;border-color:#76424a;color:var(--bad)}
+#verdict{font-size:clamp(28px,3vw,38px);line-height:1.15;letter-spacing:-.7px;font-weight:650}
+#balance{font-size:13px;font-variant-numeric:tabular-nums}
 .scroll{max-width:100%;overflow-x:auto}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
@@ -45,20 +48,24 @@ thead th{font-weight:500;color:var(--dim);font-size:12px;white-space:nowrap}
 tbody th{font-weight:500;overflow-wrap:anywhere;min-width:9em}
 td{white-space:nowrap}
 td small,th small{display:block;font-weight:400}
-input[type=number]{width:5.2em}
-input[type=time]{width:10em}
-td[data-label=Trips] input{width:3.5em}
-.proposed{margin-top:3px}
+input[type=number]{width:4.7em}
+.minute{display:inline-flex;align-items:center;border-bottom:1px solid #53615c;color:var(--accent);font-variant-numeric:tabular-nums}
+.minute input{width:2.4ch;box-sizing:content-box;text-align:center;padding:3px 1px;border:0;border-radius:0;background:transparent;color:inherit}
+.minute:focus-within{border-color:var(--fit)}
+.proposed{margin-left:5px;color:var(--fit);font-size:12px}
+#editor:not(.editing) .load-input,#editor:not(.editing) .trips-col,#editor.editing .load-text{display:none}
+.shortage{margin-top:2px;font-size:12px}
 .village-options a{display:block}
 .note-row{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 @media(max-width:720px){
   main{padding:24px 12px}.panel{padding:14px}
   .scroll{overflow:visible}
   thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-  table,tbody{display:block}tbody tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px 12px;padding:12px 0;border-bottom:1px solid var(--line)}
+  table,tbody{display:block}tbody tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px 8px;padding:12px 0;border-bottom:1px solid var(--line)}
+  #editor.editing tbody tr{grid-template-columns:repeat(3,minmax(0,1fr))}
   th,td{border:0;padding:0;min-width:0}tbody th{grid-column:1/-1}
   td::before{display:block;content:attr(data-label);font-size:11px;color:var(--dim)}
-  input[type=time]{width:100%;font-size:12px;padding:5px 2px}
+  .proposed{display:block;margin-left:0}.controls{justify-content:space-between;flex:1 1 100%}
 }
 </style>
 <!-- travian-tools:loader -->
@@ -73,8 +80,7 @@ td[data-label=Trips] input{width:3.5em}
     <form id="importForm">
       <textarea id="paste" aria-label="Marketplace Trade routes page" placeholder="Paste the Trade routes page" rows="4" spellcheck="false"></textarea>
       <div class="actions">
-        <button type="submit">Verify routes</button><button type="button" class="secondary" id="openFile">Open .txt</button>
-        <input id="file" type="file" accept=".txt,text/plain" hidden>
+        <button type="submit">Verify routes</button>
       </div>
       <p id="importError" class="notice error" role="alert" hidden></p>
     </form>
@@ -82,25 +88,25 @@ td[data-label=Trips] input{width:3.5em}
   <section id="results" class="panel" aria-labelledby="origin" hidden>
     <div class="heading"><h2 id="origin" tabindex="-1"></h2><span id="routeCount" class="muted"></span></div>
     <div class="note-row"><p id="mapNote" class="notice muted" role="status" hidden></p><button id="retry" class="secondary" type="button" hidden>Retry map</button></div>
-    <form id="editor" novalidate>
-      <div class="controls">
-        <label>Merchant limit<input id="fleet" type="number" min="0" max="1000000" step="1" placeholder="Limit" title="Merchants available for these routes; defaults to the marketplace level"></label>
-        <label>Repeat assumption (all routes)<select id="period"></select></label>
-        <button type="submit" class="secondary">Recheck</button>
+    <div id="editor">
+      <div class="overview">
+        <div id="summary" role="status" aria-live="polite" aria-atomic="true"><strong id="verdict"></strong><span id="balance"></span></div>
+        <div class="controls">
+          <label>Merchant limit<input id="fleet" type="number" min="0" max="1000000" step="1" placeholder="Limit" title="Merchants available for these routes; defaults to the marketplace level"></label>
+          <button type="button" class="text-button" id="editLoads" aria-pressed="false">Edit loads</button>
+        </div>
       </div>
-      <p id="clockNote" class="notice muted" hidden>No page clock: listed starts are treated as the same day.</p>
-      <output id="summary" aria-live="polite"></output>
       <div class="scroll">
-        <table aria-label="Trade routes">
-          <thead><tr><th>Destination</th><th>Send at</th><th>One way</th><th title="Back-to-back round trips per start">Trips</th><th>Merchants</th><th title="Maximum while this route is out, with other routes unchanged">Max / trip</th><th>Fleet check</th></tr></thead>
+        <table aria-label="Hourly trade routes">
+          <thead><tr><th>Destination</th><th>Minute</th><th>One way</th><th>Merchants</th><th class="trips-col" title="Back-to-back round trips each hour">Trips</th><th title="Maximum while this route is out, with other routes unchanged">Max / trip</th></tr></thead>
           <tbody id="routeRows"></tbody>
         </table>
       </div>
-      <div class="actions">
-        <button type="button" id="suggest" class="secondary"></button>
+      <div class="actions" id="fitActions" hidden>
+        <button type="button" id="suggest" class="secondary">Suggest times</button>
         <span id="proposal" role="status"></span><button type="button" id="apply" hidden>Use in draft</button>
       </div>
-    </form>
+    </div>
   </section>
 </main>
 <script src="travian-planner-core.js"></script>
@@ -117,13 +123,8 @@ td[data-label=Trips] input{width:3.5em}
   };
   const note = (id, text) => { $(id).textContent = text; $(id).hidden = !text; };
   const emptyIndex = new Map();
-  let page = null, world = null, loading = false, rows = [], suggestion = null, revision = 0;
-  for (const period of api.PERIODS) {
-    const label = !period ? 'Listed starts only' : period < 3600 ? `Every ${period / 60} min`
-      : period === 3600 ? 'Every hour' : period === 86400 ? 'Daily' : `Every ${period / 3600} hours`;
-    $('period').add(new Option(label, period));
-  }
-  $('suggest').textContent = `Suggest times (\u00b1${api.SHIFT_MINUTES} min)`;
+  const minuteText = start => String(api.minuteOf(start)).padStart(2, '0');
+  let page = null, world = null, loading = false, rows = [], draft = null, suggestion = null;
 
   function mapLink(text, point) {
     const a = node('a', text), url = new URL('/map', shared.SERVER);
@@ -168,104 +169,114 @@ td[data-label=Trips] input{width:3.5em}
     const tr = node('tr'), destination = node('th');
     destination.scope = 'row'; tr.append(destination);
     const cell = label => { const td = node('td'); td.dataset.label = label; tr.append(td); return td; };
-    const field = (type, value, label, min, max) => {
+    const loadField = (parent, label, value, max) => {
       const input = node('input');
-      input.type = type; input.step = '1'; input.value = value;
-      if (min !== undefined) { input.min = min; input.max = max; }
-      input.setAttribute('aria-label', `${route.name}: ${label}`);
-      cell(label).append(input); return input;
+      input.type = 'number'; input.step = '1'; input.min = '1'; input.max = max; input.required = true;
+      input.value = value; input.className = 'load-input'; input.setAttribute('aria-label', `${route.name}: ${label}`);
+      parent.append(input); return input;
     };
-    const start = field('time', api.formatTime(route.start), 'Send at'), proposed = node('small');
-    proposed.className = 'proposed'; start.after(proposed);
-    cell('One way').textContent = api.formatTime(route.oneWay);
-    const trips = field('number', route.trips, 'Trips', 1, 3), merchants = field('number', route.merchants, 'Merchants', 1, 1000000);
-    const max = cell('Max / trip'), status = cell('Fleet check');
+    const minute = node('input'), wrap = node('span'), proposed = node('span');
+    minute.inputMode = 'numeric'; minute.maxLength = 2; minute.size = 2; minute.value = minuteText(route.start);
+    minute.setAttribute('aria-label', `${route.name}: departure minute (00 to 59)`);
+    wrap.className = 'minute'; wrap.append(':', minute); proposed.className = 'proposed';
+    cell('Minute').append(wrap, proposed);
+    cell('One way').textContent = api.formatTime(route.oneWay).replace(/^00:0?/, '');
+    const loadCell = cell('Merchants'), loadText = node('span'), tripCell = cell('Trips');
+    loadText.className = 'load-text'; loadCell.append(loadText); tripCell.className = 'trips-col';
+    const merchants = loadField(loadCell, 'merchants', route.merchants, 1000000), trips = loadField(tripCell, 'trips', route.trips, 3);
+    const max = node('span'), shortage = node('small');
+    shortage.className = 'shortage'; cell('Max / trip').append(max, shortage);
     $('routeRows').append(tr);
-    return { destination, start, proposed, trips, merchants, max, status };
+    return { destination, minute, proposed, trips, merchants, loadText, max, shortage };
   }
   function clearProposal() {
     suggestion = null; $('proposal').textContent = ''; $('apply').hidden = true;
     for (const row of rows) row.proposed.textContent = '';
   }
-  function invalidate() {
-    clearProposal();
-    for (const row of rows) { row.max.textContent = row.status.textContent = '\u2014'; delete row.status.dataset.state; }
-    $('summary').textContent = 'Recheck edits.'; delete $('summary').dataset.state;
-    $('clockNote').hidden = !page || page.clock !== null || $('period').value !== '0';
-  }
-  function balance(peak, fleet) {
-    return `peak ${peak} / ${fleet} \u00b7 ${peak > fleet ? `${peak - fleet} short` : `${fleet - peak} spare`}`;
+  function verdict(state, title, detail) {
+    $('summary').dataset.state = state; $('verdict').textContent = title; $('balance').textContent = detail;
   }
   function check() {
-    invalidate();
+    clearProposal(); draft = null; $('fitActions').hidden = true;
     try {
       const routes = page.routes.map((r, i) => {
         const row = rows[i];
-        if (!row.start.value) throw new Error(`${r.name}: enter a send time.`);
-        return { ...r, start: api.readTime(row.start.value), merchants: row.merchants.valueAsNumber, trips: row.trips.valueAsNumber };
+        if (!/^\d{1,2}$/.test(row.minute.value) || Number(row.minute.value) >= 60) throw new Error(`${r.name}: enter a minute from 00 to 59.`);
+        return { ...r, start: api.withMinute(r.start, Number(row.minute.value)), merchants: row.merchants.valueAsNumber, trips: row.trips.valueAsNumber };
       });
       const fleet = $('fleet').value === '' && !$('fleet').validity.badInput ? null : $('fleet').valueAsNumber;
-      const settings = { fleet, period: Number($('period').value), clock: page.clock };
-      const result = api.analyze(routes, settings);
-      $('summary').textContent = fleet === null ? `Peak ${result.peak} \u00b7 Enter a merchant limit.`
-        : `${result.spare < 0 ? 'Over capacity' : 'Fits'} \u00b7 ${balance(result.peak, fleet)}`;
-      if (fleet !== null) $('summary').dataset.state = result.spare < 0 ? 'over' : 'fit';
-      result.rows.forEach(({ max, over }, i) => {
-        if (max === null) return;
-        rows[i].max.textContent = max;
-        rows[i].status.textContent = over ? `Over by ${over}` : 'Fits';
-        rows[i].status.dataset.state = over ? 'over' : 'fit';
+      const { peak, spare, rows: assessed } = api.analyze(routes, fleet);
+      if (fleet === null) verdict('unknown', 'Limit needed', `Peak ${peak} merchants. Enter a merchant limit.`);
+      else verdict(spare < 0 ? 'over' : 'fit', spare < 0 ? 'Over capacity' : 'Fits',
+        `${peak} / ${fleet} at peak \u00b7 ${Math.abs(spare)} ${spare < 0 ? 'short' : 'spare'}`);
+      assessed.forEach(({ max, over }, i) => {
+        rows[i].max.textContent = max ?? '\u2014';
+        rows[i].shortage.textContent = over ? `${over} over` : '';
       });
-      return { routes, settings };
-    } catch (error) { $('summary').textContent = error.message; $('summary').dataset.state = 'over'; return null; }
+      draft = { routes, fleet }; $('fitActions').hidden = fleet === null || spare >= 0;
+    } catch (error) {
+      verdict('invalid', 'Check input', error.message);
+      for (const row of rows) { row.max.textContent = '\u2014'; row.shortage.textContent = ''; }
+    }
+  }
+  function editLoads(enabled) {
+    $('editor').classList.toggle('editing', enabled);
+    $('editLoads').setAttribute('aria-pressed', String(enabled)); $('editLoads').textContent = enabled ? 'Done' : 'Edit loads';
+    if (!enabled) for (const row of rows) {
+      const count = row.merchants.value, trips = row.trips.valueAsNumber;
+      row.loadText.textContent = trips === 1 ? count : `${count} \u00d7 ${trips} trips`;
+    }
   }
   function resetSource() {
-    revision++; page = null; rows = []; clearProposal(); $('results').hidden = true; note('importError', '');
+    page = null; draft = null; rows = []; clearProposal(); $('results').hidden = true; note('importError', '');
   }
   function verify() {
     resetSource();
     try { page = api.parsePage($('paste').value); }
     catch (error) { $('source').open = true; note('importError', error.message); return; }
     $('routeRows').replaceChildren(); rows = page.routes.map(makeRow);
-    $('fleet').value = page.fleet ?? ''; $('period').value = '0';
-    $('routeCount').textContent = `${rows.length} ${rows.length === 1 ? 'route' : 'routes'}`;
+    $('fleet').value = page.fleet ?? ''; editLoads(false);
+    $('routeCount').textContent = `${rows.length} hourly ${rows.length === 1 ? 'route' : 'routes'}`;
     $('source').open = false; $('results').hidden = false;
     showPlaces(); check(); $('origin').focus(); loadMap();
   }
   $('importForm').addEventListener('submit', event => { event.preventDefault(); verify(); });
-  $('paste').addEventListener('input', resetSource);
-  $('openFile').addEventListener('click', () => $('file').click());
-  $('file').addEventListener('change', async () => {
-    const file = $('file').files[0];
-    if (!file) return;
-    resetSource(); const version = revision; $('file').value = '';
-    try {
-      if (file.size > 1024 * 1024) throw new Error('Choose a marketplace text file up to 1 MB.');
-      const text = await file.text();
-      if (revision === version) { $('paste').value = text; verify(); }
-    } catch (error) { if (revision === version) note('importError', error.message); }
-  });
+  $('paste').addEventListener('input', event => { if (event.inputType === 'insertFromPaste') verify(); else resetSource(); });
   $('retry').addEventListener('click', loadMap);
-  $('editor').addEventListener('input', invalidate);
-  $('editor').addEventListener('submit', event => { event.preventDefault(); check(); });
+  $('editor').addEventListener('input', check);
+  $('editor').addEventListener('focusout', ({ target }) => {
+    if (target.matches('.minute input') && /^\d$/.test(target.value)) target.value = target.value.padStart(2, '0');
+  });
+  $('editLoads').addEventListener('click', () => {
+    const editing = $('editor').classList.contains('editing');
+    if (editing) {
+      const invalid = $('editor').querySelector('.load-input:invalid');
+      if (invalid) { invalid.reportValidity(); return; }
+    }
+    editLoads(!editing);
+  });
   $('suggest').addEventListener('click', () => {
-    const draft = check();
-    if (!draft) return;
+    if (!draft || draft.fleet === null) return;
+    clearProposal();
     try {
-      const plan = api.suggestTimes(draft.routes, draft.settings);
-      if (!plan.changes) { $('proposal').textContent = 'No lower peak found within this shift.'; return; }
+      const plan = api.suggestTimes(draft.routes, draft.fleet, page.routes.map(r => api.minuteOf(r.start)));
+      if (!plan.changes) {
+        $('proposal').textContent = plan.status === 'insufficient' ? `Timing alone needs at least ${plan.minimum} merchants.`
+          : plan.status === 'limit' ? 'Search limit reached; no fit verified.'
+          : plan.status === 'fits' ? 'No changes needed.' : 'No fit at the existing minutes. Edit a minute to add a slot.';
+        return;
+      }
       suggestion = plan;
       plan.starts.forEach((start, i) => {
-        if (start !== draft.routes[i].start) rows[i].proposed.textContent = `\u2192 ${api.formatTime(start)}`;
+        if (start !== draft.routes[i].start) rows[i].proposed.textContent = `\u2192 :${minuteText(start)}`;
       });
-      const predicted = draft.settings.fleet === null ? `peak ${plan.peak}` : balance(plan.peak, draft.settings.fleet);
-      $('proposal').textContent = `Suggested ${predicted} \u00b7 ${plan.changes} ${plan.changes === 1 ? 'change' : 'changes'}`;
+      $('proposal').textContent = `${plan.changes} ${plan.changes === 1 ? 'move' : 'moves'} \u00b7 ${plan.peak} / ${draft.fleet} at peak`;
       $('apply').hidden = false;
     } catch (error) { $('proposal').textContent = error.message; }
   });
   $('apply').addEventListener('click', () => {
     if (!suggestion) return;
-    suggestion.starts.forEach((start, i) => { rows[i].start.value = api.formatTime(start); });
+    suggestion.starts.forEach((start, i) => { rows[i].minute.value = minuteText(start); });
     check();
   });
 })();

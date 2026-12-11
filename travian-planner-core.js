@@ -3,7 +3,8 @@
   const SERVER = 'https://ts12.x1.europe.travian.com';
   const ALLIANCES = ['L!', 'L#', 'L*'];
   const MAP_LIMIT = 40 * 1024 * 1024;
-  const SETUP_VERSION = 10;
+  const SETUP_VERSION = 11;
+  const ESCORT_SLOTS = Object.freeze([1,2,3,4,5,6,7,8,10]);
   const TRIBES = {
     1: {name:'Romans', units:[['Legionnaire',6],['Praetorian',5],['Imperian',7],['Equites Legati',16],['Equites Imperatoris',14],['Equites Caesaris',10],['Battering Ram',4],['Fire Catapult',3],['Senator',4],['Settler',5]]},
     2: {name:'Teutons', units:[['Clubswinger',7],['Spearman',7],['Axeman',6],['Scout',9],['Paladin',10],['Teutonic Knight',9],['Ram',4],['Catapult',3],['Chief',4],['Settler',5]]},
@@ -313,7 +314,7 @@
       const config = profile.villages.find(value => value.did === village.did);
       const troops = qualifyingDefenders(row.counts,village.tribe);
       Object.assign(config,{enabled:troops.length > 0,ts:row.ts,defenders:troops.map(troop => troop.id),
-        escorts:TRIBES[village.tribe].units.filter(unit => row.counts[unit.id] > 0).map(unit => unit.id)});
+        escorts:ESCORT_SLOTS.filter(id => row.counts[id] > 0)});
       if (accountKey(row.name) !== accountKey(village.name)) warnings.push(`${coordText(row)}: overview name differs; using ${village.name} from map.sql.`);
     }
     if (overview.accountHint && accountKey(overview.accountHint) !== accountKey(player.name)) warnings.push('Travco profile name differs from the game account; account identified by village ownership.');
@@ -682,6 +683,7 @@
         const values = config[key];
         if (!Array.isArray(values) || values.length > max || new Set(values).size !== values.length) throw new Error(`Invalid ${key} for ${coordText(config)}.`);
         values.forEach(id => integer(id,1,max,'Troop slot'));
+        if (key === 'escorts' && values.some(id => !ESCORT_SLOTS.includes(id))) throw new Error('Senators, Chiefs and Chieftains cannot be selected as escorts.');
       }
     }
     const hero = profile.hero;
@@ -730,7 +732,7 @@
   function makeLoads(config,hero) {
     const units = TRIBES[config.tribe].units;
     const defenders = units.filter(u => config.defenders.includes(u.id));
-    const escorts = units.filter(u => config.escorts.includes(u.id));
+    const escorts = units.filter(u => ESCORT_SLOTS.includes(u.id) && config.escorts.includes(u.id));
     const loads = [];
     for (const speed of new Set(defenders.map(u => u.speed))) {
       const anchors = defenders.filter(u => u.speed === speed);
@@ -887,13 +889,18 @@
     return {buffer:settings.buffer};
   }
   function restoreSetup(value,villages = [],{reconcile = false} = {}) {
-    if (!value || ![1,2,3,4,5,6,7,8,9,10].includes(value.version) || value.server !== SERVER || !value.profile) throw new Error('Not a supported TS12 defence setup.');
+    if (!value || ![1,2,3,4,5,6,7,8,9,10,11].includes(value.version) || value.server !== SERVER || !value.profile) throw new Error('Not a supported TS12 defence setup.');
     if (!villages.length) throw new Error('The current map.sql is not loaded. Reload the hosted page, then import your settings.');
     const player = playersFromMap(villages).find(p => p.id === value.profile.playerId);
     if (!player) throw new Error('The saved account is not in L!, L# or L* in this map.');
     const savedProfile = {...value.profile,
       hero:value.version >= 8 ? value.profile.hero : {...emptyHero(),solo:value.profile.hero?.solo},
       speedArtefacts:value.version >= 9 ? value.profile.speedArtefacts : emptySpeedArtefacts()};
+    if (value.version < 11 && Array.isArray(savedProfile.villages)) savedProfile.villages = savedProfile.villages.map(config => {
+      if (!config || !Array.isArray(config.escorts)) return config;
+      if (new Set(config.escorts).size !== config.escorts.length) throw new Error('Invalid duplicate escorts in saved setup.');
+      return {...config,escorts:config.escorts.filter(id => id !== 9)};
+    });
     if (reconcile) validateProfileData(savedProfile);
     else validateProfile(savedProfile,villages);
     const profile = makeProfile(player);
@@ -912,5 +919,5 @@
     profile.speedArtefacts = {account:savedProfile.speedArtefacts.account,villages:savedProfile.speedArtefacts.villages.filter(did => retainedIds.has(did))};
     return {profile,settings:validateSettings(value.version >= 7 ? value.settings : value.draft),...(reconcile ? {changes} : {})};
   }
-  globalThis.TravianDefence = Object.freeze({SERVER,ALLIANCES,TRIBES,HERO_ITEMS,SETUP_VERSION,parseMapSql,playersFromMap,parseCsvTable,parseTravcoCsv,makeLeaderRoster,parseTravcoVillageOverview,restoreVillageOverview,parseCoordinates,parseMapLink,createTargetIndex,searchTargets,resolveTarget,targetLabel,normalizeClockTime,parseUTC,formatUTC,formatClock,travcoCallTimestamp,parseTravcoDefenceCalls,distance,travelSeconds,returnSeconds,makeProfile,validateProfile,relationship,heroVariants,makeLoads,buildPlan,defenceTargetTiming,buildCallPlans,buildLeaderPlan,leaderChoices,leaderTotal,leaderScore,availablePlanGroups,restoreSetup,MAP_LIMIT,integer,isoTime,formatDay,coordText,validateSettings});
+  globalThis.TravianDefence = Object.freeze({SERVER,ALLIANCES,TRIBES,HERO_ITEMS,SETUP_VERSION,ESCORT_SLOTS,parseMapSql,playersFromMap,parseCsvTable,parseTravcoCsv,makeLeaderRoster,parseTravcoVillageOverview,restoreVillageOverview,parseCoordinates,parseMapLink,createTargetIndex,searchTargets,resolveTarget,targetLabel,normalizeClockTime,parseUTC,formatUTC,formatClock,travcoCallTimestamp,parseTravcoDefenceCalls,distance,travelSeconds,returnSeconds,makeProfile,validateProfile,relationship,heroVariants,makeLoads,buildPlan,defenceTargetTiming,buildCallPlans,buildLeaderPlan,leaderChoices,leaderTotal,leaderScore,availablePlanGroups,restoreSetup,MAP_LIMIT,integer,isoTime,formatDay,coordText,validateSettings});
 })();

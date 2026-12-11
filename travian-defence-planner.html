@@ -218,7 +218,7 @@ a.send-wait{color:var(--green);text-underline-offset:3px}
     <p id="plan-status" class="muted spaced" role="status" hidden></p>
     <p id="plan-error" class="status error" role="alert" hidden></p>
     <div class="section-heading target-list-heading"><h3>Targets</h3><button id="remove-all-targets" class="small" type="button" disabled>Remove all</button></div>
-    <div id="calls-selection" class="section-heading spaced" hidden><label class="check"><input id="calls-all" type="checkbox">All targets</label><span id="calls-selection-count" class="muted"></span><button id="calculate-calls" type="button" class="primary" disabled>Calculate selected targets</button></div>
+    <div id="calls-selection" class="section-heading spaced" hidden><div class="checks"><button id="calls-unfilled" type="button" class="small" title="Select targets not marked filled and deselect filled targets">Only unfilled calls</button><label class="check"><input id="calls-all" type="checkbox">All targets</label></div><span id="calls-selection-count" class="muted"></span><button id="calculate-calls" type="button" class="primary" disabled>Calculate selected targets</button></div>
     <p id="target-list-status" class="status" role="status" hidden></p>
     <div id="defence-call-list" class="call-list" role="list"></div>
   </section>
@@ -252,8 +252,8 @@ a.send-wait{color:var(--green);text-underline-offset:3px}
     message.hidden = false; message.classList.add('error');
     return;
   }
-  const {SERVER,TRIBES,HERO_ITEMS,SETUP_VERSION,parseMapSql,parseMapLink,playersFromMap,createTargetIndex,searchTargets,resolveTarget,targetLabel,normalizeClockTime,parseUTC,formatUTC,formatClock,parseTravcoDefenceCalls,makeProfile,validateProfile,buildPlan,defenceTargetTiming,buildCallPlans,availablePlanGroups,restoreSetup,restoreVillageOverview,MAP_LIMIT,integer,isoTime,formatDay,coordText,validateSettings} = globalThis.TravianDefence;
-  if (!HERO_ITEMS || !buildCallPlans || !parseMapLink || !defenceTargetTiming || !restoreVillageOverview || SETUP_VERSION !== 10) {
+  const {SERVER,TRIBES,HERO_ITEMS,SETUP_VERSION,ESCORT_SLOTS,parseMapSql,parseMapLink,playersFromMap,createTargetIndex,searchTargets,resolveTarget,targetLabel,normalizeClockTime,parseUTC,formatUTC,formatClock,parseTravcoDefenceCalls,makeProfile,validateProfile,buildPlan,defenceTargetTiming,buildCallPlans,availablePlanGroups,restoreSetup,restoreVillageOverview,MAP_LIMIT,integer,isoTime,formatDay,coordText,validateSettings} = globalThis.TravianDefence;
+  if (!HERO_ITEMS || !buildCallPlans || !parseMapLink || !defenceTargetTiming || !restoreVillageOverview || !ESCORT_SLOTS || SETUP_VERSION !== 11) {
     const message = document.getElementById('map-status');
     message.textContent = 'Update travian-planner-core.js beside this page to use the latest defence planner.';
     message.hidden = false; message.classList.add('error');
@@ -338,6 +338,7 @@ a.send-wait{color:var(--green);text-underline-offset:3px}
     $('calls-all').checked = active.length > 0 && checked === active.length;
     $('calls-all').indeterminate = checked > 0 && checked < active.length;
     $('calls-all').disabled = mapBusy || !active.length;
+    $('calls-unfilled').disabled = mapBusy || !active.length;
     $('calls-selection-count').textContent = `${checked} selected`;
     $('calculate-calls').disabled = mapBusy || !selectedId || !checked;
     $('remove-all-targets').disabled = mapBusy || !targets.size;
@@ -418,12 +419,14 @@ a.send-wait{color:var(--green);text-underline-offset:3px}
     $('travco-paste').value = ''; callsSnapshot = null; callsError = '';
     renderCalls(true); if (lastPlan) rerenderPlan(Date.now()); syncDisplayTimer();
   });
-  $('calls-all').addEventListener('change',() => {
+  function selectTargets(calls) {
     selectedCalls.clear();
-    if ($('calls-all').checked) for (const call of activeTargets()) selectedCalls.add(call.key);
+    for (const call of calls) selectedCalls.add(call.key);
     if (lastPlan?.source === 'calls') invalidate();
     renderCalls(true);
-  });
+  }
+  $('calls-unfilled').addEventListener('click',() => selectTargets(activeTargets().filter(call => !call.filled)));
+  $('calls-all').addEventListener('change',() => selectTargets($('calls-all').checked ? activeTargets() : []));
   $('defence-call-list').addEventListener('change',event => {
     const type = event.target.closest('select[data-target-mode]');
     if (type) {
@@ -537,7 +540,7 @@ a.send-wait{color:var(--green);text-underline-offset:3px}
         <fieldset id="fields-${village.did}"${config.enabled ? '' : ' hidden disabled'}>
           <label class="ts">Tournament Square <input type="number" min="0" max="20" step="1" value="${config.ts}" data-village="${village.did}" data-kind="ts" aria-label="Tournament Square for ${escape(village.name)}"></label>
           <fieldset><legend>Defenders</legend><div class="checks">${tribe ? checkChips(tribe.units.slice(0,6),config.defenders,village.did,'defenders') : ''}</div></fieldset>
-          <details class="spaced"><summary class="muted">Slow escorts</summary><div class="checks spaced"><button type="button" class="small" data-village="${village.did}" data-escorts="all" aria-label="Select all slow escorts for ${escape(village.name)}">Select all</button><button type="button" class="small" data-village="${village.did}" data-escorts="none" aria-label="Deselect all slow escorts for ${escape(village.name)}">Deselect all</button></div><div class="checks spaced">${tribe ? checkChips(tribe.units,config.escorts,village.did,'escorts') : ''}</div></details>
+          <details class="spaced"><summary class="muted">Slow escorts</summary><div class="checks spaced"><button type="button" class="small" data-village="${village.did}" data-escorts="all" aria-label="Select all slow escorts for ${escape(village.name)}">Select all</button><button type="button" class="small" data-village="${village.did}" data-escorts="none" aria-label="Deselect all slow escorts for ${escape(village.name)}">Deselect all</button></div><div class="checks spaced">${tribe ? checkChips(tribe.units.filter(unit => ESCORT_SLOTS.includes(unit.id)),config.escorts,village.did,'escorts') : ''}</div></details>
         </fieldset>
       </article>`;
     }).join('');
@@ -665,7 +668,7 @@ a.send-wait{color:var(--green);text-underline-offset:3px}
     const button = event.target.closest('button[data-escorts]');
     if (!button || !currentProfile()) return;
     const config = currentProfile().villages.find(v => v.did === Number(button.dataset.village));
-    config.escorts = button.dataset.escorts === 'all' ? TRIBES[config.tribe].units.map(unit => unit.id) : [];
+    config.escorts = button.dataset.escorts === 'all' ? [...ESCORT_SLOTS] : [];
     for (const input of $(`fields-${config.did}`).querySelectorAll('input[data-kind="escorts"]')) input.checked = config.escorts.includes(Number(input.value));
     invalidate();
     saveBrowserSetup();

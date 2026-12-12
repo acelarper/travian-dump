@@ -38,9 +38,10 @@
     const fleet = levels.length ? integer(Number(levels[0].replace(/^Marketplace Level\s*/i, '')), 1, 20, 'Marketplace level') : null;
     const population = lines.findIndex(line => /^Population:/i.test(line));
     const origin = population > 0 ? lines[population - 1] : '';
-    const routes = [], places = [];
+    const routes = [], disabledRoutes = [], places = [];
+    const routeHeader = /^To\s*:/i, listEnd = /^(?:No trade route selected|(?:De)?activate all)\.?$/i;
     for (let i = 0; i < lines.length; i++) {
-      if (!/^To\s*:/i.test(lines[i])) {
+      if (!routeHeader.test(lines[i])) {
         if (/^(Travel time:|Next trade route starts)/i.test(lines[i])) throw new Error('A route is missing its destination. Copy the full route list.');
         continue;
       }
@@ -49,20 +50,26 @@
       const point = coord ? parseCoordinates(coord[1]) : null;
       if (coord) name = name.slice(0, coord.index).trim() || coord[1];
       const travel = /^Travel time:\s*(\d{1,3}:\d\d:\d\d)\s*h?$/i.exec(lines[i + 1] || '');
-      const next = /^Next trade route starts at\s+(\d{1,2}:\d\d(?::\d\d)?)\s+and needs\s+(\d+)\s+merchants?\.?$/i.exec(lines[i + 2] || '');
-      if (!name || !travel || !next) throw new Error(`Incomplete route: ${name || 'missing destination'}. Include travel time, next start and merchants.`);
-      routes.push({ name, point, oneWay: readTime(travel[1], true), start: readTime(next[1]),
+      if (!name || !travel) throw new Error(`Incomplete route: ${name || 'missing destination'}. Include the destination and travel time.`);
+      const entry = { name, point, oneWay: readTime(travel[1], true) }, departure = lines[i + 2];
+      // The marketplace omits the entire departure line for a disabled destination.
+      if (departure === undefined || routeHeader.test(departure) || listEnd.test(departure)) {
+        disabledRoutes.push(entry); i++; continue;
+      }
+      const next = /^Next trade route starts at\s+(\d{1,2}:\d\d(?::\d\d)?)\s+and needs\s+(\d+)\s+merchants?\.?$/i.exec(departure);
+      if (!next) throw new Error(`Incomplete route: ${name}. Include the full next departure and merchant count.`);
+      routes.push({ ...entry, start: readTime(next[1]),
         merchants: integer(Number(next[2]), 1, 1000000, `${name}: merchants`), trips: 1 });
       i += 2;
     }
-    if (!routes.length) throw new Error('No trade routes found. Include the lines starting with "To:".');
+    if (!routes.length && !disabledRoutes.length) throw new Error('No trade routes found. Include the lines starting with "To:".');
     const sidebar = lines.findIndex(line => /^Villages\s+\d+\s*\/\s*\d+/i.test(line));
     if (sidebar !== -1) {
       for (let i = sidebar + 2; i < lines.length; i++) {
         if (lines[i].match(coordSuffix)?.[0] === lines[i]) places.push({ name: lines[i - 1], ...parseCoordinates(lines[i]) });
       }
     }
-    return { routes, fleet, origin, places: indexPlaces(places) };
+    return { routes, disabledRoutes, fleet, origin, places: indexPlaces(places) };
   }
   function destinations(route, places, world) {
     if (route.point) return [route.point];
@@ -79,7 +86,6 @@
   const copiesAt = ({ base, tail, phase }, tick) => base + Number((tick - phase + HOUR) % HOUR < tail);
 
   function analyze(routes, fleet) {
-    if (!routes.length) throw new Error('No routes to check.');
     if (fleet !== null) integer(fleet, 0, 1000000, 'Merchant limit');
     for (const route of routes) {
       integer(route.start, 0, 24 * HOUR - 1, `${route.name}: send time`);
@@ -90,7 +96,7 @@
     // Between departures there are only returns. At the return second the merchant is free.
     const cycles = routes.map(cycle), ticks = [...new Set(cycles.map(c => c.phase))];
     const loads = ticks.map(t => cycles.reduce((sum, c, i) => sum + copiesAt(c, t) * routes[i].merchants, 0));
-    const peak = Math.max(...loads);
+    const peak = Math.max(0, ...loads);
     const rows = cycles.map((c, i) => {
       let max = Infinity, rowPeak = 0;
       for (let j = 0; j < ticks.length; j++) {

@@ -53,16 +53,19 @@ input[type=number]{width:4.7em}
 .minute input{width:2.4ch;box-sizing:content-box;text-align:center;padding:3px 1px;border:0;border-radius:0;background:transparent;color:inherit}
 .minute:focus-within{border-color:var(--fit)}
 .proposed{margin-left:5px;color:var(--fit);font-size:12px}
-#editor:not(.editing) .load-input,#editor:not(.editing) .trips-col,#editor.editing .load-text{display:none}
+#editor:not(.editing-trips) .trips-col,#editor.editing-trips .trip-note{display:none}
 .shortage{margin-top:2px;font-size:12px}
 .village-options a{display:block}
+.disabled-group,.disabled-group ul{display:flex;align-items:baseline;gap:6px 16px;flex-wrap:wrap}
+.disabled-group{margin-top:14px}.disabled-group ul{list-style:none;padding:0;margin:0}
+.disabled-group li{overflow-wrap:anywhere}.disabled-group a small{margin-left:4px}
 .note-row{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 @media(max-width:720px){
   main{padding:24px 12px}.panel{padding:14px}
   .scroll{overflow:visible}
   thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   table,tbody{display:block}tbody tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px 8px;padding:12px 0;border-bottom:1px solid var(--line)}
-  #editor.editing tbody tr{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #editor.editing-trips tbody tr{grid-template-columns:repeat(3,minmax(0,1fr))}
   th,td{border:0;padding:0;min-width:0}tbody th{grid-column:1/-1}
   td::before{display:block;content:attr(data-label);font-size:11px;color:var(--dim)}
   .proposed{display:block;margin-left:0}.controls{justify-content:space-between;flex:1 1 100%}
@@ -93,10 +96,10 @@ input[type=number]{width:4.7em}
         <div id="summary" role="status" aria-live="polite" aria-atomic="true"><strong id="verdict"></strong><span id="balance"></span></div>
         <div class="controls">
           <label>Merchant limit<input id="fleet" type="number" min="0" max="1000000" step="1" placeholder="Limit" title="Merchants available for these routes; defaults to the marketplace level"></label>
-          <button type="button" class="text-button" id="editLoads" aria-pressed="false">Edit loads</button>
+          <button type="button" class="text-button" id="editTrips" aria-pressed="false">Edit trips</button>
         </div>
       </div>
-      <div class="scroll">
+      <div id="activeRoutes" class="scroll">
         <table aria-label="Hourly trade routes">
           <thead><tr><th>Destination</th><th>Minute</th><th>One way</th><th>Merchants</th><th class="trips-col" title="Back-to-back round trips each hour">Trips</th><th title="Maximum while this route is out, with other routes unchanged">Max / trip</th></tr></thead>
           <tbody id="routeRows"></tbody>
@@ -105,6 +108,9 @@ input[type=number]{width:4.7em}
       <div class="actions" id="fitActions" hidden>
         <button type="button" id="suggest" class="secondary">Suggest times</button>
         <span id="proposal" role="status"></span><button type="button" id="apply" hidden>Use in draft</button>
+      </div>
+      <div id="disabledGroup" class="disabled-group" hidden>
+        <span class="muted">Disabled</span><ul id="disabledRoutes" aria-label="Disabled routes"></ul>
       </div>
     </div>
   </section>
@@ -137,8 +143,8 @@ input[type=number]{width:4.7em}
     const lookup = route => api.destinations(route, page.places, world || emptyIndex);
     const origin = lookup({ name: page.origin });
     $('origin').replaceChildren(origin.length === 1 ? mapLink(page.origin, origin[0]) : page.origin || 'Routes');
-    page.routes.forEach((route, i) => {
-      const points = lookup(route), cell = rows[i].destination;
+    function showDestination(route, cell) {
+      const points = lookup(route);
       if (points.length === 1) {
         const a = mapLink(route.name, points[0]);
         a.append(node('small', shared.coordText(points[0]))); cell.replaceChildren(a);
@@ -148,7 +154,9 @@ input[type=number]{width:4.7em}
         for (const p of points) choices.append(mapLink(`${p.player || route.name} ${shared.coordText(p)}`, p));
         cell.replaceChildren(choices);
       } else cell.replaceChildren(route.name, node('small', loading ? 'Looking up...' : 'No coordinates'));
-    });
+    }
+    page.routes.forEach((route, i) => showDestination(route, rows[i].destination));
+    page.disabledRoutes.forEach((route, i) => showDestination(route, $('disabledRoutes').children[i]));
   }
   async function loadMap() {
     if (world || loading) return;
@@ -172,7 +180,7 @@ input[type=number]{width:4.7em}
     const loadField = (parent, label, value, max) => {
       const input = node('input');
       input.type = 'number'; input.step = '1'; input.min = '1'; input.max = max; input.required = true;
-      input.value = value; input.className = 'load-input'; input.setAttribute('aria-label', `${route.name}: ${label}`);
+      input.value = value; input.setAttribute('aria-label', `${route.name}: ${label}`);
       parent.append(input); return input;
     };
     const minute = node('input'), wrap = node('span'), proposed = node('span');
@@ -181,13 +189,14 @@ input[type=number]{width:4.7em}
     wrap.className = 'minute'; wrap.append(':', minute); proposed.className = 'proposed';
     cell('Minute').append(wrap, proposed);
     cell('One way').textContent = api.formatTime(route.oneWay).replace(/^00:0?/, '');
-    const loadCell = cell('Merchants'), loadText = node('span'), tripCell = cell('Trips');
-    loadText.className = 'load-text'; loadCell.append(loadText); tripCell.className = 'trips-col';
+    const loadCell = cell('Merchants'), tripNote = node('small'), tripCell = cell('Trips');
+    tripNote.className = 'trip-note'; tripCell.className = 'trips-col';
     const merchants = loadField(loadCell, 'merchants', route.merchants, 1000000), trips = loadField(tripCell, 'trips', route.trips, 3);
+    loadCell.append(tripNote);
     const max = node('span'), shortage = node('small');
     shortage.className = 'shortage'; cell('Max / trip').append(max, shortage);
     $('routeRows').append(tr);
-    return { destination, minute, proposed, trips, merchants, loadText, max, shortage };
+    return { destination, minute, proposed, trips, merchants, tripNote, max, shortage };
   }
   function clearProposal() {
     suggestion = null; $('proposal').textContent = ''; $('apply').hidden = true;
@@ -206,7 +215,8 @@ input[type=number]{width:4.7em}
       });
       const fleet = $('fleet').value === '' && !$('fleet').validity.badInput ? null : $('fleet').valueAsNumber;
       const { peak, spare, rows: assessed } = api.analyze(routes, fleet);
-      if (fleet === null) verdict('unknown', 'Limit needed', `Peak ${peak} merchants. Enter a merchant limit.`);
+      if (!routes.length) verdict('idle', 'No active routes', '0 merchants scheduled');
+      else if (fleet === null) verdict('unknown', 'Limit needed', `Peak ${peak} merchants. Enter a merchant limit.`);
       else verdict(spare < 0 ? 'over' : 'fit', spare < 0 ? 'Over capacity' : 'Fits',
         `${peak} / ${fleet} at peak \u00b7 ${Math.abs(spare)} ${spare < 0 ? 'short' : 'spare'}`);
       assessed.forEach(({ max, over }, i) => {
@@ -219,12 +229,12 @@ input[type=number]{width:4.7em}
       for (const row of rows) { row.max.textContent = '\u2014'; row.shortage.textContent = ''; }
     }
   }
-  function editLoads(enabled) {
-    $('editor').classList.toggle('editing', enabled);
-    $('editLoads').setAttribute('aria-pressed', String(enabled)); $('editLoads').textContent = enabled ? 'Done' : 'Edit loads';
+  function editTrips(enabled) {
+    $('editor').classList.toggle('editing-trips', enabled);
+    $('editTrips').setAttribute('aria-pressed', String(enabled)); $('editTrips').textContent = enabled ? 'Done' : 'Edit trips';
     if (!enabled) for (const row of rows) {
-      const count = row.merchants.value, trips = row.trips.valueAsNumber;
-      row.loadText.textContent = trips === 1 ? count : `${count} \u00d7 ${trips} trips`;
+      const trips = row.trips.valueAsNumber;
+      row.tripNote.textContent = trips > 1 ? `\u00d7 ${trips} trips` : '';
     }
   }
   function resetSource() {
@@ -235,8 +245,12 @@ input[type=number]{width:4.7em}
     try { page = api.parsePage($('paste').value); }
     catch (error) { $('source').open = true; note('importError', error.message); return; }
     $('routeRows').replaceChildren(); rows = page.routes.map(makeRow);
-    $('fleet').value = page.fleet ?? ''; editLoads(false);
-    $('routeCount').textContent = `${rows.length} hourly ${rows.length === 1 ? 'route' : 'routes'}`;
+    $('disabledRoutes').replaceChildren(...page.disabledRoutes.map(() => node('li')));
+    const disabled = page.disabledRoutes.length;
+    $('disabledGroup').hidden = !disabled; $('activeRoutes').hidden = $('editTrips').hidden = !rows.length;
+    $('fleet').value = page.fleet ?? ''; editTrips(false);
+    $('routeCount').textContent = disabled ? `${rows.length} active \u00b7 ${disabled} disabled`
+      : `${rows.length} hourly ${rows.length === 1 ? 'route' : 'routes'}`;
     $('source').open = false; $('results').hidden = false;
     showPlaces(); check(); $('origin').focus(); loadMap();
   }
@@ -247,13 +261,13 @@ input[type=number]{width:4.7em}
   $('editor').addEventListener('focusout', ({ target }) => {
     if (target.matches('.minute input') && /^\d$/.test(target.value)) target.value = target.value.padStart(2, '0');
   });
-  $('editLoads').addEventListener('click', () => {
-    const editing = $('editor').classList.contains('editing');
+  $('editTrips').addEventListener('click', () => {
+    const editing = $('editor').classList.contains('editing-trips');
     if (editing) {
-      const invalid = $('editor').querySelector('.load-input:invalid');
+      const invalid = $('editor').querySelector('.trips-col input:invalid');
       if (invalid) { invalid.reportValidity(); return; }
     }
-    editLoads(!editing);
+    editTrips(!editing);
   });
   $('suggest').addEventListener('click', () => {
     if (!draft || draft.fleet === null) return;

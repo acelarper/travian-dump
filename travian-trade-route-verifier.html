@@ -53,6 +53,8 @@ input[type=number]{width:4.7em}
 .minute input{width:2.4ch;box-sizing:content-box;text-align:center;padding:3px 1px;border:0;border-radius:0;background:transparent;color:inherit}
 .minute:focus-within{border-color:var(--fit)}
 .proposed{margin-left:5px;color:var(--fit);font-size:12px}
+.send-times{font-size:12px;margin-top:3px}
+.send-times small{max-width:22em;white-space:normal}
 #editor:not(.editing-trips) .trips-col,#editor.editing-trips .trip-note{display:none}
 .shortage{margin-top:2px;font-size:12px}
 .village-options a{display:block}
@@ -99,9 +101,10 @@ input[type=number]{width:4.7em}
           <button type="button" class="text-button" id="editTrips" aria-pressed="false">Edit trips</button>
         </div>
       </div>
+      <p id="scheduleNote" class="notice muted" hidden>Expand the collapsed destinations in the marketplace for the full peak. Only their next sends are shown.</p>
       <div id="activeRoutes" class="scroll">
-        <table aria-label="Hourly trade routes">
-          <thead><tr><th>Destination</th><th>Minute</th><th>One way</th><th>Merchants</th><th class="trips-col" title="Back-to-back round trips each hour">Trips</th><th title="Maximum while this route is out, with other routes unchanged">Max / trip</th></tr></thead>
+        <table aria-label="Listed trade route departures">
+          <thead><tr><th>Destination</th><th>Minute</th><th>One way</th><th>Merchants</th><th class="trips-col" title="Back-to-back round trips per departure">Trips</th><th title="Maximum for this row's listed sends, with other rows unchanged">Max / trip</th></tr></thead>
           <tbody id="routeRows"></tbody>
         </table>
       </div>
@@ -130,6 +133,10 @@ input[type=number]{width:4.7em}
   const note = (id, text) => { $(id).textContent = text; $(id).hidden = !text; };
   const emptyIndex = new Map();
   const minuteText = start => String(api.minuteOf(start)).padStart(2, '0');
+  const clockText = start => {
+    const time = api.formatTime(start % 86400);
+    return start % 60 ? time : time.slice(0, 5);
+  };
   let page = null, world = null, loading = false, rows = [], draft = null, suggestion = null;
 
   function mapLink(text, point) {
@@ -187,16 +194,20 @@ input[type=number]{width:4.7em}
     minute.inputMode = 'numeric'; minute.maxLength = 2; minute.size = 2; minute.value = minuteText(route.start);
     minute.setAttribute('aria-label', `${route.name}: departure minute (00 to 59)`);
     wrap.className = 'minute'; wrap.append(':', minute); proposed.className = 'proposed';
-    cell('Minute').append(wrap, proposed);
+    const schedule = node('details'), clocks = node('small'), count = route.departures?.length;
+    schedule.className = 'send-times';
+    schedule.append(node('summary', count ? `${count} ${count === 1 ? 'send' : 'sends'}` : 'Next only'), clocks);
+    cell('Minute').append(wrap, proposed, schedule);
     cell('One way').textContent = api.formatTime(route.oneWay).replace(/^00:0?/, '');
     const loadCell = cell('Merchants'), tripNote = node('small'), tripCell = cell('Trips');
     tripNote.className = 'trip-note'; tripCell.className = 'trips-col';
     const merchants = loadField(loadCell, 'merchants', route.merchants, 1000000), trips = loadField(tripCell, 'trips', route.trips, 3);
+    if (count > 1) minute.title = merchants.title = trips.title = `Applies to the ${count} listed sends in this row`;
     loadCell.append(tripNote);
     const max = node('span'), shortage = node('small');
     shortage.className = 'shortage'; cell('Max / trip').append(max, shortage);
     $('routeRows').append(tr);
-    return { destination, minute, proposed, trips, merchants, tripNote, max, shortage };
+    return { destination, minute, proposed, clocks, trips, merchants, tripNote, max, shortage };
   }
   function clearProposal() {
     suggestion = null; $('proposal').textContent = ''; $('apply').hidden = true;
@@ -211,12 +222,16 @@ input[type=number]{width:4.7em}
       const routes = page.routes.map((r, i) => {
         const row = rows[i];
         if (!/^\d{1,2}$/.test(row.minute.value) || Number(row.minute.value) >= 60) throw new Error(`${r.name}: enter a minute from 00 to 59.`);
-        return { ...r, start: api.withMinute(r.start, Number(row.minute.value)), merchants: row.merchants.valueAsNumber, trips: row.trips.valueAsNumber };
+        const edited = { ...r, start: api.withMinute(r.start, Number(row.minute.value)), merchants: row.merchants.valueAsNumber, trips: row.trips.valueAsNumber };
+        row.clocks.textContent = api.departureTimes(edited).sort((a, b) => a - b).map(clockText).join(', ');
+        return edited;
       });
       const fleet = $('fleet').value === '' && !$('fleet').validity.badInput ? null : $('fleet').valueAsNumber;
       const { peak, spare, rows: assessed } = api.analyze(routes, fleet);
       if (!routes.length) verdict('idle', 'No active routes', '0 merchants scheduled');
       else if (fleet === null) verdict('unknown', 'Limit needed', `Peak ${peak} merchants. Enter a merchant limit.`);
+      else if (routes.some(r => !r.departures)) verdict(spare < 0 ? 'over' : 'unknown', spare < 0 ? 'Over capacity' : 'Listed sends fit',
+        `${peak} / ${fleet} on visible departures`);
       else verdict(spare < 0 ? 'over' : 'fit', spare < 0 ? 'Over capacity' : 'Fits',
         `${peak} / ${fleet} at peak \u00b7 ${Math.abs(spare)} ${spare < 0 ? 'short' : 'spare'}`);
       assessed.forEach(({ max, over }, i) => {
@@ -249,8 +264,9 @@ input[type=number]{width:4.7em}
     const disabled = page.disabledRoutes.length;
     $('disabledGroup').hidden = !disabled; $('activeRoutes').hidden = $('editTrips').hidden = !rows.length;
     $('fleet').value = page.fleet ?? ''; editTrips(false);
-    $('routeCount').textContent = disabled ? `${rows.length} active \u00b7 ${disabled} disabled`
-      : `${rows.length} hourly ${rows.length === 1 ? 'route' : 'routes'}`;
+    $('scheduleNote').hidden = !page.routes.some(r => !r.departures);
+    const sends = page.routes.reduce((sum, r) => sum + (r.departures?.length ?? 1), 0);
+    $('routeCount').textContent = `${sends} listed ${sends === 1 ? 'departure' : 'departures'}` + (disabled ? ` \u00b7 ${disabled} disabled` : '');
     $('source').open = false; $('results').hidden = false;
     showPlaces(); check(); $('origin').focus(); loadMap();
   }
@@ -284,7 +300,8 @@ input[type=number]{width:4.7em}
       plan.starts.forEach((start, i) => {
         if (start !== draft.routes[i].start) rows[i].proposed.textContent = `\u2192 :${minuteText(start)}`;
       });
-      $('proposal').textContent = `${plan.changes} ${plan.changes === 1 ? 'move' : 'moves'} \u00b7 ${plan.peak} / ${draft.fleet} at peak`;
+      const moves = plan.starts.reduce((n, start, i) => n + (start === draft.routes[i].start ? 0 : (draft.routes[i].departures?.length ?? 1)), 0);
+      $('proposal').textContent = `${moves} ${moves === 1 ? 'move' : 'moves'} \u00b7 ${plan.peak} / ${draft.fleet} on listed sends`;
       $('apply').hidden = false;
     } catch (error) { $('proposal').textContent = error.message; }
   });

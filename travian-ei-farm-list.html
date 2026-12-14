@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://static.cloudflareinsights.com/beacon.min.js; connect-src https://cloudflareinsights.com/cdn-cgi/rum; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>TS7 EI farm list - (-36|-36)</title>
 <style>
 :root{--bg:#0c1421;--panel:#152337;--line:#30445e;--ink:#e9f1fc;--muted:#a9bdd4;--green:#79e0b0;--blue:#88bdff;--amber:#f0c87c}
@@ -73,6 +73,7 @@ cumulative EI = sum of each target's individually rounded EI requirement</div>
   Shared tooltip parsing and EI rotation formulas come from <code>eu7_cropper_report.py</code>.</p>
   <pre>python ei_farm_rotation_report.py "C:\Users\matej\OneDrive\Documents\dump.txt" --origin -36 -36</pre>
 </details>
-<footer>Offline, click-only report. No scripts, external assets, automatic game requests, farming timers or troop sending.
+<footer>Click-only report. No automatic game requests, farming timers or troop sending.
 Coordinate links point to https://ts7.x1.europe.travian.com. The original dump is unchanged.</footer>
-</main></body></html>
+</main><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"340927ebc211466b92ab0a2bde9e1496"}'></script>
+</body></html>

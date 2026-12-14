@@ -9,20 +9,17 @@ on:
   push:
     branches: [main]
 
-permissions:
-  contents: write
-  pages: write
-  id-token: write
-
 jobs:
   update:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+    permissions:
+      contents: write
+      pages: read
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Download latest map.sql
         if: github.event_name != 'push'
@@ -33,7 +30,7 @@ jobs:
           test -s map.sql.new
           mv map.sql.new map.sql
 
-      - name: Commit updated file
+      - name: Commit the new map locally for the history build
         if: github.event_name != 'push'
         run: |
           git config user.name "github-actions[bot]"
@@ -41,8 +38,16 @@ jobs:
           git add map.sql
           if ! git diff --cached --quiet; then
             git commit -m "Update map.sql"
-            git push
           fi
+
+      - name: Build fresh inactives from daily map history
+        run: |
+          node --test .github/test-inactives.cjs
+          node .github/build-inactives.cjs
+
+      - name: Push the validated map
+        if: github.event_name != 'push'
+        run: git push
 
       - uses: actions/configure-pages@v5
 
@@ -50,6 +55,16 @@ jobs:
         with:
           path: '.'
 
+  deploy:
+    needs: update
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
       - name: Deploy GitHub Pages
         id: deploy
         uses: actions/deploy-pages@v4

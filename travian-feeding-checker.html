@@ -662,6 +662,8 @@ const Feeding = (() => {
     for (let page = 0; page < starts.length; page++) {
       const section = lines.slice(starts[page], starts[page + 1] ?? lines.length);
       const expected = rallyHeading.exec(section[0])[1];
+      // Copied UI labels can repeat the title without starting another troop page.
+      if (expected === undefined && section.length === 1) continue;
       if (expected !== undefined) expectedCounts.add(integer(expected, 'Rally group count'));
       const current = pageContext(section);
       if (!current) missingContext = true;
@@ -723,8 +725,12 @@ const Feeding = (() => {
     const pages = [];
     for (const [index, text] of texts.entries()) {
       if (!text.trim()) continue;
-      if (!linesOf(text).some(line => rallyHeading.test(line))) {
+      const lines = linesOf(text);
+      if (!lines.some(line => rallyHeading.test(line))) {
         throw new Error(`Troop page ${index + 1}: no "Troops in this village" section found. Paste the full Rally Point page.`);
+      }
+      if (lines.length === 1 && rallyHeading.exec(lines[0])[1] === undefined) {
+        throw new Error(`Troop page ${index + 1}: no troop data found. Paste the full Rally Point page.`);
       }
       pages.push(text);
     }

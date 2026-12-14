@@ -74,11 +74,13 @@ tr.flagged:hover{background:#42242e}
 .flagged .alliance{font-weight:650;color:#ffacb3}
 .flagged .alliance small{color:#ffadb4}
 .badge{display:inline-block;background:#a51d34;color:white;border:1px solid #ff6476;border-radius:5px;padding:1px 5px;margin:0 5px 2px 0;font-size:10px;letter-spacing:.5px;font-weight:700;white-space:nowrap}
-.days{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;text-align:center;font-size:12px}
+.days{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;text-align:center;font-size:12px;align-items:center}
 .dates{font-size:10px;white-space:nowrap;font-weight:450}
 .change{border-radius:5px;background:#27313a;padding:4px 0;color:#dae3e9;font-weight:550}
 .gain{color:#94e6be;background:#1d4036}
 .drop{color:#ffd29b;background:#453427}
+.mixed{display:grid;gap:1px;padding:0;background:transparent}
+.mixed span{border-radius:4px}
 .missing{color:var(--dim);background:transparent}
 .history .dates{display:none}
 footer{margin-top:16px;color:var(--dim);font-size:12px}
@@ -122,7 +124,7 @@ footer{margin-top:16px;color:var(--dim);font-size:12px}
     </div>
     <div class="snapshot"><strong id="mapDate"></strong><span id="coverage"></span></div>
   </header>
-  <p class="intro">Find players whose total population grew, then stopped growing for exactly the selected number of days.</p>
+  <p class="intro">A player is quiet only when none of their villages grow. Even +1 in a single village resets the streak, regardless of losses elsewhere.</p>
   <noscript>This tool needs JavaScript to search the daily maps.</noscript>
   <p id="error" role="alert" hidden></p>
   <section class="panel" id="controls" aria-label="Village filters" hidden>
@@ -166,12 +168,12 @@ footer{margin-top:16px;color:var(--dim);font-size:12px}
     <table aria-label="Fresh inactive villages">
       <thead><tr>
         <th>Distance</th><th>Village</th><th>Village pop.</th><th>Player</th><th>Alliance</th><th>Quiet</th>
-        <th><span>Player population change &middot; newest first</span><div class="days dates" id="dates"></div></th>
+        <th><span>Player gains and losses &middot; newest first</span><div class="days dates" id="dates"></div></th>
       </tr></thead>
       <tbody id="results"></tbody>
     </table>
   </div>
-  <footer>Population is not a login check. All villages count toward the player total, even below the cutoff.
+  <footer>Population is not a login check. The streak starts after the last gain across all villages, even those below the cutoff.
     Your own villages and Natars are excluded. Red marks top-tier alliance groups from the artefact map.</footer>
 </main>
 <script src="travian-planner-core.js"></script>

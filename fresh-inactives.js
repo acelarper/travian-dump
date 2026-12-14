@@ -71,15 +71,24 @@
     cell('quiet', 'Quiet', count(owner.days, 'day'));
     const grid = element('div', undefined, 'days');
     owner.changes.forEach((change, i) => {
+      const gained = owner.gains[i];
       const text = change === null ? '\u2014' : change > 0 ? `+${change}` : String(change);
-      const state = change === null ? 'missing' : change > 0 ? 'gain' : change < 0 ? 'drop' : 'flat';
-      const chip = element('span', text, `change ${state}`);
-      chip.title = `${report.dates[i]}: ${change === null ? 'No comparison' : text}`;
+      const chip = element('span', undefined, 'change');
+      if (gained > 0 && gained > change) {
+        const lost = gained - change;
+        chip.classList.add('mixed');
+        chip.append(element('span', `+${gained}`, 'gain'), element('span', `-${lost}`, 'drop'));
+        chip.title = `${report.dates[i]}: +${gained} gained, ${lost} lost (net ${text})`;
+      } else {
+        chip.classList.add(change === null ? 'missing' : change > 0 ? 'gain' : change < 0 ? 'drop' : 'flat');
+        chip.textContent = text;
+        chip.title = `${report.dates[i]}: ${change === null ? 'No comparison' : text}`;
+      }
       grid.append(chip);
     });
     const dates = $('dates').cloneNode(true);
     dates.removeAttribute('id');
-    cell('history', 'Player population change / newest first').append(dates, grid);
+    cell('history', 'Player gains and losses / newest first').append(dates, grid);
     return row;
   }
 
@@ -177,7 +186,8 @@
 
   $('population').addEventListener('input', render);
   for (const id of ['days', 'sort', 'flat']) $(id).addEventListener('change', render);
-  if (!core || !report?.dates?.length || !report.villages?.length || !report.players) {
+  if (!core || !report?.dates?.length || !report.villages?.length || !report.players
+      || Object.values(report.players).some(owner => !Array.isArray(owner.gains))) {
     $('error').textContent = 'Daily map history is unavailable. Reload the hosted page or check the latest TS12 map build.';
     $('error').hidden = false;
     return;

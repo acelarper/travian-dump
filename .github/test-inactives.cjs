@@ -31,8 +31,8 @@ const villages = [
   [191, 90, [620, 610, 620, 610, 600]],
   [190, 1, [700, 700, 700, 600, 500]]
 ];
-function sql(i) {
-  return villages.map(([x, uid, pops, tag], j) => pops[i] === null ? '' :
+function sql(i, rows = villages) {
+  return rows.map(([x, uid, pops, tag], j) => pops[i] === null ? '' :
     `INSERT INTO x_world VALUES (${80401 + x},${x},0,${uid === 1 ? 5 : 3},${j + 1},'Village ${j}',${uid},` +
     `'${i > 1 ? 'Old' : 'New'} name ${uid}',${tag ? uid : 0},'${tag || ''}',${pops[i]});`).join('\n');
 }
@@ -45,10 +45,30 @@ test('sum by ID across every village before filtering, even after a rename', () 
   assert.equal(report.players[70], undefined, 'missing player is not a zero');
   assert.equal(report.players[80], undefined, 'no preceding gain');
   assert.equal(report.players[90], undefined, 'a positive day cannot be hidden by a loss');
-  assert.deepEqual(report.players[20], { population: 801, count: 2, days: 2, changes: [0, 0, 8, 7], group: 'KAAS' });
+  assert.deepEqual(report.players[20], { population: 801, count: 2, days: 2, changes: [0, 0, 8, 7], gains: [0, 0, 8, 7], group: 'KAAS' });
   assert.equal(report.players[30].group, null);
   assert.equal(report.players[40].days, 1);
   assert.equal(report.players[50].days, 3);
+});
+
+test('growth anywhere resets the whole account even when losses hide it', () => {
+  const rows = [
+    [1, 11, [756, 800, 800, 790, 780]],
+    [2, 11, [102, 100, 100, 100, 100]],
+    [3, 12, [798, 800, 800, 790, 780]],
+    [4, 12, [102, 100, 100, 100, 100]],
+    [5, 13, [756, 756, 800, 800, 790]],
+    [6, 13, [102, 102, 100, 100, 100]],
+    [7, 14, [700, 800, 800, 790, 780]],
+    [8, 14, [10, null, null, null, null]]
+  ];
+  const { players } = buildReport(dates.map((day, sha) => ({ day, sha })), i => sql(i, rows));
+  assert.equal(players[11], undefined, '+2 in a small village still counts despite a net loss of 42');
+  assert.equal(players[12], undefined, 'exactly offsetting gains and losses are not a quiet day');
+  assert.equal(players[14], undefined, 'a new village also counts as growth');
+  assert.equal(players[13].days, 1, 'yesterday had growth even though the total fell');
+  assert.equal(players[13].changes[1], -42);
+  assert.equal(players[13].gains[1], 2);
 });
 
 test('strict cutoff, self and Natar exclusion, exact streak and nearest wrapped village', () => {

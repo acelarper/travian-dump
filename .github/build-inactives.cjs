@@ -28,29 +28,45 @@ function dailyRevisions(log) {
 
 function buildReport(revisions, loadMap) {
   let villages;
-  const totals = revisions.map(({ sha }, index) => {
+  const snapshots = revisions.map(({ sha }, index) => {
     const rows = parseMapSql(loadMap(sha)).filter(v => v.uid > 0 && v.tribe !== 4 && v.tribe !== 5);
     if (!index) villages = rows;
     const day = new Map();
-    for (const v of rows) day.set(v.uid, (day.get(v.uid) ?? 0) + v.population);
+    for (const v of rows) {
+      if (!day.has(v.uid)) day.set(v.uid, { population: 0, byVillage: new Map() });
+      const account = day.get(v.uid);
+      account.population += v.population;
+      account.byVillage.set(v.did, v.population);
+    }
     return day;
   });
   const players = {};
-  for (const [uid, population] of totals[0]) {
-    const changes = totals.slice(1).map((older, i) => {
-      const before = older.get(uid), after = totals[i].get(uid);
-      return before === undefined || after === undefined ? null : after - before;
-    });
-    const days = changes.findIndex(delta => delta === null || delta > 0);
-    if (days > 0 && changes[days] > 0) {
-      players[uid] = { population, changes, days, count: 0, group: null };
+  for (const [uid, current] of snapshots[0]) {
+    const changes = [], gains = [];
+    for (let i = 1; i < snapshots.length; i++) {
+      const before = snapshots[i].get(uid), after = snapshots[i - 1].get(uid);
+      if (!before || !after) {
+        changes.push(null);
+        gains.push(null);
+        continue;
+      }
+      // A new holding starts at zero for this owner. Losses elsewhere cannot cancel a gain.
+      let gain = 0;
+      for (const [did, population] of after.byVillage) {
+        gain += Math.max(0, population - (before.byVillage.get(did) ?? 0));
+      }
+      changes.push(after.population - before.population);
+      gains.push(gain);
+    }
+    const days = gains.findIndex(gain => gain === null || gain > 0);
+    if (days > 0 && gains[days] > 0) {
+      players[uid] = { population: current.population, changes, gains, days, count: current.byVillage.size, group: null };
     }
   }
   const world = globalThis.ArtifactPreview.makeWorld(villages);
   for (const village of world.villages) {
     const player = players[village.uid];
     if (!player) continue;
-    player.count++;
     const group = world.byGroup.get(village.groupKey);
     if (group.kind === 'confederation') player.group = group.name;
   }

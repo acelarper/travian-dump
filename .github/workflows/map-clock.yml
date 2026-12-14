@@ -1,0 +1,58 @@
+name: Check TS12 map schedule
+run-name: ${{ github.event_name == 'push' && 'Validate TS12 clock (no download)' || 'Check whether the TS12 map is due' }}
+
+on:
+  schedule:
+    - cron: '15,35,55 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/map-clock.yml']
+
+permissions:
+  actions: write
+
+concurrency:
+  group: ts12-map-clock
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Dispatch one refresh after 01:15 local time
+        uses: actions/github-script@v8
+        env:
+          TZ: Europe/Berlin
+        with:
+          script: |
+            // Use the actual runner time, not the time of a delayed cron event.
+            const now = new Date();
+            const due = new Date(now);
+            due.setHours(1, 15, 0, 0);
+            if (now < due && context.eventName !== 'push') {
+              core.info(`Not due until ${due.toISOString()}.`);
+              return;
+            }
+
+            const target = { ...context.repo, workflow_id: 'update-map.yml' };
+            const { data } = await github.rest.actions.listWorkflowRuns({
+              ...target, branch: 'main', event: 'workflow_dispatch',
+              created: `>=${due.toISOString().slice(0, 19)}Z`, per_page: 10
+            });
+            if (context.eventName === 'push') {
+              core.info(`Clock validation only: ${data.total_count} refresh runs since ${due.toISOString()}.`);
+              return;
+            }
+            const existing = data.workflow_runs.find(run => run.status !== 'completed' || run.conclusion !== 'failure');
+            if (existing) {
+              core.info(`No additional refresh needed: ${existing.html_url}`);
+              return;
+            }
+            if (data.total_count >= 2) {
+              core.warning('Two refreshes already attempted today. Check Update Travian Map.');
+              return;
+            }
+            const result = await github.rest.actions.createWorkflowDispatch({ ...target, ref: 'main' });
+            core.info(`Requested the TS12 map refresh for ${due.toISOString()}. ${result.data?.html_url || ''}`);

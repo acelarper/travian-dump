@@ -1,13 +1,16 @@
 
 name: Update Travian Map
 run-name: >-
-  ${{ github.event_name == 'schedule' && 'Scheduled TS12 map refresh' ||
+  ${{ github.event.schedule == '20 22 14 12 *' && 'Test TS12 map refresh (22:20 local)' ||
+      github.event_name == 'schedule' && 'Scheduled TS12 map refresh' ||
       github.event_name == 'workflow_dispatch' && 'Manual TS12 map refresh' ||
       'Publish site using the saved map' }}
 
 on:
   schedule:
     - cron: '15 1 * * *'
+      timezone: 'Europe/Berlin'
+    - cron: '20 22 14 12 *'
       timezone: 'Europe/Berlin'
   workflow_dispatch:
   push:

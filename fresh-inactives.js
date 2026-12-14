@@ -27,7 +27,9 @@
   const $ = id => document.getElementById(id);
   const input = $('origin'), options = $('options');
   const fmt = new Intl.NumberFormat('en-US').format;
-  const mapTime = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Oslo' });
+  const mapTime = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' });
+  const snapshot = i => `${mapTime.format(Date.parse(report.timestamps[i]))} UTC`;
+  const comparison = (newer, older) => `Comparing ${snapshot(newer)} with ${snapshot(older)}`;
   const element = (tag, text, className) => {
     const node = document.createElement(tag);
     if (text !== undefined) node.textContent = text;
@@ -120,11 +122,17 @@
     $('results').replaceChildren();
     $('message').hidden = $('list').hidden = $('overview').hidden = true;
     const population = $('population').valueAsNumber, days = $('days').value;
+    const span = days === '1-2' ? 2 : Number(days);
+    $('comparison').hidden = report.dates.length <= span;
+    if (!$('comparison').hidden) {
+      const range = days === '1-2' ? `${comparison(0, 1)} and ${snapshot(2)}` : comparison(0, span);
+      $('comparison').textContent = span === 1 ? range : `${range}. Each day is checked separately.`;
+    }
     if (!$('population').validity.valid || !Number.isSafeInteger(population)) {
       message('Check village population', 'Enter a whole number of zero or more.', true);
       return;
     }
-    const needed = (days === '1-2' ? 2 : Number(days)) + 2;
+    const needed = span + 2;
     if (report.dates.length < needed) {
       message('Not enough consecutive maps', `This filter needs ${needed} daily maps, including the day before growth stopped. Only ${report.dates.length} are available.`, true);
       return;
@@ -210,20 +218,20 @@
 
   $('population').addEventListener('input', render);
   for (const id of ['days', 'sort', 'flat']) $(id).addEventListener('change', render);
-  const updatedAt = Date.parse(report?.updatedAt);
-  if (!core || !report?.dates?.length || !report.villages?.length || !report.players || !Number.isFinite(updatedAt)
+  if (!core || !report?.dates?.length || !report.villages?.length || !report.players
+      || report.timestamps?.length !== report.dates.length || report.timestamps.some(t => !Number.isFinite(Date.parse(t)))
       || Object.values(report.players).some(owner => !Array.isArray(owner.gains) || !owner.lostVillages)) {
     $('error').textContent = 'Daily map history is unavailable. Reload the hosted page or check the latest TS12 map build.';
     $('error').hidden = false;
     return;
   }
   index = core.createTargetIndex(report.villages);
-  $('mapDate').dateTime = report.updatedAt;
-  $('mapDate').textContent = `Map updated: ${mapTime.format(updatedAt)} Oslo time`;
+  $('mapDate').dateTime = report.timestamps[0];
+  $('mapDate').textContent = `Map updated: ${snapshot(0)}`;
   $('coverage').textContent = `${report.dates.length} daily maps \u00b7 ${count(report.villages.length, 'village')}`;
-  for (const day of report.dates.slice(0, -1)) {
+  for (const [i, day] of report.dates.slice(0, -1).entries()) {
     const label = element('span', `${day.slice(8)}/${day.slice(5, 7)}`);
-    label.title = day;
+    label.title = comparison(i, i + 1);
     $('dates').append(label);
   }
   $('controls').hidden = false;

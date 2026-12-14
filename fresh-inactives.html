@@ -26,6 +26,7 @@ small,.snapshot span{display:block}
 .intro{margin:16px 0 22px;color:#bdcad4}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:13px}
 #controls{display:grid;grid-template-columns:minmax(260px,2.1fr) repeat(3,minmax(145px,1fr));gap:16px;padding:18px 20px}
+#comparison{grid-column:1/-1}
 label{font-size:12px;font-weight:550;color:#c3d0db;display:block}
 input,select{font:inherit;color:var(--text);background:#0e1419;border:1px solid #3b4956;border-radius:8px}
 input:not([type=checkbox]),select{display:block;width:100%;height:42px;margin-top:6px;padding:0 11px;font-size:14px;font-weight:450}
@@ -140,8 +141,8 @@ footer{margin-top:16px;color:var(--dim);font-size:12px}
     <label>Village pop. above<input type="number" id="population" min="0" step="1" required value="400" inputmode="numeric"></label>
     <label>Fresh for
       <select id="days">
-        <option value="1">1 day</option>
-        <option value="2" selected>2 days</option>
+        <option value="1" selected>1 day</option>
+        <option value="2">2 days</option>
         <option value="1-2">1 or 2 days</option>
         <option value="3">3 days</option>
         <option value="4">4 days</option>
@@ -157,6 +158,7 @@ footer{margin-top:16px;color:var(--dim);font-size:12px}
         <option value="player">Player pop. (high first)</option>
       </select>
     </label>
+    <p id="comparison" class="muted" aria-live="polite"></p>
   </section>
   <div id="overview" class="summary" hidden>
     <div class="meta" aria-live="polite" aria-atomic="true">

@@ -7,15 +7,15 @@ const root = path.resolve(__dirname, '..');
 require(path.join(root, 'travian-planner-core.js'));
 require(path.join(root, 'artifact-preview-core.js'));
 const { MAP_LIMIT, parseMapSql } = globalThis.TravianDefence;
-const mapDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Oslo' });
 
 // Newest first. Seven quiet days require nine maps to prove the preceding gain.
 function dailyRevisions(log) {
   const revisions = [];
   for (const line of log.trim().split('\n')) {
     if (!line) continue;
-    const [sha, timestamp] = line.trim().split(' ');
-    const day = mapDay.format(new Date(timestamp));
+    const [sha, commitTime] = line.trim().split(' ');
+    const timestamp = new Date(commitTime).toISOString();
+    const day = timestamp.slice(0, 10);
     const previous = revisions.at(-1)?.day;
     if (previous === day) continue;
     if (previous && Date.parse(previous) - Date.parse(day) !== 86400000) break;
@@ -77,7 +77,8 @@ function buildReport(revisions, loadMap) {
     const group = world.byGroup.get(village.groupKey);
     if (group.kind === 'confederation') player.group = group.name;
   }
-  return { updatedAt: revisions[0].timestamp, dates: revisions.map(revision => revision.day), villages, players };
+  const timestamps = revisions.map(revision => revision.timestamp);
+  return { updatedAt: timestamps[0], timestamps, dates: revisions.map(revision => revision.day), villages, players };
 }
 
 function fromGit() {

@@ -5,15 +5,15 @@ const path = require('node:path');
 const { buildReport, dailyRevisions } = require(path.join(__dirname, 'build-inactives.cjs'));
 const { nearby } = require(path.join(__dirname, '..', 'fresh-inactives.js'));
 
-test('take the last map per Oslo day and never bridge a missing date', () => {
-  const log = ['latest 2026-12-14T06:00:00Z', 'manual 2026-12-13T23:10:00Z',
+test('keep the latest snapshot and its time per UTC day without bridging a gap', () => {
+  const log = ['latest 2026-12-14T06:00:00Z', 'manual 2026-12-14T00:10:00+01:00',
     'prior 2026-12-13T04:00:00Z', 'gap 2026-12-11T03:00:00Z'].join('\n');
   const revisions = dailyRevisions(log);
-  assert.deepEqual(revisions, [
-    { sha: 'latest', day: '2026-12-14', timestamp: '2026-12-14T06:00:00Z' },
-    { sha: 'prior', day: '2026-12-13', timestamp: '2026-12-13T04:00:00Z' }
-  ]);
-  assert.equal(buildReport(revisions, () => sql(0)).updatedAt, '2026-12-14T06:00:00Z');
+  assert.deepEqual(revisions.map(r => r.sha), ['latest', 'manual']);
+  const history = buildReport(revisions, () => sql(0));
+  assert.deepEqual(history.dates, ['2026-12-14', '2026-12-13']);
+  assert.deepEqual(history.timestamps, ['2026-12-14T06:00:00.000Z', '2026-12-13T23:10:00.000Z']);
+  assert.equal(history.updatedAt, history.timestamps[0]);
   assert.throws(() => dailyRevisions(''), /No committed/);
 });
 

@@ -27,7 +27,7 @@
   const $ = id => document.getElementById(id);
   const input = $('origin'), options = $('options');
   const fmt = new Intl.NumberFormat('en-US').format;
-  const date = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  const mapTime = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Oslo' });
   const element = (tag, text, className) => {
     const node = document.createElement(tag);
     if (text !== undefined) node.textContent = text;
@@ -42,6 +42,28 @@
     $('message').classList.toggle('error', invalid);
     $('messageTitle').textContent = title;
     $('hint').textContent = hint;
+  }
+
+  function lossDay(chip, lost, day, history, villageId) {
+    const wrapper = element('div', undefined, 'loss-day');
+    const badge = element('button', `Lost ${lost.length}`, 'lost-villages');
+    const label = `${day}: ${count(lost.length, 'village')} lost`;
+    const names = lost.map(v => `${v.name} ${core.coordText(v)}, ${fmt(v.population)} pop.`).join('; ');
+    const detail = element('p', `${label}. Previous map: ${names}`, 'loss-detail');
+    detail.id = `loss-${villageId}-${day}`;
+    detail.hidden = true;
+    history.append(detail);
+    badge.type = 'button';
+    badge.title = detail.textContent;
+    badge.setAttribute('aria-label', label);
+    badge.setAttribute('aria-controls', detail.id);
+    badge.setAttribute('aria-expanded', 'false');
+    badge.addEventListener('click', () => {
+      detail.hidden = !detail.hidden;
+      badge.setAttribute('aria-expanded', String(!detail.hidden));
+    });
+    wrapper.append(chip, badge);
+    return wrapper;
   }
 
   function resultRow({ village, owner, distance }) {
@@ -69,26 +91,28 @@
       alliance.append(element('small', owner.group));
     }
     cell('quiet', 'Quiet', count(owner.days, 'day'));
+    const history = cell('history', 'Player gains and losses / newest first');
+    const dates = $('dates').cloneNode(true);
+    dates.removeAttribute('id');
     const grid = element('div', undefined, 'days');
+    history.append(dates, grid);
     owner.changes.forEach((change, i) => {
+      const day = report.dates[i], lost = owner.lostVillages[day];
       const gained = owner.gains[i];
       const text = change === null ? '\u2014' : change > 0 ? `+${change}` : String(change);
       const chip = element('span', undefined, 'change');
       if (gained > 0 && gained > change) {
-        const lost = gained - change;
+        const drop = gained - change;
         chip.classList.add('mixed');
-        chip.append(element('span', `+${gained}`, 'gain'), element('span', `-${lost}`, 'drop'));
-        chip.title = `${report.dates[i]}: +${gained} gained, ${lost} lost (net ${text})`;
+        chip.append(element('span', `+${gained}`, 'gain'), element('span', `-${drop}`, 'drop'));
+        chip.title = `${day}: +${gained} gained, ${drop} lost (net ${text})`;
       } else {
         chip.classList.add(change === null ? 'missing' : change > 0 ? 'gain' : change < 0 ? 'drop' : 'flat');
         chip.textContent = text;
-        chip.title = `${report.dates[i]}: ${change === null ? 'No comparison' : text}`;
+        chip.title = `${day}: ${change === null ? 'No comparison' : text}`;
       }
-      grid.append(chip);
+      grid.append(lost ? lossDay(chip, lost, day, history, village.did) : chip);
     });
-    const dates = $('dates').cloneNode(true);
-    dates.removeAttribute('id');
-    cell('history', 'Player gains and losses / newest first').append(dates, grid);
     return row;
   }
 
@@ -186,14 +210,16 @@
 
   $('population').addEventListener('input', render);
   for (const id of ['days', 'sort', 'flat']) $(id).addEventListener('change', render);
-  if (!core || !report?.dates?.length || !report.villages?.length || !report.players
-      || Object.values(report.players).some(owner => !Array.isArray(owner.gains))) {
+  const updatedAt = Date.parse(report?.updatedAt);
+  if (!core || !report?.dates?.length || !report.villages?.length || !report.players || !Number.isFinite(updatedAt)
+      || Object.values(report.players).some(owner => !Array.isArray(owner.gains) || !owner.lostVillages)) {
     $('error').textContent = 'Daily map history is unavailable. Reload the hosted page or check the latest TS12 map build.';
     $('error').hidden = false;
     return;
   }
   index = core.createTargetIndex(report.villages);
-  $('mapDate').textContent = `Map: ${date.format(new Date(report.dates[0]))}`;
+  $('mapDate').dateTime = report.updatedAt;
+  $('mapDate').textContent = `Map updated: ${mapTime.format(updatedAt)} Oslo time`;
   $('coverage').textContent = `${report.dates.length} daily maps \u00b7 ${count(report.villages.length, 'village')}`;
   for (const day of report.dates.slice(0, -1)) {
     const label = element('span', `${day.slice(8)}/${day.slice(5, 7)}`);

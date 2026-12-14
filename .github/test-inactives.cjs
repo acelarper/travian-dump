@@ -8,9 +8,12 @@ const { nearby } = require(path.join(__dirname, '..', 'fresh-inactives.js'));
 test('take the last map per Oslo day and never bridge a missing date', () => {
   const log = ['latest 2026-12-14T06:00:00Z', 'manual 2026-12-13T23:10:00Z',
     'prior 2026-12-13T04:00:00Z', 'gap 2026-12-11T03:00:00Z'].join('\n');
-  assert.deepEqual(dailyRevisions(log), [
-    { sha: 'latest', day: '2026-12-14' }, { sha: 'prior', day: '2026-12-13' }
+  const revisions = dailyRevisions(log);
+  assert.deepEqual(revisions, [
+    { sha: 'latest', day: '2026-12-14', timestamp: '2026-12-14T06:00:00Z' },
+    { sha: 'prior', day: '2026-12-13', timestamp: '2026-12-13T04:00:00Z' }
   ]);
+  assert.equal(buildReport(revisions, () => sql(0)).updatedAt, '2026-12-14T06:00:00Z');
   assert.throws(() => dailyRevisions(''), /No committed/);
 });
 
@@ -45,7 +48,7 @@ test('sum by ID across every village before filtering, even after a rename', () 
   assert.equal(report.players[70], undefined, 'missing player is not a zero');
   assert.equal(report.players[80], undefined, 'no preceding gain');
   assert.equal(report.players[90], undefined, 'a positive day cannot be hidden by a loss');
-  assert.deepEqual(report.players[20], { population: 801, count: 2, days: 2, changes: [0, 0, 8, 7], gains: [0, 0, 8, 7], group: 'KAAS' });
+  assert.deepEqual(report.players[20], { population: 801, count: 2, days: 2, changes: [0, 0, 8, 7], gains: [0, 0, 8, 7], lostVillages: {}, group: 'KAAS' });
   assert.equal(report.players[30].group, null);
   assert.equal(report.players[40].days, 1);
   assert.equal(report.players[50].days, 3);
@@ -69,6 +72,32 @@ test('growth anywhere resets the whole account even when losses hide it', () => 
   assert.equal(players[13].days, 1, 'yesterday had growth even though the total fell');
   assert.equal(players[13].changes[1], -42);
   assert.equal(players[13].gains[1], 2);
+});
+
+test('mark lost villages on the right day without counting their populations as drops', () => {
+  const { players } = buildReport(dates.map((day, sha) => ({ day, sha })), i => sql(i, [
+    [1, 11, [961, 973, 967, 961, 960]],
+    [2, i === 0 ? 99 : 11, [362, 373, 373, 373, 373]],
+    [3, 12, [500, 500, 500, 490, 490]],
+    [4, 12, [null, null, 215, 215, 215]],
+    [5, 12, [null, null, 330, 330, 330]],
+    [6, 13, [600, 600, 605, 605, 605]],
+    [7, 13, [102, 102, 100, 100, 100]],
+    [8, 13, [null, null, 410, 410, 410]]
+  ]));
+  assert.equal(players[11].days, 1);
+  assert.equal(players[11].changes[0], -12);
+  assert.deepEqual(players[11].lostVillages, {
+    '2026-12-14': [{ name: 'Village 1', x: 2, y: 0, population: 373 }]
+  });
+  assert.equal(players[12].days, 2);
+  assert.deepEqual(players[12].changes.slice(0, 2), [0, 0]);
+  assert.deepEqual(Object.keys(players[12].lostVillages), ['2026-12-13']);
+  assert.deepEqual(players[12].lostVillages['2026-12-13'].map(v => v.population), [215, 330]);
+  assert.equal(players[13].days, 1);
+  assert.equal(players[13].gains[1], 2);
+  assert.equal(players[13].changes[1], -3);
+  assert.equal(players[13].lostVillages['2026-12-13'].length, 1);
 });
 
 test('strict cutoff, self and Natar exclusion, exact streak and nearest wrapped village', () => {

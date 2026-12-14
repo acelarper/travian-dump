@@ -19,7 +19,7 @@ function dailyRevisions(log) {
     const previous = revisions.at(-1)?.day;
     if (previous === day) continue;
     if (previous && Date.parse(previous) - Date.parse(day) !== 86400000) break;
-    revisions.push({ sha, day });
+    revisions.push({ sha, day, timestamp });
     if (revisions.length === 9) break;
   }
   if (!revisions.length) throw new Error('No committed TS12 map.sql snapshots found.');
@@ -36,13 +36,13 @@ function buildReport(revisions, loadMap) {
       if (!day.has(v.uid)) day.set(v.uid, { population: 0, byVillage: new Map() });
       const account = day.get(v.uid);
       account.population += v.population;
-      account.byVillage.set(v.did, v.population);
+      account.byVillage.set(v.did, v);
     }
     return day;
   });
   const players = {};
   for (const [uid, current] of snapshots[0]) {
-    const changes = [], gains = [];
+    const changes = [], gains = [], lostVillages = {};
     for (let i = 1; i < snapshots.length; i++) {
       const before = snapshots[i].get(uid), after = snapshots[i - 1].get(uid);
       if (!before || !after) {
@@ -50,17 +50,24 @@ function buildReport(revisions, loadMap) {
         gains.push(null);
         continue;
       }
-      // A new holding starts at zero for this owner. Losses elsewhere cannot cancel a gain.
-      let gain = 0;
-      for (const [did, population] of after.byVillage) {
-        gain += Math.max(0, population - (before.byVillage.get(did) ?? 0));
+      // Only holdings still present can contribute a negative population change.
+      let change = 0, gain = 0;
+      for (const [did, village] of after.byVillage) {
+        const delta = village.population - (before.byVillage.get(did)?.population ?? 0);
+        change += delta;
+        gain += Math.max(0, delta);
       }
-      changes.push(after.population - before.population);
+      const lost = [];
+      for (const [did, { name, x, y, population }] of before.byVillage) {
+        if (!after.byVillage.has(did)) lost.push({ name, x, y, population });
+      }
+      if (lost.length) lostVillages[revisions[i - 1].day] = lost;
+      changes.push(change);
       gains.push(gain);
     }
     const days = gains.findIndex(gain => gain === null || gain > 0);
     if (days > 0 && gains[days] > 0) {
-      players[uid] = { population: current.population, changes, gains, days, count: current.byVillage.size, group: null };
+      players[uid] = { population: current.population, changes, gains, lostVillages, days, count: current.byVillage.size, group: null };
     }
   }
   const world = globalThis.ArtifactPreview.makeWorld(villages);
@@ -70,7 +77,7 @@ function buildReport(revisions, loadMap) {
     const group = world.byGroup.get(village.groupKey);
     if (group.kind === 'confederation') player.group = group.name;
   }
-  return { dates: revisions.map(revision => revision.day), villages, players };
+  return { updatedAt: revisions[0].timestamp, dates: revisions.map(revision => revision.day), villages, players };
 }
 
 function fromGit() {

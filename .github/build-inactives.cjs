@@ -42,9 +42,9 @@ function buildReport(revisions, loadMap) {
   });
   const players = {};
   for (const [uid, current] of snapshots[0]) {
-    const changes = [], gains = [], lostVillages = {};
+    const changes = [], gains = [], lostVillages = {}, grownVillages = {};
     for (let i = 1; i < snapshots.length; i++) {
-      const before = snapshots[i].get(uid), after = snapshots[i - 1].get(uid);
+      const before = snapshots[i].get(uid), after = snapshots[i - 1].get(uid), day = revisions[i - 1].day;
       if (!before || !after) {
         changes.push(null);
         gains.push(null);
@@ -52,22 +52,26 @@ function buildReport(revisions, loadMap) {
       }
       // Only holdings still present can contribute a negative population change.
       let change = 0, gain = 0;
-      for (const [did, village] of after.byVillage) {
-        const delta = village.population - (before.byVillage.get(did)?.population ?? 0);
+      for (const [did, { name, x, y, population }] of after.byVillage) {
+        const prior = before.byVillage.get(did);
+        const delta = population - (prior?.population ?? 0);
         change += delta;
-        gain += Math.max(0, delta);
+        if (delta > 0) {
+          gain += delta;
+          (grownVillages[day] ??= []).push({ name, x, y, gain: delta, newlyOwned: !prior });
+        }
       }
       const lost = [];
       for (const [did, { name, x, y, population }] of before.byVillage) {
         if (!after.byVillage.has(did)) lost.push({ name, x, y, population });
       }
-      if (lost.length) lostVillages[revisions[i - 1].day] = lost;
+      if (lost.length) lostVillages[day] = lost;
       changes.push(change);
       gains.push(gain);
     }
     const days = gains.findIndex(gain => gain === null || gain > 0);
     if (days > 0 && gains[days] > 0) {
-      players[uid] = { population: current.population, changes, gains, lostVillages, days, count: current.byVillage.size, group: null };
+      players[uid] = { population: current.population, changes, gains, grownVillages, lostVillages, days, count: current.byVillage.size, group: null };
     }
   }
   const world = globalThis.ArtifactPreview.makeWorld(villages);
@@ -78,7 +82,8 @@ function buildReport(revisions, loadMap) {
     if (group.kind === 'confederation') player.group = group.name;
   }
   const timestamps = revisions.map(revision => revision.timestamp);
-  return { updatedAt: timestamps[0], timestamps, dates: revisions.map(revision => revision.day), villages, players };
+  return { updatedAt: timestamps[0], timestamps, dates: revisions.map(revision => revision.day),
+    confederations: world.confederations, villages, players };
 }
 
 function fromGit() {

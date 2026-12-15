@@ -41,14 +41,23 @@ function sql(i, rows = villages) {
 }
 const report = buildReport(dates.map((day, sha) => ({ day, sha })), sql);
 const origin = report.villages[0];
-const find = filter => nearby(report, origin, { days: '2', population: 400, sort: 'distance', ...filter });
+const find = filter => nearby(report, origin, { days: '2', population: 400, sort: 'distance', excluded: new Set(), ...filter });
 
 test('sum by ID across every village before filtering, even after a rename', () => {
   assert.equal(report.players[60], undefined, 'growth in a small village still counts');
   assert.equal(report.players[70], undefined, 'missing player is not a zero');
   assert.equal(report.players[80], undefined, 'no preceding gain');
   assert.equal(report.players[90], undefined, 'a positive day cannot be hidden by a loss');
-  assert.deepEqual(report.players[20], { population: 801, count: 2, days: 2, changes: [0, 0, 8, 7], gains: [0, 0, 8, 7], lostVillages: {}, group: 'KAAS' });
+  const owner = report.players[20];
+  assert.equal(owner.population, 801);
+  assert.equal(owner.count, 2);
+  assert.equal(owner.days, 2);
+  assert.equal(owner.group, 'KAAS');
+  assert.deepEqual(owner.changes, [0, 0, 8, 7]);
+  assert.deepEqual(owner.grownVillages['2026-12-12'], [
+    { name: 'Village 2', x: -200, y: 0, gain: 7, newlyOwned: false },
+    { name: 'Village 3', x: 50, y: 0, gain: 1, newlyOwned: false }
+  ]);
   assert.equal(report.players[30].group, null);
   assert.equal(report.players[40].days, 1);
   assert.equal(report.players[50].days, 3);
@@ -72,6 +81,30 @@ test('growth anywhere resets the whole account even when losses hide it', () => 
   assert.equal(players[13].days, 1, 'yesterday had growth even though the total fell');
   assert.equal(players[13].changes[1], -42);
   assert.equal(players[13].gains[1], 2);
+  assert.deepEqual(players[13].grownVillages['2026-12-13'], [
+    { name: 'Village 5', x: 6, y: 0, gain: 2, newlyOwned: false }
+  ]);
+});
+
+test('the breakdown retains the growth-day village even after it is lost', () => {
+  const { players } = buildReport(dates.map((day, sha) => ({ day, sha })), i => sql(i, [
+    [1, 11, [600, 600, 600, 600, 600]],
+    [2, 11, [null, 100, null, null, null]]
+  ]));
+  assert.deepEqual(players[11].grownVillages['2026-12-13'], [
+    { name: 'Village 1', x: 2, y: 0, gain: 100, newlyOwned: true }
+  ]);
+  assert.equal(players[11].lostVillages['2026-12-14'][0].population, 100);
+});
+
+test('default alliance exclusions use whole confederations and exact tags, not prefixes', () => {
+  const tags = ['kaAS', 'Kaaas', 'RUS', 'RUS M', 'HORDE', 'HORD2', 'HORD3', 'l!', 'L#', 'L^', 'L*', 'Kaas.', ''];
+  const data = buildReport(dates.map((day, sha) => ({ day, sha })), i =>
+    sql(i, tags.map((tag, j) => [j, j + 100, [501, 501, 500, 490, 490], tag])));
+  const filter = { days: '1', population: 400, sort: 'distance' };
+  assert.deepEqual(nearby(data, origin, filter).map(r => r.village.alliance).sort(), ['', 'Kaas.', 'L*']);
+  assert.equal(nearby(data, origin, { ...filter, excluded: new Set() }).length, tags.length);
+  assert.deepEqual(nearby(data, origin, { ...filter, excluded: new Set(tags.map(t => t.toLowerCase())) }), []);
 });
 
 test('mark lost villages on the right day without counting their populations as drops', () => {

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://static.cloudflareinsights.com/beacon.min.js; style-src 'unsafe-inline'; connect-src https://cloudflareinsights.com/cdn-cgi/rum; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://static.cloudflareinsights.com/beacon.min.js; style-src 'unsafe-inline'; connect-src 'self' https://cloudflareinsights.com/cdn-cgi/rum; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>Fresh inactives | TS12</title>
 <style>
 :root{color-scheme:dark;--bg:#0e1216;--panel:#161c22;--line:#303b44;--dim:#a3b2bf;--text:#edf2f5;--mint:#a3e6cd;--red:#ff949d}
@@ -21,6 +21,10 @@ header,.summary{justify-content:space-between;flex-wrap:wrap}
 .world{font-size:11px;font-weight:650;letter-spacing:1.6px;color:var(--mint);text-transform:uppercase}
 .snapshot{text-align:right;font-size:13px}
 .snapshot strong{font-weight:550}
+.map-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:8px}
+.map-actions a{color:var(--mint);text-decoration:none}
+#refreshStatus{margin-top:12px;color:var(--mint);font-size:13px}
+#refreshStatus.problem{color:var(--red)}
 small,.muted,.snapshot span{color:var(--dim);font-size:12px}
 small,.snapshot span{display:block}
 .intro{margin:16px 0 22px;color:#bdcad4}
@@ -37,7 +41,7 @@ input[type=checkbox]{accent-color:var(--mint);width:15px;height:15px;margin:0}
 button{font:inherit;color:var(--text);cursor:pointer}
 button:disabled{opacity:.55;cursor:default}
 .action{background:#212c35;border:1px solid #40505d;border-radius:7px;padding:6px 11px;font-size:13px;font-weight:550}
-.action:enabled:hover{border-color:var(--mint)}
+.action:enabled:hover,.map-actions a:hover{border-color:var(--mint)}
 .primary{background:var(--mint);color:#10291f;border-color:var(--mint)}
 #alliances{border-top:1px solid var(--line);padding-top:12px}
 #alliances summary{cursor:pointer;font-weight:600;color:var(--mint)}
@@ -132,7 +136,7 @@ footer{margin-top:16px;color:var(--dim);font-size:12px}
 }
 @media(max-width:580px){
   main{padding:22px 12px 36px}.symbol{height:41px;width:41px;padding:7px}
-  .snapshot{text-align:left}
+  .snapshot{text-align:left}.map-actions{justify-content:flex-start}
   #controls{padding:14px;grid-template-columns:repeat(2,minmax(0,1fr))}
   .sort{grid-column:1/-1}
   input:not([type=checkbox]),select{font-size:16px}
@@ -153,8 +157,16 @@ footer{margin-top:16px;color:var(--dim);font-size:12px}
       </svg>
       <div><div class="world">TS12 &nbsp; / &nbsp; Europe 1x</div><h1>Fresh inactives</h1></div>
     </div>
-    <div class="snapshot"><strong><time id="mapDate"></time></strong><span id="coverage"></span></div>
+    <div class="snapshot">
+      <strong><time id="mapDate"></time></strong><span id="coverage"></span>
+      <div class="map-actions">
+        <a id="refreshMap" class="action" href="https://github.com/acelarper/travian-dump/actions/workflows/update-map.yml"
+           target="_blank" rel="noopener noreferrer" title="Requires write access. Confirm Run workflow on main in GitHub.">Refresh map on GitHub &#8599;</a>
+        <button type="button" class="action primary" id="loadLatest">Load latest</button>
+      </div>
+    </div>
   </header>
+  <p id="refreshStatus" role="status" hidden></p>
   <p class="intro">A player is quiet only when none of their villages grow. Even +1 in a single village resets the streak, regardless of losses elsewhere.</p>
   <noscript>This tool needs JavaScript to search the daily maps.</noscript>
   <p id="error" role="alert" hidden></p>

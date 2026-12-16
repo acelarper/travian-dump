@@ -34,7 +34,7 @@
     return;
   }
 
-  const report = globalThis.TS12History;
+  let report;
   const $ = id => document.getElementById(id);
   const input = $('origin'), options = $('options');
   const fmt = new Intl.NumberFormat('en-US').format;
@@ -51,9 +51,12 @@
   let origin, index, suggestions = [], active = -1, lastPicked = -1;
   const excluded = new Set();
 
-  function setupAlliances() {
+  function setupAlliances(firstLoad) {
     const defaults = defaultExclusions(report);
     const names = new Map(), checks = [];
+    const allHidden = !firstLoad && !$('allianceTags').querySelector('input:checked');
+    $('allianceQuick').replaceChildren();
+    $('allianceTags').replaceChildren();
     const remember = tag => names.set(tagKey(tag), tag);
     for (const v of report.villages) remember(v.alliance);
     for (const group of report.confederations) group.tags.forEach(remember);
@@ -91,21 +94,25 @@
     for (const group of report.confederations) toggle($('allianceQuick'), group.name, group.tags);
     const other = [...names.values()].filter(tag => !pinned.includes(tag)).sort((a, b) => a.localeCompare(b));
     for (const tag of [...pinned, ...other]) toggle($('allianceTags'), tag, [tag]);
-    $('allianceSearch').addEventListener('input', () => {
+    $('allianceSearch').oninput = () => {
       const query = tagKey($('allianceSearch').value);
       for (const label of $('allianceTags').children) label.hidden = !tagKey(label.textContent).includes(query);
       $('noTags').hidden = !!$('allianceTags').querySelector('label:not([hidden])');
-    });
+    };
+    $('allianceSearch').oninput();
     function replace(keys) {
       excluded.clear();
       for (const key of keys) excluded.add(key);
       sync();
       render();
     }
-    $('showAll').addEventListener('click', () => replace([]));
-    $('hideAll').addEventListener('click', () => replace(names.keys()));
-    $('defaultAlliances').addEventListener('click', () => replace(defaults));
-    for (const tag of defaults) excluded.add(tag);
+    $('showAll').onclick = () => replace([]);
+    $('hideAll').onclick = () => replace(names.keys());
+    $('defaultAlliances').onclick = () => replace(defaults);
+    for (const key of excluded) if (!names.has(key)) excluded.delete(key);
+    if (firstLoad || allHidden) {
+      for (const key of firstLoad ? defaults : names.keys()) excluded.add(key);
+    }
     sync();
   }
 
@@ -324,9 +331,13 @@
     input.removeAttribute('aria-activedescendant');
   }
 
-  function choose(village) {
+  function setOrigin(village) {
     origin = village;
-    input.value = `${village.name} ${core.coordText(village)} / ${village.player}`;
+    input.value = village ? `${village.name} ${core.coordText(village)} / ${village.player}` : '';
+  }
+
+  function choose(village) {
+    setOrigin(village);
     input.blur();
     render();
   }
@@ -396,24 +407,94 @@
   $('selectAll').addEventListener('change', () => selectAll($('selectAll').checked));
   $('clearSelected').addEventListener('click', () => selectAll(false));
   $('openSelected').addEventListener('click', openSelected);
-  if (!core || !report?.dates?.length || !report.villages?.length || !report.players
-      || !Array.isArray(report.confederations)
-      || report.timestamps?.length !== report.dates.length || report.timestamps.some(t => !Number.isFinite(Date.parse(t)))
-      || Object.values(report.players).some(owner => !Array.isArray(owner.gains) || !owner.lostVillages || !owner.grownVillages)) {
+
+  function validReport(data) {
+    return Array.isArray(data?.dates) && data.dates.length && Array.isArray(data.villages) && data.villages.length
+      && data.villages.every(v => typeof v?.name === 'string' && typeof v.player === 'string' && typeof v.alliance === 'string')
+      && Array.isArray(data.confederations) && data.confederations.every(group => Array.isArray(group?.tags))
+      && Array.isArray(data.timestamps) && data.players
+      && data.timestamps.length === data.dates.length && data.timestamps.every(t => Number.isFinite(Date.parse(t)))
+      && Object.values(data.players).every(owner => Array.isArray(owner?.gains) && Array.isArray(owner.changes)
+        && owner.gains.length === data.dates.length - 1 && owner.changes.length === owner.gains.length
+        && owner.lostVillages && owner.grownVillages
+        && owner.gains.every((gain, i) => !(gain > 0) || Array.isArray(owner.grownVillages[data.dates[i]])));
+  }
+
+  function displayReport(data) {
+    const firstLoad = !report;
+    index = core.createTargetIndex(data.villages);
+    closeOptions();
+    options.replaceChildren();
+    suggestions = [];
+    if (origin) setOrigin(data.villages.find(v => v.did === origin.did && v.uid === origin.uid));
+    report = globalThis.TS12History = data;
+    setupAlliances(firstLoad);
+    $('mapDate').dateTime = report.timestamps[0];
+    $('mapDate').textContent = `Map updated: ${snapshot(0)}`;
+    $('coverage').textContent = `${report.dates.length} daily maps \u00b7 ${count(report.villages.length, 'village')}`;
+    $('dates').replaceChildren();
+    for (const [i, day] of report.dates.slice(0, -1).entries()) {
+      const label = element('span', `${day.slice(8)}/${day.slice(5, 7)}`);
+      label.title = comparison(i, i + 1);
+      $('dates').append(label);
+    }
+    $('error').hidden = true;
+    $('controls').hidden = false;
+    render();
+  }
+
+  function refreshStatus(text, problem = false) {
+    $('refreshStatus').classList.toggle('problem', problem);
+    $('refreshStatus').textContent = text;
+    $('refreshStatus').hidden = false;
+  }
+
+  async function loadLatest() {
+    const button = $('loadLatest');
+    if (button.disabled) return;
+    button.disabled = true;
+    refreshStatus('Checking the published map...');
+    try {
+      const url = new URL('fresh-inactives-data.js', location.href);
+      url.searchParams.set('v', Date.now());
+      const response = await fetch(url, {
+        mode: 'same-origin', credentials: 'omit', cache: 'no-store', redirect: 'error',
+        referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(30000)
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      if (Number(response.headers.get('content-length')) > core.MAP_LIMIT) throw new Error('Report exceeds 40 MB.');
+      // Read the published data assignment as JSON, never as executable code.
+      const source = (await response.text()).trim();
+      const prefix = 'globalThis.TS12History = ';
+      if (source.length > core.MAP_LIMIT || !source.startsWith(prefix) || !source.endsWith(';')) {
+        throw new Error('Unexpected report format.');
+      }
+      const next = JSON.parse(source.slice(prefix.length, -1));
+      if (!validReport(next)) throw new Error('The published report is incomplete.');
+      if (report && Date.parse(next.timestamps[0]) <= Date.parse(report.timestamps[0])) {
+        refreshStatus(`No newer map published yet. Still showing ${snapshot(0)}.`);
+        return;
+      }
+      const priorOrigin = origin;
+      displayReport(next);
+      refreshStatus(`Loaded ${snapshot(0)}.${priorOrigin && !origin ? ' Your previous village is no longer available. Choose another.' : ''}`);
+    } catch (error) {
+      refreshStatus(`Could not load the published map: ${error.message}`, true);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  $('refreshMap').addEventListener('click', () => {
+    const after = $('loadLatest').hidden ? 'open the hosted site' : 'select Load latest here';
+    refreshStatus(`On GitHub, choose Run workflow, keep main selected and confirm Run workflow. After deployment, ${after}.`);
+  });
+  $('loadLatest').hidden = !core || !['https:', 'http:'].includes(location.protocol);
+  $('loadLatest').addEventListener('click', loadLatest);
+  if (!core || !validReport(globalThis.TS12History)) {
     $('error').textContent = 'Daily map history is unavailable. Reload the hosted page or check the latest TS12 map build.';
     $('error').hidden = false;
     return;
   }
-  setupAlliances();
-  index = core.createTargetIndex(report.villages);
-  $('mapDate').dateTime = report.timestamps[0];
-  $('mapDate').textContent = `Map updated: ${snapshot(0)}`;
-  $('coverage').textContent = `${report.dates.length} daily maps \u00b7 ${count(report.villages.length, 'village')}`;
-  for (const [i, day] of report.dates.slice(0, -1).entries()) {
-    const label = element('span', `${day.slice(8)}/${day.slice(5, 7)}`);
-    label.title = comparison(i, i + 1);
-    $('dates').append(label);
-  }
-  $('controls').hidden = false;
-  render();
+  displayReport(globalThis.TS12History);
 })();

@@ -203,7 +203,7 @@
     return lo ? w.edges[lo - 1].copies : w.base;
   }
 
-  function suggestTimes(routes, fleet, priorMinutes = []) {
+  function fitTimes(routes, fleet, extraMinutes = []) {
     integer(fleet, 0, 1000000, 'Merchant limit');
     const { events, base, windows, end } = layout(routes);
     const before = sweep(events, base), starts = routes.map(r => r.start);
@@ -214,7 +214,7 @@
     const dailyWork = routes.reduce((sum, r) => sum + (r.departures?.length ?? 0) * r.merchants * (2 * r.oneWay * r.trips % DAY), 0);
     const minimum = base + Math.max(...relief, Math.ceil(dailyWork / DAY));
     if (minimum > fleet) return { ...unchanged('insufficient'), minimum };
-    const minutes = [...new Set([...starts.map(minuteOf), ...priorMinutes.map(m => integer(m, 0, 59, 'Existing minute'))])];
+    const minutes = [...new Set([...starts.map(minuteOf), ...extraMinutes.map(m => integer(m, 0, 59, 'Departure minute'))])];
     if (minutes.length < 2) return unchanged('no-fit');
     const movable = routes.flatMap((r, i) => {
       if (!relief[i]) return [];
@@ -263,6 +263,11 @@
     const checked = analyze(routes.map((r, i) => ({ ...r, start: best[i] })), fleet);
     if (checked.spare < 0) throw new Error('The proposed minutes did not pass the fleet check.');
     return { status: 'suggested', starts: best, peak: checked.peak, changes: best.filter((s, i) => s !== starts[i]).length };
+  }
+  function suggestTimes(routes, fleet, priorMinutes = []) {
+    const preferred = fitTimes(routes, fleet, priorMinutes);
+    if (!['no-fit', 'limit'].includes(preferred.status)) return preferred;
+    return fitTimes(routes, fleet, [...priorMinutes, ...Array.from({ length: 60 }, (_, minute) => minute)]);
   }
   globalThis.TravianTradeRoutes = Object.freeze({ parsePage, indexPlaces, destinations, analyze, suggestTimes, readTime, formatTime, minuteOf, withMinute, departureTimes });
 })();

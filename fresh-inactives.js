@@ -34,7 +34,7 @@
     return;
   }
 
-  let report;
+  const report = globalThis.TS12History;
   const $ = id => document.getElementById(id);
   const input = $('origin'), options = $('options');
   const fmt = new Intl.NumberFormat('en-US').format;
@@ -48,15 +48,12 @@
     return node;
   };
   const count = (n, label) => `${fmt(n)} ${label}${n === 1 ? '' : 's'}`;
-  let origin, index, suggestions = [], active = -1, lastPicked = -1;
+  let origin, index, suggestions = [], active = -1, lastPicked = -1, drag = null;
   const excluded = new Set();
 
-  function setupAlliances(firstLoad) {
+  function setupAlliances() {
     const defaults = defaultExclusions(report);
     const names = new Map(), checks = [];
-    const allHidden = !firstLoad && !$('allianceTags').querySelector('input:checked');
-    $('allianceQuick').replaceChildren();
-    $('allianceTags').replaceChildren();
     const remember = tag => names.set(tagKey(tag), tag);
     for (const v of report.villages) remember(v.alliance);
     for (const group of report.confederations) group.tags.forEach(remember);
@@ -94,41 +91,45 @@
     for (const group of report.confederations) toggle($('allianceQuick'), group.name, group.tags);
     const other = [...names.values()].filter(tag => !pinned.includes(tag)).sort((a, b) => a.localeCompare(b));
     for (const tag of [...pinned, ...other]) toggle($('allianceTags'), tag, [tag]);
-    $('allianceSearch').oninput = () => {
+    $('allianceSearch').addEventListener('input', () => {
       const query = tagKey($('allianceSearch').value);
       for (const label of $('allianceTags').children) label.hidden = !tagKey(label.textContent).includes(query);
       $('noTags').hidden = !!$('allianceTags').querySelector('label:not([hidden])');
-    };
-    $('allianceSearch').oninput();
+    });
     function replace(keys) {
       excluded.clear();
       for (const key of keys) excluded.add(key);
       sync();
       render();
     }
-    $('showAll').onclick = () => replace([]);
-    $('hideAll').onclick = () => replace(names.keys());
-    $('defaultAlliances').onclick = () => replace(defaults);
-    for (const key of excluded) if (!names.has(key)) excluded.delete(key);
-    if (firstLoad || allHidden) {
-      for (const key of firstLoad ? defaults : names.keys()) excluded.add(key);
-    }
+    $('showAll').addEventListener('click', () => replace([]));
+    $('hideAll').addEventListener('click', () => replace(names.keys()));
+    $('defaultAlliances').addEventListener('click', () => replace(defaults));
+    for (const tag of defaults) excluded.add(tag);
     sync();
   }
 
-  function updateSelection(status = '', problem = false) {
+  function selection() {
+    const boxes = [...$('results').querySelectorAll('.rank input:checked')];
+    return { boxes, players: [...new Set(boxes.map(box => box.dataset.uid))] };
+  }
+
+  function updateSelection(status = '', retry = '') {
     const total = $('results').rows.length;
-    const selected = $('results').querySelectorAll('.rank input:checked').length;
+    const { boxes, players } = selection();
+    const selected = boxes.length;
     $('selectAll').checked = selected > 0 && selected === total;
     $('selectAll').indeterminate = selected > 0 && selected < total;
     $('selectAll').disabled = !total;
     $('bulk').hidden = !selected && !status;
-    $('bulkStatus').textContent = status || `${count(selected, 'village')} selected. Shift-click to select a range.`;
-    $('bulkStatus').classList.toggle('problem', problem);
+    $('bulkStatus').textContent = status || `${count(selected, 'village')} selected \u00b7 ${count(players.length, 'unique player')}`;
+    $('bulkStatus').classList.toggle('problem', !!retry);
     $('clearSelected').textContent = selected ? 'Clear selection' : 'Dismiss';
-    $('openSelected').disabled = !selected;
-    $('openSelected').hidden = !selected;
-    $('openSelected').textContent = `${problem ? 'Open remaining' : 'Open selected'} (${fmt(selected)})`;
+    for (const id of ['openSelected', 'openPlayers']) {
+      $(id).disabled = $(id).hidden = !selected;
+    }
+    $('openSelected').textContent = `${retry === 'villages' ? 'Open remaining villages' : 'Open villages'} (${fmt(selected)})`;
+    $('openPlayers').textContent = `${retry === 'players' ? 'Open remaining players' : 'Open unique players'} (${fmt(players.length)})`;
   }
 
   function selectAll(checked) {
@@ -137,21 +138,51 @@
     updateSelection();
   }
 
-  function openSelected() {
-    const selected = [...$('results').querySelectorAll('.rank input:checked')];
-    if (!selected.length) return;
+  function dragTo(end) {
+    if (drag.end === end) return;
+    const { boxes, before, start } = drag;
+    drag.end = end;
+    const low = Math.min(start, end), high = Math.max(start, end);
+    // Restore the original checks outside the range when the pointer reverses.
+    boxes.forEach((box, i) => {
+      box.checked = i >= low && i <= high ? !before[start] : before[i];
+    });
+    updateSelection();
+  }
+
+  function finishDrag(cancelled) {
+    if (!drag) return;
+    const { pointerId, boxes, before, end } = drag;
+    drag = null;
+    const results = $('results');
+    results.classList.remove('dragging');
+    if (results.hasPointerCapture(pointerId)) results.releasePointerCapture(pointerId);
+    if (cancelled) {
+      boxes.forEach((box, i) => { box.checked = before[i]; });
+      updateSelection();
+    } else lastPicked = end;
+  }
+
+  function openSelected(mode) {
+    const { boxes, players } = selection();
+    if (!boxes.length) return;
     if (typeof openRemainingTabs !== 'function') {
-      updateSelection('The tab helper did not load. Reload the page or open individual village links.', true);
+      updateSelection('The tab helper did not load. Reload the page or open individual links.', mode);
       return;
     }
-    if (selected.length > 1 && !window.confirm(`Open ${fmt(selected.length)} TS12 village tabs in the order shown?`)) return;
-    const urls = selected.map(box => villageUrl(box.value));
+    const profiles = mode === 'players';
+    const idOf = box => profiles ? box.dataset.uid : box.value;
+    const ids = profiles ? players : boxes.map(idOf);
+    const type = profiles ? 'player profile' : 'village';
+    if (ids.length > 1 && !window.confirm(`Open ${fmt(ids.length)} TS12 ${type} tabs in the order shown?`)) return;
+    const urls = ids.map(profiles ? profileUrl : villageUrl);
     const result = openRemainingTabs(urls, 0, (url, target) => window.open(url, target));
-    for (const box of selected.slice(0, result.nextIndex)) box.checked = false;
+    const completed = new Set(ids.slice(0, result.nextIndex));
+    for (const box of boxes) if (completed.has(idOf(box))) box.checked = false;
     lastPicked = -1;
-    const opened = `Opened ${result.nextIndex} of ${count(selected.length, 'tab')}.`;
-    const issue = result.blocked ? 'Pop-up blocked. Allow pop-ups for this site, then open the remaining villages.' : result.error;
-    updateSelection(issue ? `${opened} ${issue}` : opened, !!issue);
+    const opened = `Opened ${result.nextIndex} of ${count(ids.length, `${type} tab`)}.`;
+    const issue = result.blocked ? `Pop-up blocked. Allow pop-ups for this site, then open the remaining ${mode}.` : result.error;
+    updateSelection(issue ? `${opened} ${issue}` : opened, issue ? mode : '');
   }
 
   function message(title, hint, invalid = false) {
@@ -236,6 +267,7 @@
     const pick = element('input'), label = element('label', undefined, 'check');
     pick.type = 'checkbox';
     pick.value = village.tileId;
+    pick.dataset.uid = village.uid;
     pick.setAttribute('aria-label', `Select #${position + 1}: ${village.name} ${core.coordText(village)}`);
     label.append(pick, String(position + 1));
     cell('rank', '#').append(label);
@@ -284,6 +316,7 @@
   }
 
   function render() {
+    finishDrag(true);
     hideTip();
     $('results').replaceChildren();
     lastPicked = -1;
@@ -331,13 +364,9 @@
     input.removeAttribute('aria-activedescendant');
   }
 
-  function setOrigin(village) {
-    origin = village;
-    input.value = village ? `${village.name} ${core.coordText(village)} / ${village.player}` : '';
-  }
-
   function choose(village) {
-    setOrigin(village);
+    origin = village;
+    input.value = `${village.name} ${core.coordText(village)} / ${village.player}`;
     input.blur();
     render();
   }
@@ -393,7 +422,40 @@
   for (const id of ['days', 'sort', 'flat']) $(id).addEventListener('change', render);
   window.addEventListener('scroll', hideTip, { passive: true });
   window.addEventListener('resize', hideTip);
+  $('results').addEventListener('pointerdown', event => {
+    const rank = event.target.closest('.rank');
+    if (!rank || drag || event.button !== 0 || !event.isPrimary || event.shiftKey) return;
+    event.preventDefault();
+    const results = event.currentTarget;
+    const boxes = [...results.querySelectorAll('.rank input')];
+    const start = rank.parentElement.sectionRowIndex;
+    results.setPointerCapture(event.pointerId);
+    results.classList.add('dragging');
+    drag = { pointerId: event.pointerId, start, boxes, before: boxes.map(box => box.checked) };
+    boxes[start].focus({ preventScroll: true });
+    dragTo(start);
+  });
+  $('results').addEventListener('pointermove', event => {
+    if (drag?.pointerId !== event.pointerId) return;
+    const row = document.elementFromPoint(event.clientX, event.clientY)?.closest('#results tr');
+    if (row) dragTo(row.sectionRowIndex);
+  });
+  $('results').addEventListener('pointerup', event => {
+    if (drag?.pointerId === event.pointerId) finishDrag(false);
+  });
+  for (const type of ['pointercancel', 'lostpointercapture']) {
+    $('results').addEventListener(type, event => {
+      if (drag?.pointerId === event.pointerId && event.target === event.currentTarget) finishDrag(true);
+    });
+  }
+  window.addEventListener('blur', () => finishDrag(true));
+  window.addEventListener('keydown', event => { if (event.key === 'Escape') finishDrag(true); });
   $('results').addEventListener('click', event => {
+    // A tap can still activate the checkbox after pointerdown already toggled it.
+    if (event.detail > 0 && !event.shiftKey && event.target.closest('.rank')) {
+      event.preventDefault();
+      return;
+    }
     const box = event.target.closest('.rank input');
     if (!box) return;
     const i = box.closest('tr').sectionRowIndex;
@@ -406,95 +468,26 @@
   });
   $('selectAll').addEventListener('change', () => selectAll($('selectAll').checked));
   $('clearSelected').addEventListener('click', () => selectAll(false));
-  $('openSelected').addEventListener('click', openSelected);
-
-  function validReport(data) {
-    return Array.isArray(data?.dates) && data.dates.length && Array.isArray(data.villages) && data.villages.length
-      && data.villages.every(v => typeof v?.name === 'string' && typeof v.player === 'string' && typeof v.alliance === 'string')
-      && Array.isArray(data.confederations) && data.confederations.every(group => Array.isArray(group?.tags))
-      && Array.isArray(data.timestamps) && data.players
-      && data.timestamps.length === data.dates.length && data.timestamps.every(t => Number.isFinite(Date.parse(t)))
-      && Object.values(data.players).every(owner => Array.isArray(owner?.gains) && Array.isArray(owner.changes)
-        && owner.gains.length === data.dates.length - 1 && owner.changes.length === owner.gains.length
-        && owner.lostVillages && owner.grownVillages
-        && owner.gains.every((gain, i) => !(gain > 0) || Array.isArray(owner.grownVillages[data.dates[i]])));
-  }
-
-  function displayReport(data) {
-    const firstLoad = !report;
-    index = core.createTargetIndex(data.villages);
-    closeOptions();
-    options.replaceChildren();
-    suggestions = [];
-    if (origin) setOrigin(data.villages.find(v => v.did === origin.did && v.uid === origin.uid));
-    report = globalThis.TS12History = data;
-    setupAlliances(firstLoad);
-    $('mapDate').dateTime = report.timestamps[0];
-    $('mapDate').textContent = `Map updated: ${snapshot(0)}`;
-    $('coverage').textContent = `${report.dates.length} daily maps \u00b7 ${count(report.villages.length, 'village')}`;
-    $('dates').replaceChildren();
-    for (const [i, day] of report.dates.slice(0, -1).entries()) {
-      const label = element('span', `${day.slice(8)}/${day.slice(5, 7)}`);
-      label.title = comparison(i, i + 1);
-      $('dates').append(label);
-    }
-    $('error').hidden = true;
-    $('controls').hidden = false;
-    render();
-  }
-
-  function refreshStatus(text, problem = false) {
-    $('refreshStatus').classList.toggle('problem', problem);
-    $('refreshStatus').textContent = text;
-    $('refreshStatus').hidden = false;
-  }
-
-  async function loadLatest() {
-    const button = $('loadLatest');
-    if (button.disabled) return;
-    button.disabled = true;
-    refreshStatus('Checking the published map...');
-    try {
-      const url = new URL('fresh-inactives-data.js', location.href);
-      url.searchParams.set('v', Date.now());
-      const response = await fetch(url, {
-        mode: 'same-origin', credentials: 'omit', cache: 'no-store', redirect: 'error',
-        referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(30000)
-      });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      if (Number(response.headers.get('content-length')) > core.MAP_LIMIT) throw new Error('Report exceeds 40 MB.');
-      // Read the published data assignment as JSON, never as executable code.
-      const source = (await response.text()).trim();
-      const prefix = 'globalThis.TS12History = ';
-      if (source.length > core.MAP_LIMIT || !source.startsWith(prefix) || !source.endsWith(';')) {
-        throw new Error('Unexpected report format.');
-      }
-      const next = JSON.parse(source.slice(prefix.length, -1));
-      if (!validReport(next)) throw new Error('The published report is incomplete.');
-      if (report && Date.parse(next.timestamps[0]) <= Date.parse(report.timestamps[0])) {
-        refreshStatus(`No newer map published yet. Still showing ${snapshot(0)}.`);
-        return;
-      }
-      const priorOrigin = origin;
-      displayReport(next);
-      refreshStatus(`Loaded ${snapshot(0)}.${priorOrigin && !origin ? ' Your previous village is no longer available. Choose another.' : ''}`);
-    } catch (error) {
-      refreshStatus(`Could not load the published map: ${error.message}`, true);
-    } finally {
-      button.disabled = false;
-    }
-  }
-
-  $('refreshMap').addEventListener('click', () => {
-    const after = $('loadLatest').hidden ? 'open the hosted site' : 'select Load latest here';
-    refreshStatus(`On GitHub, choose Run workflow, keep main selected and confirm Run workflow. After deployment, ${after}.`);
-  });
-  $('loadLatest').hidden = !core || !['https:', 'http:'].includes(location.protocol);
-  $('loadLatest').addEventListener('click', loadLatest);
-  if (!core || !validReport(globalThis.TS12History)) {
+  $('openSelected').addEventListener('click', () => openSelected('villages'));
+  $('openPlayers').addEventListener('click', () => openSelected('players'));
+  if (!core || !report?.dates?.length || !report.villages?.length || !report.players
+      || !Array.isArray(report.confederations)
+      || report.timestamps?.length !== report.dates.length || report.timestamps.some(t => !Number.isFinite(Date.parse(t)))
+      || Object.values(report.players).some(owner => !Array.isArray(owner.gains) || !owner.lostVillages || !owner.grownVillages)) {
     $('error').textContent = 'Daily map history is unavailable. Reload the hosted page or check the latest TS12 map build.';
     $('error').hidden = false;
     return;
   }
-  displayReport(globalThis.TS12History);
+  setupAlliances();
+  index = core.createTargetIndex(report.villages);
+  $('mapDate').dateTime = report.timestamps[0];
+  $('mapDate').textContent = `Map updated: ${snapshot(0)}`;
+  $('coverage').textContent = `${report.dates.length} daily maps \u00b7 ${count(report.villages.length, 'village')}`;
+  for (const [i, day] of report.dates.slice(0, -1).entries()) {
+    const label = element('span', `${day.slice(8)}/${day.slice(5, 7)}`);
+    label.title = comparison(i, i + 1);
+    $('dates').append(label);
+  }
+  $('controls').hidden = false;
+  render();
 })();

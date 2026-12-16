@@ -4,12 +4,12 @@
 function openRemainingTabs(urls, startIndex, openWindow) {
   if (!Array.isArray(urls) || !Number.isInteger(startIndex) || startIndex < 0 ||
       startIndex > urls.length || typeof openWindow !== 'function') {
-    throw new Error('Invalid tab batch. Close this dialog and choose the villages again.');
+    throw new Error('Invalid tab batch. Select the rows again.');
   }
   const destinations = urls.map(value => {
-    if (typeof value !== 'string') throw new Error('A village link is missing. Reload the planner before opening tabs.');
+    if (typeof value !== 'string') throw new Error('A link is missing. Reload the planner before opening tabs.');
     const url = new URL(value);
-    if (url.protocol !== 'https:') throw new Error('Only HTTPS village links can be opened.');
+    if (url.protocol !== 'https:') throw new Error('Only HTTPS links can be opened.');
     return url.href;
   });
   let nextIndex = startIndex;
@@ -28,7 +28,7 @@ function openRemainingTabs(urls, startIndex, openWindow) {
       tab.location.replace(destinations[nextIndex]);
       nextIndex++;
     } catch (error) {
-      let message = `Could not open the next village tab: ${error?.message || String(error)}.`;
+      let message = `Could not open the next tab: ${error?.message || String(error)}.`;
       if (tab) {
         try {
           tab.close();

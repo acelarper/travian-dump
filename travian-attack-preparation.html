@@ -46,7 +46,6 @@ tbody tr:last-child td{border-bottom:0}
 tr.sent{background:#12221f}tr.sent .send-time{color:var(--dim)}tr.sent .sent-control{color:var(--green)}
 .confirmed-warning{color:var(--gold)}
 .visually-hidden{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-footer{color:var(--dim);font-size:11px;padding-top:3px;line-height:1.6}footer p+p{margin-top:5px}
 @media(max-width:900px){
   .table-wrap{overflow:visible}table,tbody{display:block}
   thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -75,8 +74,6 @@ footer{color:var(--dim);font-size:11px;padding-top:3px;line-height:1.6}footer p+
     <textarea id="attack-paste" placeholder="Paste copied page here" spellcheck="false"></textarea>
     <div class="actions">
       <button id="build-plan" class="primary" type="button">Build attack plan</button>
-      <button id="import-file" type="button">Import .txt</button>
-      <input id="attack-file" type="file" accept=".txt,text/plain" aria-label="Import Travco attack text" hidden>
       <button id="clear-plan" type="button">Clear</button>
     </div>
     <p id="import-status" class="status" role="status" hidden></p>
@@ -85,7 +82,6 @@ footer{color:var(--dim);font-size:11px;padding-top:3px;line-height:1.6}footer p+
   <section id="plan-panel" class="panel" aria-label="Attack plan" hidden>
     <div class="section-heading">
       <div><h2>Send order</h2><p id="plan-summary" class="status" role="status"></p></div>
-      <button id="refresh-map" class="setup" type="button">Refresh map</button>
     </div>
     <p id="source-time" class="muted spaced"></p>
     <p id="fake-summary" class="muted spaced" hidden></p>
@@ -100,10 +96,6 @@ footer{color:var(--dim);font-size:11px;padding-top:3px;line-height:1.6}footer p+
     <p class="muted spaced">Open attack prepares the form only. Check the village and troops; sending stays manual.</p>
   </section>
   <p id="storage-status" class="status warn" role="status" hidden></p>
-  <footer>
-    <p>Sent marks are manual and saved in this browser. All plan times are UTC.</p>
-    <p>Last updated: <time id="last-updated" datetime="2026-12-17T22:05:04Z">2026-12-17 22:05:04 UTC</time></p>
-  </footer>
 </main>
 <script src="travian-planner-core.js"></script>
 <script src="travian-attack-core.js"></script>
@@ -111,10 +103,10 @@ footer{color:var(--dim);font-size:11px;padding-top:3px;line-height:1.6}footer p+
 'use strict';
 (() => {
   const { SERVER,parseMapSql,formatUTC,formatClock,formatDay,MAP_LIMIT } = globalThis.TravianDefence;
-  const { INPUT_LIMIT,parseTravcoAttacks,clockUrl,attackUrl,durationText } = globalThis.TravianAttack;
+  const { parseTravcoAttacks,clockUrl,attackUrl,durationText } = globalThis.TravianAttack;
   const $ = id => document.getElementById(id);
   const STORAGE_KEY = 'travian-attack-sent:'+SERVER;
-  let plan = null, villages = null, mapLoading = false, importVersion = 0;
+  let plan = null, villages = null, mapLoading = false;
   let sent = new Set();
   const renderedRows = [];
   function status(id,text,kind = '') {
@@ -188,11 +180,11 @@ footer{color:var(--dim);font-size:11px;padding-top:3px;line-height:1.6}footer p+
       ? `${missing} attack origins were not found in map.sql. Their Open attack links are disabled; clock links still work.`
       : '',missing ? 'warn' : '');
   }
-  async function loadMap(force = false) {
+  async function loadMap() {
     if (mapLoading || !plan?.attacks.length) return;
-    if (villages && !force) { updateGameLinks(); return; }
+    if (villages) { updateGameLinks(); return; }
     mapLoading = true;
-    $('refresh-map').disabled = true;
+    $('plan-panel').setAttribute('aria-busy','true');
     status('map-status','Loading saved village map for the attack preparation links...');
     try {
       const response = await fetch(new URL('map.sql',location.href),{cache:'no-cache',credentials:'omit'});
@@ -202,10 +194,10 @@ footer{color:var(--dim);font-size:11px;padding-top:3px;line-height:1.6}footer p+
       villages = new Map(parseMapSql(text).map(village => [`${village.x}|${village.y}`,village]));
       updateGameLinks();
     } catch (error) {
-      status('map-status',`Map could not be loaded: ${error.message} ${villages ? 'Existing map links are kept.' : 'Open attack remains disabled; retry Refresh map.'}`,'warn');
+      status('map-status',`Map could not be loaded: ${error.message} Open attack remains disabled; build the plan again to retry.`,'warn');
     } finally {
       mapLoading = false;
-      $('refresh-map').disabled = false;
+      $('plan-panel').setAttribute('aria-busy','false');
     }
   }
   function coordinateLink(point) {
@@ -288,41 +280,16 @@ footer{color:var(--dim);font-size:11px;padding-top:3px;line-height:1.6}footer p+
     }
   }
   $('attack-paste').addEventListener('input',() => {
-    importVersion++;
     clearRenderedPlan();
     $('attack-paste').setAttribute('aria-invalid','false');
     status('import-status','Build the plan to use the edited text.');
   });
-  $('build-plan').addEventListener('click',() => { importVersion++; buildPlan(); });
-  $('import-file').addEventListener('click',() => $('attack-file').click());
-  $('attack-file').addEventListener('change',async () => {
-    const file = $('attack-file').files[0];
-    if (!file) return;
-    const version = ++importVersion;
-    clearRenderedPlan();
-    status('import-status','Reading attack text...');
-    try {
-      if (file.size > INPUT_LIMIT) throw new Error('Import a text file smaller than 2 MB.');
-      const text = await file.text();
-      if (version !== importVersion) return;
-      $('attack-paste').value = text;
-      buildPlan();
-    } catch (error) {
-      if (version === importVersion) {
-        $('import-panel').open = true;
-        status('import-status',`Import failed: ${error.message}`,'error');
-      }
-    } finally {
-      $('attack-file').value = '';
-    }
-  });
+  $('build-plan').addEventListener('click',buildPlan);
   $('clear-plan').addEventListener('click',() => {
-    importVersion++;
     $('attack-paste').value = '';
     $('attack-paste').setAttribute('aria-invalid','false');
     clearRenderedPlan(); status('import-status','');
   });
-  $('refresh-map').addEventListener('click',() => { void loadMap(true); });
   loadMarks();
 })();
 </script>

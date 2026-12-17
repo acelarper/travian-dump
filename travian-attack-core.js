@@ -132,5 +132,13 @@
       (ms%1000 ? '.'+String(ms%1000).padStart(3,'0') : '');
   }
 
-  globalThis.TravianAttack = Object.freeze({ INPUT_LIMIT,parseTravcoAttacks,clockUrl,attackUrl,durationText });
+  function countdownDisplay(sendMs,nowMs,marked) {
+    if (marked) return {text:'Sent',state:'sent'};
+    if (nowMs === null) return {text:'--:--:--',state:'unavailable'};
+    const remaining = sendMs-nowMs;
+    if (remaining <= 0) return {text:'Passed',state:'passed'};
+    return {text:durationText(Math.ceil(remaining/1000)*1000),state:remaining <= 30000 ? 'soon' : 'pending'};
+  }
+
+  globalThis.TravianAttack = Object.freeze({ INPUT_LIMIT,parseTravcoAttacks,clockUrl,attackUrl,durationText,countdownDisplay });
 })();

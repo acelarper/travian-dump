@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com/beacon.min.js; style-src 'unsafe-inline'; connect-src 'self' https://cloudflareinsights.com/cdn-cgi/rum; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Travian Attack Preparation</title>
+<style>
+:root{color-scheme:dark;--bg:#0a0e14;--panel:#111923;--field:#0b1119;--line:#283340;--text:#eef4fa;--dim:#a0adbf;--green:#70efd0;--gold:#ffd184;--red:#ff9aab;--mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0,#15252b 0,var(--bg) 65%);color:var(--text);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{width:min(1200px,calc(100% - 40px));margin:auto;padding:22px 0}
+h1,h2,p{margin:0}h1{font-size:17px;font-weight:650;letter-spacing:-.025em}h1 span{color:var(--dim);font-weight:400}h2{font-size:16px}
+.header,.section-heading,.actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.header{margin-bottom:20px}.actions{justify-content:flex-start;margin-top:12px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:16px}
+summary{cursor:pointer;font-weight:600}details[open]>summary{margin-bottom:12px}
+.muted,small{color:var(--dim)}.muted{font-size:12px}.spaced{margin-top:10px}
+button,textarea,input{font:inherit}button,.button{display:inline-flex;align-items:center;justify-content:center;min-height:36px;border:1px solid var(--line);border-radius:8px;background:#141d27;color:var(--text);padding:7px 11px;cursor:pointer;text-decoration:none;font-size:12px;white-space:nowrap}
+button.primary{background:var(--green);color:#10281e;border-color:var(--green);font-weight:650}
+button:hover,.button:hover{filter:brightness(1.13)}button:disabled,.button[aria-disabled=true]{opacity:.5;cursor:not-allowed}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+a{color:var(--green);text-underline-offset:3px}
+label{display:block;font-size:12px;font-weight:550}
+textarea{display:block;width:100%;min-height:170px;margin-top:7px;padding:10px 12px;resize:vertical;border:1px solid #344251;border-radius:8px;background:var(--field);color:var(--text);font:12px/1.5 var(--mono)}
+textarea::placeholder{color:#758397}textarea[aria-invalid=true]{border-color:var(--red)}
+.status{margin-top:10px;font-size:12px;color:var(--dim);overflow-wrap:anywhere}.status.error{color:var(--red)}.status.warn{color:var(--gold)}
+.badge{display:inline-block;padding:2px 7px;margin-bottom:5px;border:1px solid var(--line);border-radius:5px;font-size:10px;letter-spacing:.07em;font-weight:700;text-transform:uppercase}
+.badge.fake{color:var(--gold);border-color:#655331;background:#282114}.badge.real{color:var(--red);border-color:#71404c;background:#271820}.badge.unknown{color:var(--dim)}
+.table-wrap{overflow-x:auto;margin-top:14px}
+table{width:100%;border-collapse:collapse;font-size:12px;text-align:left}
+th{color:var(--dim);font-size:11px;font-weight:500;white-space:nowrap}
+td,th{padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+.send-time{display:block;font:600 23px/1.2 var(--mono);letter-spacing:-.045em;color:var(--green);white-space:nowrap}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.sub{display:block;margin-top:4px;font-size:11px;color:var(--dim)}
+.route{min-width:170px;max-width:290px;overflow-wrap:anywhere}.route-line{display:block}.route-arrow{margin:4px 0;color:var(--dim)}
+.orders{min-width:130px;max-width:250px;white-space:pre-line;overflow-wrap:anywhere}
+.timing{min-width:145px}.timing strong{font-weight:500}.impact{margin-top:8px}
+.row-actions{display:flex;flex-direction:column;gap:6px;min-width:110px}
+.sent-control{display:flex;align-items:center;gap:6px;cursor:pointer;font-size:11px;font-weight:400}
+.sent-control input{width:17px;height:17px;accent-color:var(--green);cursor:pointer}
+tr.sent{background:#12221f}tr.sent .send-time{color:var(--dim)}tr.sent .sent-control{color:var(--green)}
+.confirmed-warning{color:var(--gold)}
+.visually-hidden{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+footer{color:var(--dim);font-size:11px;padding-top:3px;line-height:1.6}footer p+p{margin-top:5px}
+@media(max-width:900px){
+  .table-wrap{overflow:visible}table,tbody{display:block}
+  thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}
+  td{padding:0;border:0;min-width:0!important;max-width:none!important}
+  td::before{content:attr(data-label);display:block;color:var(--dim);font-size:10px;margin-bottom:5px}
+  td.sent-cell{grid-column:2;grid-row:1;justify-self:end}
+  td.send-cell{grid-column:1;grid-row:1}td.route{grid-column:1/-1}
+  td.actions-cell{grid-column:1/-1}.row-actions{flex-direction:row;flex-wrap:wrap}.row-actions .button{flex:1}
+}
+@media(max-width:560px){main{width:calc(100% - 28px);padding-top:16px}.panel{padding:14px 12px}.send-time{font-size:21px}}
+@media print{body{background:white;color:black}.setup,.actions-cell{display:none}.panel{border:0}.send-time,a{color:black}tr{break-inside:avoid}}
+</style>
+<!-- travian-tools:loader -->
+<script id="travian-tools-script" src="travian-navigation.js" data-page="travian-attack-preparation.html" defer></script>
+<!-- /travian-tools:loader -->
+</head>
+<body>
+<main>
+  <header class="header"><h1>TRAVIAN <span>/ Attack preparation</span></h1><span class="muted">TS12 &middot; UTC</span></header>
+  <noscript><p class="status error">JavaScript is required to import a plan.</p></noscript>
+  <details id="import-panel" class="panel setup" open>
+    <summary>Import Travco attacks</summary>
+    <p class="muted">Copy all from <a href="https://travcotools.com/en/attacks/personal/legends-eu-12-ace/" target="_blank" rel="noopener noreferrer">Attack &rarr; My attacks</a> (Ctrl+A, Ctrl+C) and paste below.</p>
+    <label class="visually-hidden" for="attack-paste">Travco attack plan</label>
+    <textarea id="attack-paste" placeholder="Paste copied page here" spellcheck="false"></textarea>
+    <div class="actions">
+      <button id="build-plan" class="primary" type="button">Build attack plan</button>
+      <button id="import-file" type="button">Import .txt</button>
+      <input id="attack-file" type="file" accept=".txt,text/plain" aria-label="Import Travco attack text" hidden>
+      <button id="clear-plan" type="button">Clear</button>
+    </div>
+    <p id="import-status" class="status" role="status" hidden></p>
+  </details>
+
+  <section id="plan-panel" class="panel" aria-label="Attack plan" hidden>
+    <div class="section-heading">
+      <div><h2>Send order</h2><p id="plan-summary" class="status" role="status"></p></div>
+      <button id="refresh-map" class="setup" type="button">Refresh map</button>
+    </div>
+    <p id="source-time" class="muted spaced"></p>
+    <p id="fake-summary" class="muted spaced" hidden></p>
+    <p id="plan-warning" class="status warn" role="status" hidden></p>
+    <p id="map-status" class="status setup" role="status" hidden></p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Sent</th><th>Send at (UTC)</th><th>Route</th><th>Attack / orders</th><th>Travel / impact (UTC)</th><th>Prepare</th></tr></thead>
+        <tbody id="attack-rows"></tbody>
+      </table>
+    </div>
+    <p class="muted spaced">Open attack prepares the form only. Check the village and troops; sending stays manual.</p>
+  </section>
+  <p id="storage-status" class="status warn" role="status" hidden></p>
+  <footer>
+    <p>Sent marks are manual and saved in this browser. All plan times are UTC.</p>
+    <p>Last updated: <time id="last-updated" datetime="2026-12-17T22:05:04Z">2026-12-17 22:05:04 UTC</time></p>
+  </footer>
+</main>
+<script src="travian-planner-core.js"></script>
+<script src="travian-attack-core.js"></script>
+<script>
+'use strict';
+(() => {
+  const { SERVER,parseMapSql,formatUTC,formatClock,formatDay,MAP_LIMIT } = globalThis.TravianDefence;
+  const { INPUT_LIMIT,parseTravcoAttacks,clockUrl,attackUrl,durationText } = globalThis.TravianAttack;
+  const $ = id => document.getElementById(id);
+  const STORAGE_KEY = 'travian-attack-sent:'+SERVER;
+  let plan = null, villages = null, mapLoading = false, importVersion = 0;
+  let sent = new Set();
+  const renderedRows = [];
+  function status(id,text,kind = '') {
+    const node = $(id);
+    node.textContent = text;
+    node.className = 'status'+(kind ? ' '+kind : '');
+    node.hidden = !text;
+  }
+  function element(tag,className,text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+  function loadMarks() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw === null) return;
+      const value = JSON.parse(raw);
+      if (value?.version !== 1 || !Array.isArray(value.sent) || value.sent.some(key => typeof key !== 'string' || key.length > 20000)) {
+        throw new Error('Unrecognized saved sent marks.');
+      }
+      sent = new Set(value.sent);
+    } catch (error) {
+      status('storage-status',`Saved sent marks could not be loaded: ${error.message}`,'warn');
+    }
+  }
+  function saveMarks() {
+    try {
+      localStorage.setItem(STORAGE_KEY,JSON.stringify({version:1,sent:[...sent]}));
+      status('storage-status','');
+    } catch (error) {
+      status('storage-status',`Sent marks are kept only in this open tab; saving failed: ${error.message}`,'warn');
+    }
+  }
+  function summary() {
+    if (!plan) return;
+    const done = plan.attacks.filter(attack => sent.has(attack.key)).length;
+    const fake = plan.attacks.filter(attack => attack.kind === 'fake').length;
+    const real = plan.attacks.filter(attack => attack.kind === 'real').length;
+    $('plan-summary').textContent = `${plan.attacks.length} attacks / ${done} sent / ${plan.attacks.length-done} remaining / ${fake} fake / ${real} real`;
+  }
+  function clearRenderedPlan() {
+    plan = null;
+    renderedRows.length = 0;
+    $('attack-rows').replaceChildren();
+    $('plan-panel').hidden = true;
+  }
+  function updateGameLink(row,attack) {
+    const link = row.querySelector('.attack-link');
+    const origin = villages?.get(`${attack.from.x}|${attack.from.y}`);
+    const marked = sent.has(attack.key);
+    row.classList.toggle('sent',marked);
+    if (marked || !origin) {
+      link.removeAttribute('href');
+      link.setAttribute('aria-disabled','true');
+      link.tabIndex = -1;
+      link.title = marked ? 'Marked sent. Uncheck Sent to prepare it again.' : 'Load a village map containing this origin before opening the attack.';
+    } else {
+      link.href = attackUrl(attack,origin);
+      link.removeAttribute('aria-disabled');
+      link.removeAttribute('tabindex');
+      link.title = `Prepare a normal attack from ${attack.from.label}. Troops and confirmation remain manual.`;
+    }
+  }
+  function updateGameLinks() {
+    for (const {row,attack} of renderedRows) updateGameLink(row,attack);
+    if (!plan || !villages) return;
+    const missing = plan.attacks.filter(attack => !villages.has(`${attack.from.x}|${attack.from.y}`)).length;
+    status('map-status',missing
+      ? `${missing} attack origins were not found in map.sql. Their Open attack links are disabled; clock links still work.`
+      : '',missing ? 'warn' : '');
+  }
+  async function loadMap(force = false) {
+    if (mapLoading || !plan?.attacks.length) return;
+    if (villages && !force) { updateGameLinks(); return; }
+    mapLoading = true;
+    $('refresh-map').disabled = true;
+    status('map-status','Loading saved village map for the attack preparation links...');
+    try {
+      const response = await fetch(new URL('map.sql',location.href),{cache:'no-cache',credentials:'omit'});
+      if (!response.ok) throw new Error(`Map request returned HTTP ${response.status}.`);
+      const text = await response.text();
+      if (text.length > MAP_LIMIT) throw new Error('Map is larger than 40 MB.');
+      villages = new Map(parseMapSql(text).map(village => [`${village.x}|${village.y}`,village]));
+      updateGameLinks();
+    } catch (error) {
+      status('map-status',`Map could not be loaded: ${error.message} ${villages ? 'Existing map links are kept.' : 'Open attack remains disabled; retry Refresh map.'}`,'warn');
+    } finally {
+      mapLoading = false;
+      $('refresh-map').disabled = false;
+    }
+  }
+  function coordinateLink(point) {
+    const link = element('a','mono',`(${point.x}|${point.y})`);
+    link.href = `${SERVER}/karte.php?x=${point.x}&y=${point.y}`;
+    link.target = '_blank'; link.rel = 'noopener noreferrer';
+    return link;
+  }
+  function renderPlan() {
+    renderedRows.length = 0;
+    $('attack-rows').replaceChildren();
+    $('plan-panel').hidden = false;
+    $('source-time').textContent = plan.sourceMs === null ? 'Using the dates in the plan.' : `Copied page: ${formatUTC(plan.sourceMs)}`;
+    $('fake-summary').textContent = plan.fakeSummary ? 'Troops needed for fakes: '+plan.fakeSummary : '';
+    $('fake-summary').hidden = !plan.fakeSummary;
+    status('plan-warning',plan.warnings.join(' '),'warn');
+    for (const attack of plan.attacks) {
+      const row = element('tr');
+      row.dataset.attackIndex = String(attack.index);
+      const cell = (className,label) => {
+        const node = element('td',className);
+        node.dataset.label = label; row.append(node); return node;
+      };
+      const marked = cell('sent-cell','');
+      const check = element('label','sent-control'), checkbox = element('input');
+      checkbox.type = 'checkbox'; checkbox.checked = sent.has(attack.key);
+      checkbox.setAttribute('aria-label',`Mark attack from ${attack.from.label} to ${attack.player} at ${formatUTC(attack.sendMs)} as sent`);
+      check.append(checkbox,document.createTextNode('Sent')); marked.append(check);
+      const send = cell('send-cell','Send at (UTC)');
+      send.append(element('strong','send-time',formatClock(attack.sendMs)),element('span','sub',formatDay(attack.sendMs)));
+      const route = cell('route','Route');
+      const from = element('div','route-line'), to = element('div','route-line');
+      from.append(element('strong','',attack.from.label),document.createTextNode(' '),coordinateLink(attack.from));
+      to.append(element('strong','',attack.player),document.createTextNode(' '),coordinateLink(attack.to));
+      if (attack.alliance) to.append(element('span','sub',attack.alliance));
+      route.append(from,element('div','route-arrow','To'),to);
+      const orders = cell('orders','Attack / orders');
+      orders.append(element('span',`badge ${attack.kind}`,attack.kind === 'unknown' ? 'Unspecified' : attack.kind),
+        element('div','',attack.orders.join('\n') || 'No attack orders supplied.'));
+      const timing = cell('timing','Travel / impact (UTC)');
+      timing.append(element('strong','mono',durationText(attack.travelMs)));
+      const speed = [attack.speed === null ? '' : `Speed ${attack.speed}`,attack.ts === null ? '' : `TS ${attack.ts}`].filter(Boolean).join(' / ');
+      if (speed) timing.append(element('span','sub',speed));
+      const impact = element('div','impact');
+      impact.append(element('span','sub','Impact'),element('strong','mono',formatClock(attack.arrivalMs)),element('span','sub',formatDay(attack.arrivalMs)));
+      timing.append(impact);
+      if (attack.confirmedMs !== null) timing.append(element('span',
+        'sub'+(attack.confirmedMs !== attack.arrivalMs ? ' confirmed-warning' : ''),`Confirmed: ${formatUTC(attack.confirmedMs)}`));
+      const actions = element('div','row-actions');
+      const clock = element('a','button clock-link','Open clock');
+      clock.href = clockUrl(attack); clock.target = '_blank'; clock.rel = 'noopener noreferrer';
+      const game = element('a','button attack-link','Open attack');
+      game.target = '_blank'; game.rel = 'noopener noreferrer';
+      game.addEventListener('click',event => { if (!game.hasAttribute('href')) event.preventDefault(); });
+      actions.append(clock,game); cell('actions-cell','Prepare').append(actions);
+      checkbox.addEventListener('change',() => {
+        if (checkbox.checked) sent.add(attack.key); else sent.delete(attack.key);
+        updateGameLink(row,attack);
+        summary(); saveMarks();
+      });
+      renderedRows.push({row,attack});
+      $('attack-rows').append(row);
+    }
+    summary(); updateGameLinks();
+  }
+  function buildPlan() {
+    try {
+      const next = parseTravcoAttacks($('attack-paste').value);
+      plan = next;
+      $('attack-paste').setAttribute('aria-invalid','false');
+      status('import-status','');
+      renderPlan();
+      $('import-panel').open = false;
+      void loadMap();
+    } catch (error) {
+      clearRenderedPlan();
+      $('import-panel').open = true;
+      $('attack-paste').setAttribute('aria-invalid','true');
+      status('import-status',error.message,'error');
+    }
+  }
+  $('attack-paste').addEventListener('input',() => {
+    importVersion++;
+    clearRenderedPlan();
+    $('attack-paste').setAttribute('aria-invalid','false');
+    status('import-status','Build the plan to use the edited text.');
+  });
+  $('build-plan').addEventListener('click',() => { importVersion++; buildPlan(); });
+  $('import-file').addEventListener('click',() => $('attack-file').click());
+  $('attack-file').addEventListener('change',async () => {
+    const file = $('attack-file').files[0];
+    if (!file) return;
+    const version = ++importVersion;
+    clearRenderedPlan();
+    status('import-status','Reading attack text...');
+    try {
+      if (file.size > INPUT_LIMIT) throw new Error('Import a text file smaller than 2 MB.');
+      const text = await file.text();
+      if (version !== importVersion) return;
+      $('attack-paste').value = text;
+      buildPlan();
+    } catch (error) {
+      if (version === importVersion) {
+        $('import-panel').open = true;
+        status('import-status',`Import failed: ${error.message}`,'error');
+      }
+    } finally {
+      $('attack-file').value = '';
+    }
+  });
+  $('clear-plan').addEventListener('click',() => {
+    importVersion++;
+    $('attack-paste').value = '';
+    $('attack-paste').setAttribute('aria-invalid','false');
+    clearRenderedPlan(); status('import-status','');
+  });
+  $('refresh-map').addEventListener('click',() => { void loadMap(true); });
+  loadMarks();
+})();
+</script>
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "340927ebc211466b92ab0a2bde9e1496"}'></script><!-- End Cloudflare Web Analytics -->
+</body>
+</html>

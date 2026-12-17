@@ -429,6 +429,29 @@
     if (!candidates.length) throw new Error('Invalid call calendar date.');
     return candidates[0];
   }
+  function travcoClockTime(hour,minute,second,meridian) {
+    let h = Number(hour);
+    if (meridian) h = integer(h,1,12,'Clock hour')%12+(meridian.toLowerCase() === 'p' ? 12 : 0);
+    return normalizeClockTime(`${String(h).padStart(2,'0')}:${minute}:${second || '00'}`);
+  }
+  function parseTravcoPageClock(text) {
+    let sourceMs = null;
+    for (const line of text.split('\n')) {
+      if (line.trim().length > 100) continue;
+      const us = /^\s*(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(?:([ap])\.?\s*m\.?)?\s*(?:UTC)?\s*$/i.exec(line);
+      const iso = /^\s*(\d{4}-\d{2}-\d{2})[ T](\d{1,2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?)\s*(?:Z|UTC)?\s*$/i.exec(line);
+      if (us) sourceMs = parseUTC(`${us[3]}-${us[1].padStart(2,'0')}-${us[2].padStart(2,'0')}T${travcoClockTime(us[4],us[5],us[6],us[7])}`,'Travco page clock');
+      else if (iso) sourceMs = parseUTC(`${iso[1]}T${normalizeClockTime(iso[2])}`,'Travco page clock');
+    }
+    if (sourceMs !== null) integer(sourceMs,0,253402300799999,'Travco page clock');
+    return sourceMs;
+  }
+  function parseTravcoTimestamp(value,sourceMs) {
+    if (typeof value !== 'string' || value.trim().length > 100) throw new Error('Invalid Travco date/time text.');
+    const match = /^(\d{1,2}):(\d{2})(?::(\d{2}(?:\.\d{1,3})?))?\s*(?:([ap])\.?\s*m\.?)?\s*,\s*(\d{1,2})\.(\d{1,2})\.(?:(\d{4})\.?)?\s*(?:UTC|Z)?$/i.exec(value.trim());
+    if (!match) throw new Error('Use a Travco deadline such as 09:53:33, 09.11.');
+    return travcoCallTimestamp(match[5],match[6],match[7],travcoClockTime(match[1],match[2],match[3],match[4]),sourceMs);
+  }
   const troopToken = value => /^(?:[+\-\u2212]?\d[\d,. \u00a0\u202f]*(?:\s*\(\s*filled\s*\))?|\(?filled\)?|[-?]|unknown)$/i.test((value || '').trim());
   function callTroops(needed = '',missing = '') {
     const number = (raw,negative,name) => {
@@ -536,21 +559,7 @@
     }
     if (!section) throw new Error('Paste the Travco Defense calls page, including its table headings.');
     const reportedCount = section[1] === undefined ? null : integer(Number(section[1]),0,100000,'Reported call count');
-    const pad = value => String(value).padStart(2,'0');
-    const clock = (hour,minute,second,meridian) => {
-      let h = Number(hour);
-      if (meridian) h = integer(h,1,12,'Clock hour')%12+(meridian.toLowerCase() === 'p' ? 12 : 0);
-      return normalizeClockTime(`${pad(h)}:${minute}:${second || '00'}`);
-    };
-    let sourceMs = null;
-    for (const line of text.slice(0,section.index).split('\n')) {
-      if (line.trim().length > 100) continue;
-      const us = /^\s*(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(?:([ap])\.?\s*m\.?)?\s*(?:UTC)?\s*$/i.exec(line);
-      const iso = /^\s*(\d{4}-\d{2}-\d{2})[ T](\d{1,2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?)\s*(?:Z|UTC)?\s*$/i.exec(line);
-      if (us) sourceMs = parseUTC(`${us[3]}-${pad(us[1])}-${pad(us[2])}T${clock(us[4],us[5],us[6],us[7])}`,'Travco page clock');
-      else if (iso) sourceMs = parseUTC(`${iso[1]}T${normalizeClockTime(iso[2])}`,'Travco page clock');
-    }
-    if (sourceMs !== null) integer(sourceMs,0,253402300799999,'Travco page clock');
+    const sourceMs = parseTravcoPageClock(text.slice(0,section.index));
     let body = text.slice(section.index+section[0].length);
     const footer = /^[ \t]*results on page[ \t]*:/im.exec(body);
     if (footer) body = body.slice(0,footer.index);
@@ -559,13 +568,7 @@
       if (reportedCount === 0) return {calls:[],rows:0,duplicates:0,reportedCount,sourceMs};
       throw new Error('The Defender / Defender village / Send defense before headings are missing.');
     }
-    const deadline = value => {
-      if (value.trim().length > 100) throw new Error('Invalid call deadline text.');
-      const match = /^(\d{1,2}):(\d{2})(?::(\d{2}(?:\.\d{1,3})?))?\s*(?:([ap])\.?\s*m\.?)?\s*,\s*(\d{1,2})\.(\d{1,2})\.(?:(\d{4})\.?)?\s*(?:UTC|Z)?$/i.exec(value.trim());
-      if (!match) throw new Error('Use a Travco deadline such as 09:53:33, 09.11.');
-      const time = clock(match[1],match[2],match[3],match[4]);
-      return travcoCallTimestamp(match[5],match[6],match[7],time,sourceMs);
-    };
+    const deadline = value => parseTravcoTimestamp(value,sourceMs);
     const coordinate = /^\(?\s*[+\-\u2212]?\d+\s*[/|,]\s*[+\-\u2212]?\d+\s*\)?$/;
     const startsTime = /^\d{1,2}:\d{2}/;
     const dateOnly = /^\d{1,2}\.\d{1,2}\.(?:\d{4}\.?)?\s*(?:UTC|Z)?$/i;
@@ -919,5 +922,5 @@
     profile.speedArtefacts = {account:savedProfile.speedArtefacts.account,villages:savedProfile.speedArtefacts.villages.filter(did => retainedIds.has(did))};
     return {profile,settings:validateSettings(value.version >= 7 ? value.settings : value.draft),...(reconcile ? {changes} : {})};
   }
-  globalThis.TravianDefence = Object.freeze({SERVER,ALLIANCES,TRIBES,HERO_ITEMS,SETUP_VERSION,ESCORT_SLOTS,parseMapSql,playersFromMap,parseCsvTable,parseTravcoCsv,makeLeaderRoster,parseTravcoVillageOverview,restoreVillageOverview,parseCoordinates,parseMapLink,createTargetIndex,searchTargets,resolveTarget,targetLabel,normalizeClockTime,parseUTC,formatUTC,formatClock,travcoCallTimestamp,parseTravcoDefenceCalls,distance,travelSeconds,returnSeconds,makeProfile,validateProfile,relationship,heroVariants,makeLoads,buildPlan,defenceTargetTiming,buildCallPlans,buildLeaderPlan,leaderChoices,leaderTotal,leaderScore,availablePlanGroups,restoreSetup,MAP_LIMIT,integer,isoTime,formatDay,coordText,validateSettings});
+  globalThis.TravianDefence = Object.freeze({SERVER,ALLIANCES,TRIBES,HERO_ITEMS,SETUP_VERSION,ESCORT_SLOTS,parseMapSql,playersFromMap,parseCsvTable,parseTravcoCsv,makeLeaderRoster,parseTravcoVillageOverview,restoreVillageOverview,parseCoordinates,parseMapLink,createTargetIndex,searchTargets,resolveTarget,targetLabel,normalizeClockTime,parseUTC,formatUTC,formatClock,travcoCallTimestamp,parseTravcoPageClock,parseTravcoTimestamp,parseTravcoDefenceCalls,distance,travelSeconds,returnSeconds,makeProfile,validateProfile,relationship,heroVariants,makeLoads,buildPlan,defenceTargetTiming,buildCallPlans,buildLeaderPlan,leaderChoices,leaderTotal,leaderScore,availablePlanGroups,restoreSetup,MAP_LIMIT,integer,isoTime,formatDay,coordText,validateSettings});
 })();

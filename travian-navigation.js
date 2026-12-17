@@ -4,6 +4,7 @@
   const PAGES = Object.freeze([
     { file: 'travian-clock.html', label: 'Clock', icon: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>' },
     { file: 'travian-defence-planner.html', label: 'Defence', icon: '<path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6Z"/><path d="m8 12 3 3 5-6"/>' },
+    { file: 'travian-attack-preparation.html', label: 'Attack prep', icon: '<path d="m4 3 5 2 11 15-3 1L5 8 4 3Zm16 0-5 2-4 5m-2 3-5 7 3 1 4-5M3 16l5 4m8-1 5-3"/>' },
     { file: 'leaders.html', label: 'Leaders', icon: '<circle cx="9" cy="8" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 4v3"/>' },
     { file: 'travian-merchant-calculator.html', label: 'Merchants', icon: '<path d="M3 5h2l2 11h11l3-8H6"/><circle cx="9" cy="20" r="1"/><circle cx="17" cy="20" r="1"/>' },
     { file: 'travian-trade-route-verifier.html', label: 'Trade route verifier', icon: '<circle cx="5" cy="6" r="2"/><circle cx="19" cy="18" r="2"/><path d="M7 6h7a3 3 0 0 1 0 6h-4a3 3 0 0 0 0 6h7"/>' },

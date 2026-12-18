@@ -18,10 +18,10 @@ h1,h2,p{margin:0}h1{font-size:17px;font-weight:650;letter-spacing:-.025em}h1 spa
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:16px}
 summary{cursor:pointer;font-weight:600}details[open]>summary{margin-bottom:12px}
 .muted,small{color:var(--dim)}.muted{font-size:12px}.spaced{margin-top:10px}
-button,textarea,input{font:inherit}button,.button{display:inline-flex;align-items:center;justify-content:center;min-height:36px;border:1px solid var(--line);border-radius:8px;background:#141d27;color:var(--text);padding:7px 11px;cursor:pointer;text-decoration:none;font-size:12px;white-space:nowrap}
+button,textarea,input,select{font:inherit}button,.button{display:inline-flex;align-items:center;justify-content:center;min-height:36px;border:1px solid var(--line);border-radius:8px;background:#141d27;color:var(--text);padding:7px 11px;cursor:pointer;text-decoration:none;font-size:12px;white-space:nowrap}
 button.primary{background:var(--green);color:#10281e;border-color:var(--green);font-weight:650}
 button:hover,.button:hover{filter:brightness(1.13)}button:disabled,.button[aria-disabled=true]{opacity:.5;cursor:not-allowed}
-button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible,select:focus-visible{outline:2px solid var(--green);outline-offset:3px}
 a{color:var(--green);text-underline-offset:3px}
 label{display:block;font-size:12px;font-weight:550}
 textarea{display:block;width:100%;min-height:170px;margin-top:7px;padding:10px 12px;resize:vertical;border:1px solid #344251;border-radius:8px;background:var(--field);color:var(--text);font:12px/1.5 var(--mono)}
@@ -47,6 +47,12 @@ tbody tr:last-child td{border-bottom:0}
 .sent-control{display:flex;align-items:center;gap:6px;cursor:pointer;font-size:11px;font-weight:400}
 .sent-control input{width:17px;height:17px;accent-color:var(--green);cursor:pointer}
 tr.sent{background:#12221f}tr.sent .send-time{color:var(--dim)}tr.sent .sent-control{color:var(--green)}
+tr[data-kind=real]{background:#351b23;box-shadow:inset 3px 0 var(--red)}
+tr.sent[data-kind=real]{background:#251b20}
+.voice-controls,.voice-setting{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.voice-setting{color:var(--dim);font-size:12px;font-weight:400}
+.voice-setting select{max-width:100%;padding:6px;border:1px solid var(--line);border-radius:7px;background:var(--field);color:var(--text)}
+#voice-toggle[aria-pressed=true]{color:var(--green);border-color:#437e70}
 .confirmed-warning{color:var(--gold)}
 .visually-hidden{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media(max-width:900px){
@@ -86,7 +92,16 @@ tr.sent{background:#12221f}tr.sent .send-time{color:var(--dim)}tr.sent .sent-con
   <section id="plan-panel" class="panel" aria-label="Attack plan" hidden>
     <div class="section-heading">
       <div><h2>Send order</h2><p id="plan-summary" class="status" role="status"></p></div>
+      <div class="voice-controls setup">
+        <button id="voice-toggle" type="button" aria-pressed="false" aria-describedby="voice-status">Enable voice</button>
+        <label class="voice-setting">Remind
+          <select id="voice-lead" aria-label="Voice reminder amount"><option value="5">5</option><option value="10" selected>10</option></select>
+          <select id="voice-unit" aria-label="Voice reminder time unit"><option value="60000" selected>minutes</option><option value="1000">seconds</option></select>
+          before send
+        </label>
+      </div>
     </div>
+    <p id="voice-status" class="status" role="status" hidden></p>
     <p id="source-time" class="muted spaced"></p>
     <p id="fake-summary" class="muted spaced" hidden></p>
     <p id="plan-warning" class="status warn" role="status" hidden></p>
@@ -107,12 +122,15 @@ tr.sent{background:#12221f}tr.sent .send-time{color:var(--dim)}tr.sent .sent-con
 'use strict';
 (() => {
   const { SERVER,parseMapSql,formatUTC,formatClock,formatDay,MAP_LIMIT } = globalThis.TravianDefence;
-  const { parseTravcoAttacks,clockUrl,attackUrl,durationText,countdownDisplay } = globalThis.TravianAttack;
+  const { parseTravcoAttacks,clockUrl,attackUrl,durationText,countdownDisplay,takeDueReminders } = globalThis.TravianAttack;
   const $ = id => document.getElementById(id);
   const STORAGE_KEY = 'travian-attack-sent:'+SERVER;
   let plan = null, villages = null, mapLoading = false;
   let sent = new Set();
   let displayTimer = null;
+  let voiceEnabled = false, previousVoiceTime = null, activeVoice = null;
+  const announced = new Set();
+  const activeVoiceKeys = new Set();
   const renderedRows = [];
   function status(id,text,kind = '') {
     const node = $(id);
@@ -154,6 +172,58 @@ tr.sent{background:#12221f}tr.sent .send-time{color:var(--dim)}tr.sent .sent-con
     const real = plan.attacks.filter(attack => attack.kind === 'real').length;
     $('plan-summary').textContent = `${plan.attacks.length} attacks / ${done} sent / ${plan.attacks.length-done} remaining / ${fake} fake / ${real} real`;
   }
+  function voiceSupported() {
+    return typeof window.SpeechSynthesisUtterance === 'function' && Boolean(window.speechSynthesis);
+  }
+  function reminderLead() {
+    return Number($('voice-lead').value)*Number($('voice-unit').value);
+  }
+  function updateVoiceStatus(error = '') {
+    const supported = voiceSupported();
+    $('voice-toggle').disabled = !supported;
+    $('voice-toggle').setAttribute('aria-pressed',String(voiceEnabled));
+    $('voice-toggle').textContent = voiceEnabled ? 'Voice on' : 'Enable voice';
+    const unit = $('voice-unit').value === '60000' ? 'minutes' : 'seconds';
+    status('voice-status',error || (!supported ? 'Voice is unavailable in this browser.'
+      : voiceEnabled ? `Voice on: ${$('voice-lead').value} ${unit} before send. Keep this tab open; background speech may be delayed.`
+        : ''),error || !supported ? 'warn' : '');
+  }
+  function cancelVoice() {
+    if (!activeVoice) return;
+    activeVoice = null;
+    activeVoiceKeys.clear();
+    window.speechSynthesis.cancel();
+  }
+  function speak(text,attacks = []) {
+    cancelVoice();
+    try {
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'en-US';
+      const voice = window.speechSynthesis.getVoices().find(item => item.localService && /^en(?:-|$)/i.test(item.lang));
+      if (voice) { utterance.voice = voice; utterance.lang = voice.lang; }
+      activeVoice = utterance;
+      for (const attack of attacks) activeVoiceKeys.add(attack.key);
+      utterance.onend = () => {
+        if (activeVoice === utterance) { activeVoice = null; activeVoiceKeys.clear(); }
+      };
+      utterance.onerror = event => {
+        if (activeVoice !== utterance) return;
+        activeVoice = null;
+        activeVoiceKeys.clear();
+        voiceEnabled = false;
+        updateVoiceStatus(`Voice could not play (${event.error || 'speech error'}). Check send times and enable voice to retry.`);
+      };
+      window.speechSynthesis.speak(utterance);
+    } catch (error) {
+      cancelVoice();
+      voiceEnabled = false;
+      updateVoiceStatus(`Voice could not start: ${error.message}`);
+    }
+  }
+  function armVoiceReminders() {
+    previousVoiceTime = Date.now();
+    if (voiceEnabled && plan) takeDueReminders(plan.attacks,sent,announced,previousVoiceTime,previousVoiceTime,reminderLead());
+  }
   function clearRenderedPlan() {
     plan = null;
     renderedRows.length = 0;
@@ -161,6 +231,8 @@ tr.sent{background:#12221f}tr.sent .send-time{color:var(--dim)}tr.sent .sent-con
     $('plan-panel').hidden = true;
     if (displayTimer !== null) clearInterval(displayTimer);
     displayTimer = null;
+    previousVoiceTime = null;
+    cancelVoice();
   }
   function updateCountdowns() {
     if (!plan) return;
@@ -169,6 +241,18 @@ tr.sent{background:#12221f}tr.sent .send-time{color:var(--dim)}tr.sent .sent-con
       const value = countdownDisplay(attack.sendMs,now,sent.has(attack.key));
       if (countdown.textContent !== value.text) countdown.textContent = value.text;
       countdown.dataset.state = value.state;
+    }
+    if (voiceEnabled) {
+      if (previousVoiceTime === null) armVoiceReminders();
+      const due = takeDueReminders(plan.attacks,sent,announced,previousVoiceTime,now,reminderLead());
+      previousVoiceTime = now;
+      if (due.length) {
+        const real = due.some(attack => attack.kind === 'real');
+        const message = due.length > 1
+          ? real ? 'Multiple attacks, including a real attack, are due soon.' : 'Multiple attacks are due soon.'
+          : real ? 'Real attack due soon.' : 'Attack due soon.';
+        speak(message+' Check your attack plan.',due);
+      }
     }
   }
   function updateGameLink(row,attack) {
@@ -233,6 +317,7 @@ tr.sent{background:#12221f}tr.sent .send-time{color:var(--dim)}tr.sent .sent-con
     for (const attack of plan.attacks) {
       const row = element('tr');
       row.dataset.attackIndex = String(attack.index);
+      row.dataset.kind = attack.kind;
       const cell = (className,label) => {
         const node = element('td',className);
         node.dataset.label = label; row.append(node); return node;
@@ -276,6 +361,7 @@ tr.sent{background:#12221f}tr.sent .send-time{color:var(--dim)}tr.sent .sent-con
       actions.append(clock,game); cell('actions-cell','Prepare').append(actions);
       checkbox.addEventListener('change',() => {
         if (checkbox.checked) sent.add(attack.key); else sent.delete(attack.key);
+        if (checkbox.checked && activeVoiceKeys.has(attack.key) && [...activeVoiceKeys].every(key => sent.has(key))) cancelVoice();
         updateGameLink(row,attack);
         summary(); saveMarks(); updateCountdowns();
       });
@@ -283,6 +369,7 @@ tr.sent{background:#12221f}tr.sent .send-time{color:var(--dim)}tr.sent .sent-con
       $('attack-rows').append(row);
     }
     summary(); updateGameLinks();
+    armVoiceReminders();
     if (displayTimer === null) displayTimer = setInterval(updateCountdowns,1000);
     updateCountdowns();
   }
@@ -316,7 +403,26 @@ tr.sent{background:#12221f}tr.sent .send-time{color:var(--dim)}tr.sent .sent-con
   document.addEventListener('visibilitychange',() => {
     if (!document.hidden && plan) updateCountdowns();
   });
+  $('voice-toggle').addEventListener('click',() => {
+    if (voiceEnabled) {
+      voiceEnabled = false;
+      cancelVoice();
+      updateVoiceStatus();
+      return;
+    }
+    if (!voiceSupported()) { updateVoiceStatus(); return; }
+    voiceEnabled = true;
+    armVoiceReminders();
+    updateVoiceStatus();
+    speak('Voice reminders enabled.');
+  });
+  for (const id of ['voice-lead','voice-unit']) $(id).addEventListener('change',() => {
+    cancelVoice();
+    armVoiceReminders();
+    updateVoiceStatus();
+  });
   loadMarks();
+  updateVoiceStatus();
 })();
 </script>
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "340927ebc211466b92ab0a2bde9e1496"}'></script><!-- End Cloudflare Web Analytics -->

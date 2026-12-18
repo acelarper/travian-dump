@@ -56,14 +56,17 @@
     const tsText = fields.get('ts');
     const ts = tsText === undefined ? null : integer(/^\d+$/.test(tsText) ? Number(tsText) : NaN,0,20,'Tournament Square level');
     if (orders.length > 30 || orders.some(line => line.length > 500)) throw new Error('Attack instructions are too long.');
-    const type = orders.find(line => /\b(?:FAKE|REAL)\b/i.test(line)) || orders[0] || '';
+    const type = orders[0] || '';
     const fake = /\bFAKE\b/i.test(type), real = /\bREAL\b/i.test(type);
     if (fake && real) throw new Error('Attack info contains both FAKE and REAL.');
-    const kind = fake ? 'fake' : real ? 'real' : 'unknown';
+    const kind = fake ? 'fake' : real || /^CONQUEST$/i.test(type) ? 'real' : 'unknown';
+    // Preserve stored Sent keys when recognizing a previously unclassified attack type.
+    const previousType = orders.find(line => /\b(?:FAKE|REAL)\b/i.test(line)) || type;
+    const identityKind = /\bFAKE\b/i.test(previousType) ? 'fake' : /\bREAL\b/i.test(previousType) ? 'real' : 'unknown';
     const confirmedText = fields.get('confirmed impact time');
     const confirmedMs = confirmedText && !/^(?:-|not confirmed)$/i.test(confirmedText)
       ? parseTravcoTimestamp(confirmedText,sourceMs) : null;
-    return { index,from,to,player,alliance,travelMs,sendMs,arrivalMs,speed,ts,orders,kind,confirmedMs };
+    return { index,from,to,player,alliance,travelMs,sendMs,arrivalMs,speed,ts,orders,kind,identityKind,confirmedMs };
   }
 
   function parseTravcoAttacks(input) {
@@ -92,7 +95,7 @@
     }).sort((a,b) => a.sendMs-b.sendMs || a.index-b.index);
     const occurrences = new Map();
     for (const attack of attacks) {
-      const identity = JSON.stringify([attack.from,attack.to,attack.alliance,attack.travelMs,attack.sendMs,attack.arrivalMs,attack.kind,attack.orders]);
+      const identity = JSON.stringify([attack.from,attack.to,attack.alliance,attack.travelMs,attack.sendMs,attack.arrivalMs,attack.identityKind,attack.orders]);
       const occurrence = occurrences.get(identity) || 0;
       occurrences.set(identity,occurrence+1);
       attack.key = identity+':'+occurrence;
@@ -102,7 +105,7 @@
       warnings.push(`Imported ${attacks.length} attacks, but Travco lists ${reportedCount}. Check pagination and copy the full plan.`);
     }
     const unknown = attacks.filter(attack => attack.kind === 'unknown').length;
-    if (unknown) warnings.push(`${unknown} attack${unknown === 1 ? '' : 's'} did not explicitly say FAKE or REAL; shown as Unspecified.`);
+    if (unknown) warnings.push(`${unknown} attack type${unknown === 1 ? '' : 's'} could not be classified; shown as Unspecified.`);
     if (attacks.some(attack => attack.confirmedMs !== null && attack.confirmedMs !== attack.arrivalMs)) {
       warnings.push('Some confirmed impact times differ from the plan. Clock links use the listed send time and travel duration.');
     }
@@ -140,5 +143,16 @@
     return {text:durationText(Math.ceil(remaining/1000)*1000),state:remaining <= 30000 ? 'soon' : 'pending'};
   }
 
-  globalThis.TravianAttack = Object.freeze({ INPUT_LIMIT,parseTravcoAttacks,clockUrl,attackUrl,durationText,countdownDisplay });
+  function takeDueReminders(attacks,sent,announced,previous,now,lead) {
+    const due = [];
+    for (const attack of attacks) {
+      const threshold = attack.sendMs-lead, key = lead+':'+attack.key;
+      if (threshold > now || announced.has(key)) continue;
+      announced.add(key);
+      if (threshold > previous && now < attack.sendMs && !sent.has(attack.key)) due.push(attack);
+    }
+    return due;
+  }
+
+  globalThis.TravianAttack = Object.freeze({ INPUT_LIMIT,parseTravcoAttacks,clockUrl,attackUrl,durationText,countdownDisplay,takeDueReminders });
 })();

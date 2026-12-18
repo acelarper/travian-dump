@@ -254,10 +254,7 @@ tr.sent[data-kind=real]{background:#251b20}
       previousVoiceTime = now;
       if (due.length) {
         const real = due.some(attack => attack.kind === 'real');
-        const message = due.length > 1
-          ? real ? 'Multiple attacks, including a real attack, are due soon.' : 'Multiple attacks are due soon.'
-          : real ? 'Real attack due soon.' : 'Attack due soon.';
-        speak(message+' Check your attack plan.',due);
+        speak(real ? 'Real attack.' : 'Attack.',due);
       }
     }
   }
@@ -420,7 +417,6 @@ tr.sent[data-kind=real]{background:#251b20}
     voiceEnabled = true;
     armVoiceReminders();
     updateVoiceStatus();
-    speak('Voice reminders enabled.');
   });
   for (const id of ['voice-lead','voice-unit']) $(id).addEventListener('change',() => {
     cancelVoice();

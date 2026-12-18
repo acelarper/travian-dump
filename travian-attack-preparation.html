@@ -321,7 +321,9 @@ tr.sent[data-kind=real]{background:#251b20}
       link.href = attackUrl(attack,origin);
       link.removeAttribute('aria-disabled');
       link.removeAttribute('tabindex');
-      link.title = `Prepare a normal attack from ${attack.from.label}. Troops and confirmation remain manual.`;
+      link.title = `Prepare a normal attack from ${attack.from.label}. `+(attack.kind === 'fake'
+        ? 'Prefills 19 first-slot troops + 1 catapult. Review and confirm manually.'
+        : 'Troops and confirmation remain manual.');
     }
   }
   function updateGameLinks() {

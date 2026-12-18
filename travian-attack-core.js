@@ -126,6 +126,10 @@
       targetMapId:String((200-attack.to.y)*401+attack.to.x+201),
       x:String(attack.to.x),y:String(attack.to.y)
     });
+    if (attack.kind === 'fake') {
+      params.set('troop[t1]','19');
+      params.set('troop[t8]','1');
+    }
     return SERVER+'/build.php?'+params;
   }
 

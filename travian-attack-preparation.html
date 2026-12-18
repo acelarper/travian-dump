@@ -15,6 +15,7 @@ main{width:min(1200px,calc(100% - 40px));margin:auto;padding:22px 0}
 h1,h2,p{margin:0}h1{font-size:17px;font-weight:650;letter-spacing:-.025em}h1 span{color:var(--dim);font-weight:400}h2{font-size:16px}
 .header,.section-heading,.actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .header{margin-bottom:20px}.actions{justify-content:flex-start;margin-top:12px}
+.history-notice{margin-bottom:16px}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:16px}
 summary{cursor:pointer;font-weight:600}details[open]>summary{margin-bottom:12px}
 .muted,small{color:var(--dim)}.muted{font-size:12px}.spaced{margin-top:10px}
@@ -77,11 +78,15 @@ tr.sent[data-kind=real]{background:#251b20}
 <main>
   <header class="header"><h1>TRAVIAN <span>/ Attack preparation</span></h1><span class="muted">TS12 &middot; UTC</span></header>
   <noscript><p class="status error">JavaScript is required to import a plan.</p></noscript>
+  <div id="history-notice" class="section-heading history-notice" hidden>
+    <span class="muted" role="status">The saved operation's send times have passed.</span>
+    <button id="view-history" type="button">View history</button>
+  </div>
   <details id="import-panel" class="panel setup" open>
     <summary>Import Travco attacks</summary>
     <p class="muted">Copy all from <a href="https://travcotools.com/en/attacks/personal/legends-eu-12-ace/" target="_blank" rel="noopener noreferrer">Attack &rarr; My attacks</a> (Ctrl+A, Ctrl+C) and paste below.</p>
     <label class="visually-hidden" for="attack-paste">Travco attack plan</label>
-    <textarea id="attack-paste" placeholder="Paste copied page here" spellcheck="false"></textarea>
+    <textarea id="attack-paste" placeholder="Paste copied page here" spellcheck="false" autocomplete="off"></textarea>
     <div class="actions">
       <button id="build-plan" class="primary" type="button">Build attack plan</button>
       <button id="clear-plan" type="button">Clear</button>
@@ -115,6 +120,7 @@ tr.sent[data-kind=real]{background:#251b20}
     </div>
   </section>
   <p id="storage-status" class="status warn" role="status" hidden></p>
+  <p id="plan-storage-status" class="status warn" role="status" hidden></p>
 </main>
 <script src="travian-planner-core.js"></script>
 <script src="travian-attack-core.js"></script>
@@ -126,7 +132,9 @@ tr.sent[data-kind=real]{background:#251b20}
   const $ = id => document.getElementById(id);
   const defaultTitle = document.title;
   const STORAGE_KEY = 'travian-attack-sent:'+SERVER;
+  const PLAN_STORAGE_KEY = 'travian-attack-plan:'+SERVER;
   let plan = null, villages = null, mapLoading = false;
+  let archivedOperation = null;
   let sent = new Set();
   let displayTimer = null;
   let voiceEnabled = false, previousVoiceTime = null, activeVoice = null;
@@ -164,6 +172,45 @@ tr.sent[data-kind=real]{background:#251b20}
       status('storage-status','');
     } catch (error) {
       status('storage-status',`Sent marks are kept only in this open tab; saving failed: ${error.message}`,'warn');
+    }
+  }
+  function loadSavedPlan() {
+    let saved;
+    try {
+      const raw = localStorage.getItem(PLAN_STORAGE_KEY);
+      if (raw === null) return;
+      const value = JSON.parse(raw);
+      if (value?.version !== 1 || typeof value.text !== 'string') throw new Error('Unrecognized saved attack plan.');
+      saved = {text:value.text,plan:parseTravcoAttacks(value.text)};
+    } catch (error) {
+      status('plan-storage-status',`Saved plan could not be loaded: ${error.message}`,'warn');
+      return;
+    }
+    if (!saved.plan.attacks.length) return;
+    const now = Date.now();
+    if (saved.plan.attacks.every(attack => attack.sendMs <= now)) {
+      archivedOperation = saved;
+      $('attack-paste').value = '';
+      $('import-panel').open = true;
+      $('history-notice').hidden = false;
+      return;
+    }
+    showSavedPlan(saved);
+  }
+  function savePlan(text) {
+    try {
+      localStorage.setItem(PLAN_STORAGE_KEY,JSON.stringify({version:1,text}));
+      status('plan-storage-status','');
+    } catch (error) {
+      status('plan-storage-status',`Plan could not be saved: ${error.message} Keep this tab open; refreshing may restore an older plan.`,'warn');
+    }
+  }
+  function clearSavedPlan() {
+    try {
+      localStorage.removeItem(PLAN_STORAGE_KEY);
+      status('plan-storage-status','');
+    } catch (error) {
+      status('plan-storage-status',`Saved plan could not be cleared and may reappear after refresh: ${error.message}`,'warn');
     }
   }
   function summary() {
@@ -227,6 +274,8 @@ tr.sent[data-kind=real]{background:#251b20}
   }
   function clearRenderedPlan() {
     plan = null;
+    archivedOperation = null;
+    $('history-notice').hidden = true;
     document.title = defaultTitle;
     renderedRows.length = 0;
     $('attack-rows').replaceChildren();
@@ -309,7 +358,7 @@ tr.sent[data-kind=real]{background:#251b20}
     link.target = '_blank'; link.rel = 'noopener noreferrer';
     return link;
   }
-  function renderPlan() {
+  function renderPlan({live = true} = {}) {
     renderedRows.length = 0;
     $('attack-rows').replaceChildren();
     $('plan-panel').hidden = false;
@@ -373,16 +422,28 @@ tr.sent[data-kind=real]{background:#251b20}
     }
     summary(); updateGameLinks();
     armVoiceReminders();
-    if (displayTimer === null) displayTimer = setInterval(updateCountdowns,1000);
+    if (live && displayTimer === null) displayTimer = setInterval(updateCountdowns,1000);
     updateCountdowns();
+  }
+  function showSavedPlan(saved,{history = false} = {}) {
+    clearRenderedPlan();
+    plan = saved.plan;
+    $('attack-paste').value = saved.text;
+    $('attack-paste').setAttribute('aria-invalid','false');
+    status('import-status','');
+    renderPlan({live:!history});
+    $('import-panel').open = false;
+    if (!history) void loadMap();
   }
   function buildPlan() {
     try {
-      const next = parseTravcoAttacks($('attack-paste').value);
+      const text = $('attack-paste').value;
+      const next = parseTravcoAttacks(text);
       plan = next;
       $('attack-paste').setAttribute('aria-invalid','false');
       status('import-status','');
       renderPlan();
+      savePlan(text);
       $('import-panel').open = false;
       void loadMap();
     } catch (error) {
@@ -395,13 +456,16 @@ tr.sent[data-kind=real]{background:#251b20}
   $('attack-paste').addEventListener('input',() => {
     clearRenderedPlan();
     $('attack-paste').setAttribute('aria-invalid','false');
-    status('import-status','Build the plan to use the edited text.');
+    status('import-status','Build the plan to use and save the edited text.');
+  });
+  $('view-history').addEventListener('click',() => {
+    if (archivedOperation) showSavedPlan(archivedOperation,{history:true});
   });
   $('build-plan').addEventListener('click',buildPlan);
   $('clear-plan').addEventListener('click',() => {
     $('attack-paste').value = '';
     $('attack-paste').setAttribute('aria-invalid','false');
-    clearRenderedPlan(); status('import-status','');
+    clearRenderedPlan(); clearSavedPlan(); status('import-status','');
   });
   document.addEventListener('visibilitychange',() => {
     if (!document.hidden && plan) updateCountdowns();
@@ -425,6 +489,7 @@ tr.sent[data-kind=real]{background:#251b20}
   });
   loadMarks();
   updateVoiceStatus();
+  loadSavedPlan();
 })();
 </script>
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "340927ebc211466b92ab0a2bde9e1496"}'></script><!-- End Cloudflare Web Analytics -->

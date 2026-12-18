@@ -124,6 +124,7 @@ tr.sent[data-kind=real]{background:#251b20}
   const { SERVER,parseMapSql,formatUTC,formatClock,formatDay,MAP_LIMIT } = globalThis.TravianDefence;
   const { parseTravcoAttacks,clockUrl,attackUrl,durationText,countdownDisplay,takeDueReminders } = globalThis.TravianAttack;
   const $ = id => document.getElementById(id);
+  const defaultTitle = document.title;
   const STORAGE_KEY = 'travian-attack-sent:'+SERVER;
   let plan = null, villages = null, mapLoading = false;
   let sent = new Set();
@@ -226,6 +227,7 @@ tr.sent[data-kind=real]{background:#251b20}
   }
   function clearRenderedPlan() {
     plan = null;
+    document.title = defaultTitle;
     renderedRows.length = 0;
     $('attack-rows').replaceChildren();
     $('plan-panel').hidden = true;
@@ -237,11 +239,15 @@ tr.sent[data-kind=real]{background:#251b20}
   function updateCountdowns() {
     if (!plan) return;
     const now = Date.now();
+    let nextCountdown = null;
     for (const {attack,countdown} of renderedRows) {
       const value = countdownDisplay(attack.sendMs,now,sent.has(attack.key));
       if (countdown.textContent !== value.text) countdown.textContent = value.text;
       countdown.dataset.state = value.state;
+      if (nextCountdown === null && (value.state === 'pending' || value.state === 'soon')) nextCountdown = value.text;
     }
+    const title = nextCountdown === null ? defaultTitle : `${nextCountdown} till attack | ${defaultTitle}`;
+    if (document.title !== title) document.title = title;
     if (voiceEnabled) {
       if (previousVoiceTime === null) armVoiceReminders();
       const due = takeDueReminders(plan.attacks,sent,announced,previousVoiceTime,now,reminderLead());

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com/beacon.min.js; style-src 'unsafe-inline'; connect-src 'self' https://timeapi.io/api/time/current/zone https://cloudflareinsights.com/cdn-cgi/rum; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com/beacon.min.js; style-src 'unsafe-inline'; connect-src 'self' https://cloudflareinsights.com/cdn-cgi/rum; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Travian Attack Preparation</title>
 <style>
@@ -37,7 +37,7 @@ tbody tr:last-child td{border-bottom:0}
 .send-time{display:block;font:600 23px/1.2 var(--mono);letter-spacing:-.045em;color:var(--green);white-space:nowrap}
 .send-in{display:block;font:500 18px/1.5 var(--mono);white-space:nowrap;color:var(--green)}
 .send-in[data-state=soon]{color:var(--gold)}.send-in[data-state=passed]{color:var(--red)}
-.send-in[data-state=sent],.send-in[data-state=unavailable]{color:var(--dim)}
+.send-in[data-state=sent]{color:var(--dim)}
 .mono{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
 .sub{display:block;margin-top:4px;font-size:11px;color:var(--dim)}
 .route{min-width:170px;max-width:290px;overflow-wrap:anywhere}.route-line{display:block}.route-arrow{margin:4px 0;color:var(--dim)}
@@ -91,7 +91,7 @@ tr.sent{background:#12221f}tr.sent .send-time{color:var(--dim)}tr.sent .sent-con
     <p id="fake-summary" class="muted spaced" hidden></p>
     <p id="plan-warning" class="status warn" role="status" hidden></p>
     <p id="map-status" class="status setup" role="status" hidden></p>
-    <p id="time-status" class="status" role="status" hidden></p>
+    <p id="countdown-note" class="muted spaced">Send in uses your device clock. Use <strong>Open clock</strong> for precision.</p>
     <div class="table-wrap">
       <table>
         <thead><tr><th>Sent</th><th>Send at (UTC)</th><th>Send in</th><th>Route</th><th>Attack / orders</th><th>Travel / impact (UTC)</th><th>Prepare</th></tr></thead>
@@ -103,19 +103,16 @@ tr.sent{background:#12221f}tr.sent .send-time{color:var(--dim)}tr.sent .sent-con
 </main>
 <script src="travian-planner-core.js"></script>
 <script src="travian-attack-core.js"></script>
-<script src="travian-time.js"></script>
 <script>
 'use strict';
 (() => {
   const { SERVER,parseMapSql,formatUTC,formatClock,formatDay,MAP_LIMIT } = globalThis.TravianDefence;
   const { parseTravcoAttacks,clockUrl,attackUrl,durationText,countdownDisplay } = globalThis.TravianAttack;
-  const { SAMPLE_COUNT,measureTime,estimateCalibration } = globalThis.TravianTime;
   const $ = id => document.getElementById(id);
   const STORAGE_KEY = 'travian-attack-sent:'+SERVER;
   let plan = null, villages = null, mapLoading = false;
   let sent = new Set();
-  let timeReference = null, timeController = null, displayTimer = null, nextSync = 0, timeIssue = '';
-  let continuityUncertain = false, lastTick = null;
+  let displayTimer = null;
   const renderedRows = [];
   function status(id,text,kind = '') {
     const node = $(id);
@@ -164,71 +161,15 @@ tr.sent{background:#12221f}tr.sent .send-time{color:var(--dim)}tr.sent .sent-con
     $('plan-panel').hidden = true;
     if (displayTimer !== null) clearInterval(displayTimer);
     displayTimer = null;
-    if (timeController) timeController.abort();
-    timeController = null;
-    $('time-status').setAttribute('aria-busy','false');
-  }
-  async function synchronizeTime() {
-    if (timeController || !plan?.attacks.length || document.hidden) return;
-    const controller = new AbortController();
-    timeController = controller;
-    $('time-status').setAttribute('aria-busy','true');
-    const samples = [];
-    let lastFailure = '';
-    try {
-      if (navigator.onLine === false) throw new Error('The browser is offline.');
-      for (let i=0;i<SAMPLE_COUNT;i++) {
-        try { samples.push(await measureTime(controller.signal)); }
-        catch (error) {
-          if (controller.signal.aborted) throw error;
-          lastFailure = error.message;
-        }
-      }
-      const estimate = estimateCalibration(samples), mono = performance.now();
-      timeReference = {...estimate,epoch:estimate.base+mono,mono};
-      nextSync = mono+5*60000;
-      timeIssue = '';
-      continuityUncertain = false;
-    } catch (error) {
-      if (controller.signal.aborted) return;
-      timeIssue = lastFailure || error.message;
-      nextSync = performance.now()+60000;
-    } finally {
-      if (timeController === controller) {
-        timeController = null;
-        $('time-status').setAttribute('aria-busy','false');
-        updateCountdowns();
-      }
-    }
   }
   function updateCountdowns() {
     if (!plan) return;
-    const mono = performance.now();
-    if (lastTick !== null && mono-lastTick > 15000 && timeReference) {
-      continuityUncertain = true;
-      nextSync = Math.min(nextSync,mono);
-    }
-    lastTick = mono;
-    const now = timeReference ? timeReference.epoch+mono-timeReference.mono : null;
-    const age = timeReference ? Math.max(0,mono-timeReference.mono) : 0;
-    const uncertainty = timeReference ? Math.ceil(timeReference.uncertainty+age*.0001) : null;
+    const now = Date.now();
     for (const {attack,countdown} of renderedRows) {
       const value = countdownDisplay(attack.sendMs,now,sent.has(attack.key));
       if (countdown.textContent !== value.text) countdown.textContent = value.text;
       countdown.dataset.state = value.state;
-      countdown.title = now === null ? 'Waiting for API time; device time is not used.'
-        : continuityUncertain ? 'Using previous API sync after a browser pause; uncertainty is unknown.'
-          : `API-synced countdown; estimated network uncertainty +/-${uncertainty} ms. Source clock error is unknown.`;
     }
-    const active = plan.attacks.some(attack => !sent.has(attack.key));
-    if (active && !document.hidden && !timeController && mono >= nextSync) void synchronizeTime();
-    status('time-status',!active ? '' : !timeReference
-      ? timeController ? 'Syncing countdown time...' : `Time API unavailable: ${timeIssue} Retrying; device time is not used.`
-      : continuityUncertain ? 'Using previous API sync after a browser pause; timing uncertainty is unknown.'
-        : timeIssue ? `Using previous API sync (${Math.floor(age/60000)}m old). ${timeIssue}`
-          : age >= 10*60000 ? `Time sync is ${Math.floor(age/60000)}m old; countdowns keep running.`
-            : uncertainty >= 1000 ? `Countdown network uncertainty: about +/-${(uncertainty/1000).toFixed(1)}s.`
-              : '',timeIssue || continuityUncertain || age >= 10*60000 || uncertainty >= 1000 ? 'warn' : '');
   }
   function updateGameLink(row,attack) {
     const link = row.querySelector('.attack-link');
@@ -305,6 +246,8 @@ tr.sent{background:#12221f}tr.sent .send-time{color:var(--dim)}tr.sent .sent-con
       send.append(element('strong','send-time',formatClock(attack.sendMs)),element('span','sub',formatDay(attack.sendMs)));
       const countdown = element('span','send-in','--:--:--');
       countdown.setAttribute('role','timer'); countdown.setAttribute('aria-live','off');
+      countdown.setAttribute('aria-describedby','countdown-note');
+      countdown.title = 'Device-clock estimate. Use Open clock for API-synced timing.';
       cell('wait-cell','Send in').append(countdown);
       const route = cell('route','Route');
       const from = element('div','route-line'), to = element('div','route-line');
@@ -347,7 +290,6 @@ tr.sent{background:#12221f}tr.sent .send-time{color:var(--dim)}tr.sent .sent-con
     try {
       const next = parseTravcoAttacks($('attack-paste').value);
       plan = next;
-      if (!timeReference || timeIssue) nextSync = 0;
       $('attack-paste').setAttribute('aria-invalid','false');
       status('import-status','');
       renderPlan();
@@ -372,11 +314,7 @@ tr.sent{background:#12221f}tr.sent .send-time{color:var(--dim)}tr.sent .sent-con
     clearRenderedPlan(); status('import-status','');
   });
   document.addEventListener('visibilitychange',() => {
-    if (!document.hidden && plan) {
-      if (timeReference) continuityUncertain = true;
-      nextSync = Math.min(nextSync,performance.now());
-      updateCountdowns();
-    }
+    if (!document.hidden && plan) updateCountdowns();
   });
   loadMarks();
 })();

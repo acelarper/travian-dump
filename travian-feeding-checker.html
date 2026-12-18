@@ -158,7 +158,33 @@ dialog .scroll{border:1px solid var(--line);border-radius:10px;max-height:none}
 dialog table{min-width:380px}
 dialog th,dialog td{padding:12px 14px}
 td small{display:block;font-size:11px;color:var(--dim);margin-top:3px}
-.varies{display:inline-block;font-size:10px;margin-left:7px;color:var(--warning)}
+.varies,.irregular-badge{display:inline-block;padding:3px 7px;border:1px solid #735b32;border-radius:5px;background:#33291c;color:#f2d394;font-size:11px;font-weight:600;line-height:1.35}
+.varies{margin-left:7px}
+.irregular-badge{margin-top:7px}
+#playerRows tr[data-irregular="true"]>td:first-child{box-shadow:inset 3px 0 #d9ac5e}
+#feedingRows tr[data-irregular="true"]{background:#28231c}
+#irregularSummary{font-size:12px;color:var(--warning);margin-bottom:14px}
+.irregular-amounts{color:var(--warning)}
+#playerIrregularNotice{margin-top:14px}
+#playerIrregular .scroll{max-height:28vh}
+#playerGapLink{margin-top:12px;font-size:12px}
+.gap-view{padding:0 20px 20px}
+.gap-controls{display:flex;align-items:flex-end;flex-wrap:wrap;gap:12px;margin:6px 0 14px}
+.gap-controls label{display:block;font-size:12px;font-weight:500;color:var(--dim);margin-bottom:5px}
+.gap-controls input,.gap-controls select{display:block;background:var(--field);color:var(--text);border:1px solid var(--line);border-radius:7px;padding:8px;font:inherit;max-width:100%}
+.gap-controls input{width:125px}
+.gap-controls select{width:210px}
+.gap-controls button{font-size:12px;padding:9px 14px}
+.gap-note{font-size:12px;color:var(--dim);margin:8px 0 16px}
+.gap-window-title{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:18px 0 12px}
+.gap-window-title h3{margin:0}
+.gap-window-title small{color:var(--dim)}
+#gapStatus{font-size:12px;margin:8px 0 12px}
+.gap-table{border:1px solid var(--line);border-radius:10px;margin:12px 0 20px}
+.gap-table table{min-width:650px}
+.gap-table tr[data-shortfall="true"]{background:#2b1d26}
+.gap-table tr[data-shortfall="true"] td:last-child{font-weight:600;color:var(--bad)}
+.gap-view .stats strong{font-size:24px}
 .hour-dialog{width:min(920px,calc(100% - 32px))}
 .hour-summary{display:grid;grid-template-columns:1.2fr .7fr 1fr;gap:20px;margin:24px 0}
 .hour-summary span{font-size:12px;color:var(--dim)}
@@ -215,6 +241,10 @@ td small{display:block;font-size:11px;color:var(--dim);margin-top:3px}
   .hour-scale,.hour-ticks{font-size:10px}
   .hour-table .hour-time{width:73px}
   .hour-table .hour-crop{width:84px}
+  .gap-controls>div{flex:1;min-width:110px}
+  .gap-controls input,.gap-controls select{width:100%}
+  .gap-controls button{flex-basis:100%}
+  .gap-view .stats strong{font-size:20px}
   .optimizer-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .optimizer-modes{grid-template-columns:1fr}
   .optimizer-stats>div{padding:10px}
@@ -264,6 +294,7 @@ td small{display:block;font-size:11px;color:var(--dim);margin-top:3px}
     </div>
     <p id="exportStatus" role="status" aria-live="polite" hidden></p>
     <div id="warnings" class="notice" hidden></div>
+    <p id="irregularSummary" hidden></p>
     <div id="feedingStats" class="stats">
       <div class="stat"><span>Parked troops</span><strong id="totalTroops"></strong></div>
       <div class="stat"><span>Upkeep / h</span><strong id="totalNeed"></strong></div>
@@ -275,6 +306,7 @@ td small{display:block;font-size:11px;color:var(--dim);margin-top:3px}
         <div id="viewTabs" class="view-tabs" role="tablist" aria-label="Overview view">
           <button id="playersTab" class="view-tab" type="button" role="tab" aria-selected="true" aria-controls="playersPanel">Players</button>
           <button id="arrivalsTab" class="view-tab" type="button" role="tab" aria-selected="false" aria-controls="arrivalsPanel" tabindex="-1" hidden>Crop arrivals</button>
+          <button id="gapsTab" class="view-tab" type="button" role="tab" aria-selected="false" aria-controls="gapsPanel" tabindex="-1" hidden>Crop gaps</button>
           <button id="optimizerTab" class="view-tab" type="button" role="tab" aria-selected="false" aria-controls="optimizerPanel" tabindex="-1" hidden>Crop optimizer</button>
         </div>
         <small id="supplyNote" class="market-col">Supply is estimated from timing. Single deliveries assume hourly.</small>
@@ -340,6 +372,36 @@ td small{display:block;font-size:11px;color:var(--dim);margin-top:3px}
           </div>
         </section>
       </div>
+      <div id="gapsPanel" class="gap-view" role="tabpanel" aria-labelledby="gapsTab" tabindex="0" hidden>
+        <div class="gap-controls">
+          <div><label for="gapPlayer">Player</label><select id="gapPlayer"><option value="">All players</option></select></div>
+          <div><label for="gapStart">Start + minutes</label><input id="gapStart" type="number" min="0" max="10080" step="1" value="0"></div>
+          <div><label for="gapLength">Length (minutes)</label><input id="gapLength" type="number" min="1" max="10080" step="1" value="60"></div>
+          <button id="checkGap" type="button">Check interval</button>
+        </div>
+        <p id="gapSnapshot" class="gap-note"></p>
+        <p id="gapStatus" role="status" hidden></p>
+        <div id="gapResults" hidden>
+          <div class="gap-window-title"><h3 id="gapRange"></h3><small id="gapScope"></small></div>
+          <div id="gapWarnings" class="notice" hidden></div>
+          <div class="stats">
+            <div class="stat"><span>Crop needed</span><strong id="gapNeeded"></strong></div>
+            <div class="stat"><span>Copied incoming crop</span><strong id="gapIncoming"></strong></div>
+            <div class="stat"><span>Shortfall</span><strong id="gapMissing" class="negative"></strong></div>
+            <div class="stat"><span>Starting reserve needed</span><strong id="gapReserve"></strong></div>
+          </div>
+          <p class="gap-note">Only copied deliveries count. Stocks, village production and future departures are excluded. Starting reserve covers gaps before crop arrives.</p>
+          <h3>By player</h3>
+          <div class="scroll gap-table" tabindex="0" role="region" aria-label="Crop needed and arriving by player in this interval">
+            <table><thead><tr><th scope="col">Player</th><th scope="col" class="number">Needed</th><th scope="col" class="number">Arriving</th><th scope="col" class="number">Starting reserve</th><th scope="col" class="number">Shortfall</th></tr></thead><tbody id="gapPlayerRows"></tbody></table>
+          </div>
+          <h3>By hour</h3>
+          <p class="hint">Each row stands alone; surplus from earlier rows is not carried over.</p>
+          <div class="scroll gap-table" tabindex="0" role="region" aria-label="Hourly crop shortfalls within the selected interval">
+            <table><thead><tr><th scope="col">Interval</th><th scope="col" class="number">Needed</th><th scope="col" class="number">Arriving</th><th scope="col" class="number">Shortfall</th></tr></thead><tbody id="gapHourRows"></tbody></table>
+          </div>
+        </div>
+      </div>
     </div>
   </section>
 </main>
@@ -348,6 +410,7 @@ td small{display:block;font-size:11px;color:var(--dim);margin-top:3px}
     <div><h2 id="playerTitle"></h2><p id="playerSummary"></p></div>
     <button id="closePlayer" class="close-button" type="button" aria-label="Close player details" autofocus>&times;</button>
   </div>
+  <div id="playerIrregularNotice" class="notice" hidden></div>
   <h3>Villages</h3>
   <div class="scroll" tabindex="0" role="region" aria-label="Player's parked troops by village">
     <table><thead><tr><th scope="col">Village</th><th scope="col" class="number">Troops</th><th scope="col" class="number">Upkeep / h</th></tr></thead><tbody id="villageRows"></tbody></table>
@@ -357,6 +420,13 @@ td small{display:block;font-size:11px;color:var(--dim);margin-top:3px}
     <p class="hint">Single deliveries assume hourly. Repeated trips use the timing shown below.</p>
     <div class="scroll" tabindex="0" role="region" aria-label="Player's crop by sending village">
       <table><thead><tr><th scope="col">Village</th><th scope="col" class="number">Crop / h</th></tr></thead><tbody id="feedingRows"></tbody></table>
+    </div>
+    <button id="playerGapLink" class="secondary" type="button">Check this player's crop gaps</button>
+  </section>
+  <section id="playerIrregular" hidden>
+    <h3>Flagged deliveries</h3>
+    <div class="scroll" tabindex="0" role="region" aria-label="Copied deliveries from irregular feeding villages">
+      <table><thead><tr><th scope="col">Village</th><th scope="col">Arrival</th><th scope="col" class="number">Crop</th></tr></thead><tbody id="irregularDeliveryRows"></tbody></table>
     </div>
   </section>
 </dialog>
@@ -444,6 +514,7 @@ td small{display:block;font-size:11px;color:var(--dim);margin-top:3px}
     .optimizer-player td{font-weight:600;background:#f3f5f8}
     .optimizer-player small{display:inline;margin-left:8px;font-weight:400}
     .optimizer-player{break-after:avoid}
+    .irregular-amounts{color:#8a5d19}
     @media(max-width:650px){
       main{padding:0 8px 12px}
       .report-page{padding:16px}
@@ -487,6 +558,7 @@ td small{display:block;font-size:11px;color:var(--dim);margin-top:3px}
     <label data-market-section><input type="checkbox" data-section="reportArrivals">Crop by hour</label>
     <label data-market-section><input type="checkbox" data-section="reportDeliveries">Deliveries</label>
     <label data-optimizer-section><input type="checkbox" data-section="reportOptimizer">Crop optimizer</label>
+    <label data-gap-section><input type="checkbox" data-section="reportGaps">Crop gaps</label>
   </fieldset>
   <main>
     <section id="reportPlayers" class="report-page report-first">
@@ -565,6 +637,24 @@ td small{display:block;font-size:11px;color:var(--dim);margin-top:3px}
         <table><thead><tr><th scope="col">Player / village</th><th scope="col">Reason</th></tr></thead><tbody id="reportOptimizerExcludedRows"></tbody></table>
       </div>
       <p class="note">Check merchants and keep a crop reserve while switching.</p>
+    </section>
+    <section id="reportGaps" class="report-page" data-gap-section hidden>
+      <h2>Crop gaps</h2>
+      <p id="reportGapRange"></p>
+      <p id="reportGapScope" class="meta"></p>
+      <div id="reportGapWarnings" class="warning" hidden></div>
+      <div class="totals">
+        <div><span>Crop needed</span><strong id="reportGapNeeded"></strong></div>
+        <div><span>Copied incoming crop</span><strong id="reportGapIncoming"></strong></div>
+        <div><span>Shortfall</span><strong id="reportGapMissing"></strong></div>
+        <div><span>Starting reserve needed</span><strong id="reportGapReserve"></strong></div>
+      </div>
+      <p class="note">Only copied deliveries count. Stocks, village production and future departures are excluded. Starting reserve covers gaps before crop arrives.</p>
+      <h3>By player</h3>
+      <table><thead><tr><th scope="col">Player</th><th scope="col" class="num">Needed</th><th scope="col" class="num">Arriving</th><th scope="col" class="num">Starting reserve</th><th scope="col" class="num">Shortfall</th></tr></thead><tbody id="reportGapPlayerRows"></tbody></table>
+      <h3 class="subheading">By hour</h3>
+      <p class="note">Each row stands alone; surplus from earlier rows is not carried over.</p>
+      <table><thead><tr><th scope="col">Interval</th><th scope="col" class="num">Needed</th><th scope="col" class="num">Arriving</th><th scope="col" class="num">Shortfall</th></tr></thead><tbody id="reportGapHourRows"></tbody></table>
     </section>
   </main>
 </template>
@@ -1078,6 +1168,13 @@ const Feeding = (() => {
     }
     for (const source of sources.values()) {
       Object.assign(source, estimateHourly(source.orders));
+      const upcoming = source.orders.flatMap(order => order.deliveries.filter(delivery =>
+        ['incoming', 'unknown'].includes(delivery.state)));
+      source.observed = upcoming.reduce((range, delivery) => ({
+        count: range.count + 1,
+        min: range.min === null ? delivery.crop : Math.min(range.min, delivery.crop),
+        max: range.max === null ? delivery.crop : Math.max(range.max, delivery.crop)
+      }), { count: 0, min: null, max: null });
       if (source.timingLimited) warnings.push(`${source.player} / ${source.village}: not enough comparable arrival times to estimate hourly sends. Balance unavailable for this player.`);
     }
     return {
@@ -1296,13 +1393,15 @@ const Feeding = (() => {
         ? null : sum([row.suppliedRate, source.defaultCrop]);
       row.sources.push({
         village: source.village, crop: source.defaultCrop, orders: source.orders.length, varies: source.variants,
-        perSend: source.perSend, rateParts: source.rateParts, timingLimited: source.timingLimited
+        perSend: source.perSend, rateParts: source.rateParts, timingLimited: source.timingLimited, observed: source.observed
       });
     }
     const rows = [...players.values()]
       .filter(row => row.troops || row.requiredRate || row.suppliedRate || row.sources.some(source => source.crop === null))
       .map(row => ({
         ...row,
+        irregular: row.sources.some(source => source.varies),
+        uncertain: row.sources.some(source => source.timingLimited),
         villages: [...row.villages.values()].map(village => ({ ...village, locations: [...village.locations] }))
           .sort((a, b) => b.crop - a.crop || a.name.localeCompare(b.name)),
         balance: canCompare && !row.sources.some(source => source.timingLimited) ? row.suppliedRate - row.requiredRate : null
@@ -1318,7 +1417,62 @@ const Feeding = (() => {
       }
     };
   }
-  return Object.freeze({ parseRally, parseRallyPages, parseMarket, analyse, arrivalOverview, arrivalHour, optimizeCrop, cropScheduleStats, normalize, key, contextName });
+  function cropWindow(rally, market, { start = 0, minutes = 60, player = null } = {}) {
+    if (!market) throw new Error('Paste the marketplace to check a crop interval.');
+    function whole(value, minimum, label) {
+      const number = Number(value);
+      if (!['number', 'string'].includes(typeof value) || String(value).trim() === ''
+          || !Number.isInteger(number) || number < minimum || number > 10080) {
+        throw new Error(`${label}: enter whole minutes from ${minimum} to 10080.`);
+      }
+      return number;
+    }
+    const from = whole(start, 0, 'Start') * 60, length = whole(minutes, 1, 'Length') * 60, to = from + length;
+    const report = analyse(rally, market);
+    const players = player === null ? report.rows : report.rows.filter(row => key(row.name) === key(player));
+    if (player !== null && !players.length) throw new Error('Choose a player from this capture.');
+    const ids = new Set(players.map(row => key(row.name)));
+    const deliveries = market.deliveries.filter(delivery => delivery.crop > 0 && ids.has(key(delivery.player)));
+    const canCompare = rally.complete && market.complete && !report.comparisonIssue;
+    function amounts(upkeep, entries, begin = from, end = to) {
+      const selected = entries.filter(delivery => delivery.seconds !== null && delivery.seconds >= begin && delivery.seconds < end)
+        .sort((a, b) => a.seconds - b.seconds);
+      const untimed = sum(entries.filter(delivery => delivery.seconds === null).map(delivery => delivery.crop));
+      const needed = sum([upkeep * (end - begin) / 3600]);
+      let incoming = 0, reserve = 0;
+      for (const delivery of selected) {
+        // Check the crop required just before each arrival; a late surplus cannot feed earlier troops.
+        reserve = Math.max(reserve, upkeep * (delivery.seconds - begin) / 3600 - incoming);
+        incoming = sum([incoming, delivery.crop]);
+      }
+      const reliable = canCompare && untimed === 0;
+      return {
+        needed, incoming, deliveries: selected.length, untimed, reliable,
+        balance: reliable ? incoming - needed : null,
+        shortfall: reliable ? Math.max(0, needed - incoming) : null,
+        reserve: reliable ? Math.max(0, reserve, needed - incoming) : null
+      };
+    }
+    const rows = players.map(row => ({
+      name: row.name, upkeep: row.requiredRate, irregular: row.irregular, uncertain: row.uncertain,
+      ...amounts(row.requiredRate, deliveries.filter(delivery => key(delivery.player) === key(row.name)))
+    })).sort((a, b) => (b.shortfall ?? -1) - (a.shortfall ?? -1) || b.upkeep - a.upkeep || a.name.localeCompare(b.name));
+    const upkeep = sum(players.map(row => row.requiredRate)), totals = amounts(upkeep, deliveries);
+    const intervals = [], clock = market.clock;
+    for (let begin = from; begin < to;) {
+      const nextHour = (Math.floor(((clock?.seconds ?? 0) + begin) / 3600) + 1) * 3600 - (clock?.seconds ?? 0);
+      const end = Math.min(nextHour, to);
+      intervals.push({ from: begin, to: end, ...amounts(upkeep, deliveries, begin, end) });
+      begin = end;
+    }
+    const warnings = [];
+    if (report.comparisonIssue) warnings.push(report.comparisonIssue);
+    if (!rally.complete) warnings.push('Troop capture incomplete. Upkeep and shortfalls cannot be confirmed.');
+    if (!market.complete) warnings.push('Delivery capture incomplete. Shortfalls cannot be confirmed.');
+    if (totals.untimed) warnings.push(`${totals.untimed.toLocaleString('en-US')} crop has no arrival countdown. Affected shortfalls are unavailable.`);
+    return { from, to, clock, player: player === null ? null : players[0].name, totals, rows, intervals, warnings };
+  }
+  return Object.freeze({ parseRally, parseRallyPages, parseMarket, analyse, arrivalOverview, arrivalHour, cropWindow, optimizeCrop, cropScheduleStats, normalize, key, contextName });
 })();
 </script>
 <script id="feeding-ui">
@@ -1411,6 +1565,50 @@ function optimizerExcludedRows(target, plan) {
     cell(row, entry.player).append(node('small', entry.village));
     cell(row, entry.reason);
     target.append(row);
+  }
+}
+function observedCropText(source) {
+  const range = source.observed;
+  return range && range.count
+    ? `${fmt(range.min)}${range.min === range.max ? '' : '\u2013' + fmt(range.max)} crop / trip`
+    : 'No readable cargo amounts';
+}
+function cropTime(seconds, clock) {
+  const at = seconds + (clock?.seconds ?? 0);
+  const text = [
+    clock ? Math.floor(at / 3600) % 24 : Math.floor(at / 3600),
+    Math.floor(at / 60) % 60, at % 60
+  ].map(value => String(value).padStart(2, '0')).join(':');
+  return clock ? text + (at >= 86400 ? ` (${dayText(Math.floor(at / 3600))})` : '') : '+' + text;
+}
+function cropRange(from, to, clock) {
+  return `${cropTime(from, clock)}\u2013${cropTime(to, clock)}`;
+}
+function gapTables(playerTarget, hourTarget, window, printed = false) {
+  const numeric = printed ? 'num' : 'number';
+  for (const player of window.rows) {
+    const row = node('tr');
+    row.dataset.player = player.name;
+    row.dataset.shortfall = String(player.shortfall > 0);
+    const name = cell(row, player.name);
+    if (player.irregular || player.uncertain) name.append(node('small', player.irregular ? 'Irregular sends' : 'Timing unclear'));
+    for (const value of [player.needed, player.incoming, player.reserve]) cell(row, fmt(value), numeric);
+    cell(row, fmt(player.shortfall), numeric + (player.shortfall > 0 ? ' negative' : ''));
+    playerTarget.append(row);
+  }
+  if (!window.rows.length) {
+    const row = node('tr');
+    cell(row, 'No players in this capture.', 'empty').colSpan = 5;
+    playerTarget.append(row);
+  }
+  for (const interval of window.intervals) {
+    const row = node('tr');
+    row.dataset.shortfall = String(interval.shortfall > 0);
+    cell(row, cropRange(interval.from, interval.to, window.clock));
+    cell(row, fmt(interval.needed), numeric);
+    cell(row, fmt(interval.incoming), numeric);
+    cell(row, fmt(interval.shortfall), numeric + (interval.shortfall > 0 ? ' negative' : ''));
+    hourTarget.append(row);
   }
 }
 function initializeExportActions() {
@@ -1572,7 +1770,7 @@ function feedingReportHtml({ rally, market, report }) {
       cell(row, source.player);
       const home = cell(row, source.village);
       if (source.timingLimited) home.append(node('small', 'Uncertain timing; balance unavailable.'));
-      if (source.variants) home.append(node('small', 'Shipment amounts vary.'));
+      if (source.variants) home.append(node('small', `Irregular: ${observedCropText(source)}`, 'irregular-amounts'));
       cell(row, fmt(source.orders.length), 'num');
       cell(row, sourceRateNotes(source, true).join(' \u00b7 '));
       cell(row, fmt(source.defaultCrop), 'num');
@@ -1630,6 +1828,17 @@ function feedingReportHtml({ rally, market, report }) {
     optimizerExcludedRows(get('reportOptimizerExcludedRows'), plan);
     get('reportOptimizerSkipped').hidden = !plan.excluded.length;
   }
+  const window = report.cropGap;
+  if (!window) {
+    for (const section of doc.querySelectorAll('[data-gap-section]')) section.remove();
+  } else {
+    get('reportGapRange').textContent = cropRange(window.from, window.to, window.clock);
+    get('reportGapScope').textContent = `${window.player ?? 'All players'} \u00b7 ${clockLabel}`;
+    warn('reportGapWarnings', window.warnings);
+    for (const [id, value] of [['reportGapNeeded', window.totals.needed], ['reportGapIncoming', window.totals.incoming],
+      ['reportGapMissing', window.totals.shortfall], ['reportGapReserve', window.totals.reserve]]) get(id).textContent = fmt(value);
+    gapTables(get('reportGapPlayerRows'), get('reportGapHourRows'), window, true);
+  }
   const script = doc.createElement('script');
   script.textContent = `(${initializeExportActions.toString()})();`;
   doc.body.append(script);
@@ -1668,11 +1877,25 @@ function clearResults() {
   $('optimizerChartAfter').setAttribute('aria-pressed', 'false');
   $('results').hidden = true;
   for (const id of ['playerRows', 'villageRows', 'feedingRows', 'warnings', 'arrivalHours', 'arrivalWarnings',
-    'minutePlot', 'hourTicks', 'hourDeliveryRows', 'optimizerWarning', 'optimizerChart', 'optimizerRows', 'optimizerExcludedRows']) $(id).replaceChildren();
+    'minutePlot', 'hourTicks', 'hourDeliveryRows', 'optimizerWarning', 'optimizerChart', 'optimizerRows', 'optimizerExcludedRows',
+    'irregularDeliveryRows', 'playerIrregularNotice', 'gapWarnings', 'gapPlayerRows', 'gapHourRows']) $(id).replaceChildren();
   for (const id of ['arrivalTotal', 'arrivalCount', 'arrivalPeak', 'arrivalPeakCrop', 'arrivalMessage',
     'hourTitle', 'hourMeta', 'hourTotal', 'hourCount', 'hourPeak', 'hourPeakCrop', 'hourSelectionTitle',
-    'hourSelectionSummary', 'hourScaleTop', 'hourScaleMiddle']) $(id).textContent = '';
+    'hourSelectionSummary', 'hourScaleTop', 'hourScaleMiddle', 'gapNeeded', 'gapIncoming', 'gapMissing',
+    'gapReserve', 'gapRange', 'gapScope', 'gapSnapshot', 'gapStatus']) $(id).textContent = '';
   $('arrivalsTab').hidden = true;
+  $('gapsTab').hidden = true;
+  $('gapResults').hidden = true;
+  $('gapStatus').hidden = true;
+  $('gapStatus').dataset.state = '';
+  $('gapPlayer').replaceChildren(node('option', 'All players'));
+  $('gapPlayer').firstChild.value = '';
+  $('gapStart').value = '0';
+  $('gapLength').value = '60';
+  $('irregularSummary').hidden = true;
+  $('irregularSummary').textContent = '';
+  $('playerIrregularNotice').hidden = true;
+  $('playerIrregular').hidden = true;
   $('optimizerTab').hidden = true;
   $('optimizerResults').hidden = true;
   $('optimizerSkipped').hidden = true;
@@ -1737,10 +1960,19 @@ function renderReport(rally, report, market) {
   $('totalSupply').textContent = report.hasMarket ? fmt(report.totals.supplied) : '\u2014';
   $('totalBalance').textContent = signed(report.totals.balance);
   $('totalBalance').className = tone(report.totals.balance);
+  const irregular = report.rows.filter(player => player.irregular || player.uncertain);
+  $('irregularSummary').hidden = !irregular.length;
+  $('irregularSummary').textContent = `${irregular.length} ${irregular.length === 1 ? 'player has' : 'players have'} irregular or unclear sends. Open a player for details, or check Crop gaps.`;
+  for (const player of [...report.rows].sort((a, b) => a.name.localeCompare(b.name))) {
+    const option = node('option', player.name);
+    option.value = Feeding.key(player.name);
+    $('gapPlayer').append(option);
+  }
   for (const [index, player] of report.rows.entries()) {
     const row = node('tr');
     row.dataset.player = player.name;
     row.dataset.index = String(index);
+    row.dataset.irregular = String(player.irregular || player.uncertain);
     const name = node('button', undefined, 'player-name');
     name.type = 'button';
     name.setAttribute('aria-haspopup', 'dialog');
@@ -1748,7 +1980,13 @@ function renderReport(rally, report, market) {
     const avatar = node('span', [...player.name][0].toUpperCase(), 'avatar');
     avatar.setAttribute('aria-hidden', 'true');
     name.append(avatar, node('span', player.name, 'name-text'));
-    cell(row).append(name);
+    const playerCell = cell(row);
+    playerCell.append(name);
+    if (player.irregular || player.uncertain) {
+      const flag = node('div');
+      flag.append(node('span', player.irregular ? 'Irregular sends' : 'Timing unclear', 'irregular-badge'));
+      playerCell.append(flag);
+    }
     cell(row, fmt(player.villages.length), 'number muted');
     cell(row, fmt(player.troops), 'number');
     cell(row, fmt(player.requiredRate), 'number');
@@ -1919,17 +2157,19 @@ function renderOptimizerChart(plan) {
 }
 function selectView(view) {
   if (!activeReport) return;
-  const selected = activeReport.hasMarket && ['arrivals', 'optimizer'].includes(view) ? view : 'players';
-  const arrivals = selected === 'arrivals', optimizer = selected === 'optimizer';
+  const selected = activeReport.hasMarket && ['arrivals', 'gaps', 'optimizer'].includes(view) ? view : 'players';
+  const arrivals = selected === 'arrivals', gaps = selected === 'gaps', optimizer = selected === 'optimizer';
   activeView = selected;
   $('arrivalsTab').hidden = !activeReport.hasMarket;
+  $('gapsTab').hidden = !activeReport.hasMarket;
   $('optimizerTab').hidden = !activeReport.hasMarket;
-  for (const [id, chosen] of [['playersTab', selected === 'players'], ['arrivalsTab', arrivals], ['optimizerTab', optimizer]]) {
+  for (const [id, chosen] of [['playersTab', selected === 'players'], ['arrivalsTab', arrivals], ['gapsTab', gaps], ['optimizerTab', optimizer]]) {
     $(id).setAttribute('aria-selected', String(chosen));
     $(id).tabIndex = chosen ? 0 : -1;
   }
   $('playersPanel').hidden = selected !== 'players';
   $('arrivalsPanel').hidden = !arrivals;
+  $('gapsPanel').hidden = !gaps;
   $('optimizerPanel').hidden = !optimizer;
   $('feedingStats').hidden = selected !== 'players';
   if (optimizer) {
@@ -1938,6 +2178,10 @@ function selectView(view) {
     $('supplyNote').textContent = `${clock ? (clock.zone || clock.kind + ' time') + ' \u00b7 ' : ''}${optimizerModeNames[optimizerMode]} hourly plan`;
     const plan = activeReport.optimizer;
     $('playerCount').textContent = plan?.rows.length ? `${plan.changedPlayers} ${plan.changedPlayers === 1 ? 'player' : 'players'} to contact` : '';
+  } else if (gaps) {
+    $('supplyNote').textContent = 'Copied arrivals versus parked-troop upkeep';
+    $('playerCount').textContent = '';
+    checkCropGap();
   } else if (arrivals) {
     const clock = activeReport.arrivals.clock;
     $('supplyNote').textContent = clock
@@ -1949,6 +2193,48 @@ function selectView(view) {
     $('supplyNote').textContent = 'Supply is estimated from timing. Single deliveries assume hourly.';
     const count = activeReport.rows.length;
     $('playerCount').textContent = `${count} ${count === 1 ? 'player' : 'players'}`;
+  }
+}
+function invalidateCropGap() {
+  if (activeReport) delete activeReport.cropGap;
+  $('gapResults').hidden = true;
+  for (const id of ['gapPlayerRows', 'gapHourRows', 'gapWarnings']) $(id).replaceChildren();
+  $('gapStatus').textContent = 'Click Check interval to update.';
+  $('gapStatus').dataset.state = '';
+  $('gapStatus').hidden = false;
+}
+function checkCropGap() {
+  if (!exportCapture?.market) return;
+  $('gapResults').hidden = true;
+  $('gapStatus').hidden = true;
+  $('gapStatus').textContent = '';
+  $('gapStatus').dataset.state = '';
+  for (const id of ['gapPlayerRows', 'gapHourRows', 'gapWarnings']) $(id).replaceChildren();
+  delete activeReport.cropGap;
+  const clock = exportCapture.market.clock;
+  $('gapSnapshot').textContent = clock
+    ? `Offsets from ${clock.text}${clock.zone ? ' (' + clock.zone + ')' : ' ' + clock.kind.toLowerCase() + ' time'} in the copied page.`
+    : 'Offsets are relative to the copied page; its clock is unavailable.';
+  try {
+    const window = Feeding.cropWindow(exportCapture.rally, exportCapture.market, {
+      start: $('gapStart').value, minutes: $('gapLength').value, player: $('gapPlayer').value || null
+    });
+    activeReport.cropGap = window;
+    $('gapRange').textContent = cropRange(window.from, window.to, window.clock);
+    $('gapScope').textContent = `${window.player ?? 'All players'}${clock ? ' \u00b7 ' + (clock.zone || clock.kind.toLowerCase() + ' time') : ''}`;
+    $('gapNeeded').textContent = fmt(window.totals.needed);
+    $('gapIncoming').textContent = fmt(window.totals.incoming);
+    $('gapMissing').textContent = fmt(window.totals.shortfall);
+    $('gapMissing').className = window.totals.shortfall > 0 ? 'negative' : 'muted';
+    $('gapReserve').textContent = fmt(window.totals.reserve);
+    for (const warning of window.warnings) $('gapWarnings').append(node('p', warning));
+    $('gapWarnings').hidden = !window.warnings.length;
+    gapTables($('gapPlayerRows'), $('gapHourRows'), window);
+    $('gapResults').hidden = false;
+  } catch (error) {
+    $('gapStatus').textContent = error.message;
+    $('gapStatus').dataset.state = 'error';
+    $('gapStatus').hidden = false;
   }
 }
 function openHour(hour) {
@@ -2037,6 +2323,13 @@ function openPlayer(index) {
   $('playerSummary').textContent = `${fmt(player.troops)} troops \u00b7 ${fmt(player.requiredRate)} crop / h`;
   $('villageRows').replaceChildren();
   $('feedingRows').replaceChildren();
+  $('irregularDeliveryRows').replaceChildren();
+  $('playerIrregularNotice').replaceChildren();
+  const irregular = player.sources.filter(source => source.varies || source.timingLimited);
+  $('playerIrregularNotice').hidden = !irregular.length;
+  if (irregular.length) $('playerIrregularNotice').append(node('p',
+    `${irregular.length} feeding ${irregular.length === 1 ? 'village has' : 'villages have'} uneven amounts or unclear timing. The hourly estimate may not cover a particular interval.`));
+  $('playerGapLink').dataset.player = Feeding.key(player.name);
   for (const village of player.villages) {
     const row = node('tr'), name = cell(row, village.name);
     if (village.position) name.append(node('small', village.position));
@@ -2053,10 +2346,14 @@ function openPlayer(index) {
   $('playerSupply').hidden = !activeReport.hasMarket;
   for (const source of player.sources) {
     const row = node('tr'), name = cell(row, source.village);
+    row.dataset.irregular = String(source.varies || source.timingLimited);
     if (source.varies) {
-      const badge = node('span', 'varies', 'varies');
+      const badge = node('span', 'Irregular', 'varies');
       badge.title = 'Shipment amounts differ. The earliest comparable order is used for each counted send time.';
       name.append(badge);
+      name.append(node('small', observedCropText(source), 'irregular-amounts'));
+    } else if (source.timingLimited) {
+      name.append(node('span', 'Timing unclear', 'varies'));
     }
     for (const note of sourceRateNotes(source)) name.append(node('small', note));
     cell(row, fmt(source.crop), 'number');
@@ -2065,6 +2362,18 @@ function openPlayer(index) {
   if (!player.sources.length && activeReport.hasMarket) {
     const row = node('tr'), empty = cell(row, 'No incoming crop.', 'empty');
     empty.colSpan = 2; $('feedingRows').append(row);
+  }
+  const villages = new Set(irregular.map(source => Feeding.key(source.village)));
+  const deliveries = (exportCapture.market?.deliveries ?? []).filter(delivery =>
+    Feeding.key(delivery.player) === Feeding.key(player.name) && villages.has(Feeding.key(delivery.village)))
+    .sort((a, b) => (a.seconds ?? Infinity) - (b.seconds ?? Infinity));
+  $('playerIrregular').hidden = !deliveries.length;
+  for (const delivery of deliveries) {
+    const row = node('tr');
+    cell(row, delivery.village);
+    cell(row, delivery.seconds === null ? 'Time missing' : cropTime(delivery.seconds, exportCapture.market.clock));
+    cell(row, fmt(delivery.crop), 'number');
+    $('irregularDeliveryRows').append(row);
   }
   $('playerDialog').showModal();
 }
@@ -2089,6 +2398,14 @@ $('exportReport').addEventListener('click', openExportReport);
 $('addRallyPage').addEventListener('click', addRallyPage);
 $('playersTab').addEventListener('click', () => selectView('players'));
 $('arrivalsTab').addEventListener('click', () => selectView('arrivals'));
+$('gapsTab').addEventListener('click', () => selectView('gaps'));
+$('checkGap').addEventListener('click', checkCropGap);
+for (const id of ['gapPlayer', 'gapStart', 'gapLength']) $(id).addEventListener('input', invalidateCropGap);
+$('playerGapLink').addEventListener('click', () => {
+  $('gapPlayer').value = $('playerGapLink').dataset.player;
+  $('playerDialog').close();
+  selectView('gaps');
+});
 $('optimizerTab').addEventListener('click', () => selectView('optimizer'));
 for (const [mode, suffix] of [['lazy', 'Lazy'], ['light', 'Light'], ['optimal', 'Optimal']]) {
   $(`optimizer${suffix}`).addEventListener('click', () => {
@@ -2132,7 +2449,7 @@ $('wholeHour').addEventListener('click', () => {
 });
 $('viewTabs').addEventListener('keydown', event => {
   if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-  const tabs = [$('playersTab'), $('arrivalsTab'), $('optimizerTab')].filter(tab => !tab.hidden);
+  const tabs = [$('playersTab'), $('arrivalsTab'), $('gapsTab'), $('optimizerTab')].filter(tab => !tab.hidden);
   const index = tabs.indexOf(document.activeElement);
   if (index < 0) return;
   event.preventDefault();

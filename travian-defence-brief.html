@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com/beacon.min.js; style-src 'unsafe-inline'; connect-src https://cloudflareinsights.com/cdn-cgi/rum; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Defence brief</title>
+<style>
+:root{color-scheme:dark;--bg:#0d1118;--panel:#151b25;--line:#29313f;--text:#ecf0f6;--dim:#a3aec0;--green:#80dfbb;--gold:#f3c67a;--bad:#ff9da6;--mono:Consolas,ui-monospace,monospace}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1060px;margin:auto;padding:32px 24px 70px}
+h1,h2,p{margin:0}
+h1{font-size:25px;letter-spacing:-.6px;font-weight:630}
+h2{font-size:17px;font-weight:600}
+small,.muted,summary,th{color:var(--dim);font-size:12px;font-weight:400}
+small{display:block;margin-top:3px}
+button,input,select{font:inherit;color:inherit}
+button,select,input:not([type=checkbox]){background:var(--bg);border:1px solid #3b4656;border-radius:6px;padding:7px 11px;max-width:100%;min-height:36px}
+button,summary,select,input[type=checkbox],input[type=file]{cursor:pointer}
+button{font-size:13px;font-weight:500}
+button:hover,button[aria-pressed=true]{border-color:var(--green);color:var(--green)}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+input[type=checkbox]{accent-color:var(--green);width:18px;height:18px;margin:0}
+.bar,.controls,.clock{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.bar{justify-content:space-between}
+.gold,#review{color:var(--gold)}
+.error,.bad{color:var(--bad)}
+.error:not(:empty),#review:not(:empty),#voice-note:not(:empty){margin:8px 0;font-size:13px}
+#open{max-width:480px;margin:10vh auto 0;padding:24px;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+#open p{margin:8px 0 18px}
+#identity{display:flex;align-items:baseline;gap:12px}
+#identity span{font-size:13px}
+#impact{font-size:15px;font-weight:500}
+#impact b{font:600 21px var(--mono);margin:0 3px}
+#totals{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-block:1px solid var(--line);margin:20px 0 14px;padding:14px 0}
+#totals div{padding:0 15px;border-left:1px solid var(--line);min-width:0}
+#totals div:first-child{padding-left:0;border:0}
+#totals span{display:block;color:var(--dim);font-size:13px;overflow-wrap:anywhere}
+#totals b{font-size:22px;font-weight:600;letter-spacing:-.4px}
+#totals em{margin-left:6px;color:var(--green);font-style:normal;font-size:12px}
+nav{display:flex;gap:22px}
+nav button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;padding:9px 1px;color:var(--dim);font-size:14px}
+nav button[aria-pressed=true]{color:var(--text)}
+.clock{gap:16px;margin-top:12px;padding:15px 18px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+#jump{min-width:0;flex:1 1 230px;font-size:15px;text-align:left;background:none;border:none;padding:0;overflow-wrap:anywhere}
+#jump small{margin:0 0 3px}
+#countdown{font:600 28px/1 var(--mono);letter-spacing:-1px;color:var(--green)}
+#countdown[data-state=soon]{color:var(--gold)}
+#clock-toggle[aria-pressed=false],#measure{background:var(--green);border-color:var(--green);color:#10221b;font-weight:600}
+#notice{margin:15px 0 10px;font-size:13px}
+details{margin:10px 0 16px}
+summary{font-size:13px}
+summary:hover,details[open]>summary{color:var(--text)}
+details[open]>summary{margin-bottom:10px}
+.notes{font-size:13px;line-height:1.55}
+.notes p+p{margin-top:6px}
+table{width:100%;border-collapse:collapse;text-align:left}
+th,td{padding:10px 9px;border-bottom:1px solid var(--line)}
+th{white-space:nowrap}
+td{vertical-align:middle}
+td b{font-weight:600}
+.mono{font:14px var(--mono);white-space:nowrap}
+.scroll{overflow-x:auto;max-width:100%;margin:10px 0 18px}
+.scroll table{font-size:13px;white-space:nowrap}
+.scroll td:not(:first-child),.scroll th:not(:first-child){text-align:right}
+.scroll th:first-child,.scroll td:first-child{position:sticky;left:0;background:var(--bg);padding-left:2px}
+.scroll th:first-child{z-index:1}
+.scroll td:last-child,.scroll th:last-child{padding-right:2px}
+#queue{margin-top:12px}
+#queue th:first-child{width:42px}
+#queue td:first-child{padding:0}
+#queue .tick{display:grid;place-items:center;cursor:pointer;padding:13px 10px}
+#queue .at{font:600 18px var(--mono);white-space:nowrap;width:87px}
+#queue .order{overflow-wrap:anywhere}
+#queue .kind{font-size:13px;width:96px;color:var(--dim)}
+#queue .journey,#queue .eta{text-align:right;white-space:nowrap;width:120px}
+#queue .eta{padding-right:4px}
+#queue .order small{color:#b5c0d1;font-size:13px}
+#queue .day th{padding:17px 0 7px;color:var(--text);font-weight:600}
+#queue .current{background:#12271f;box-shadow:inset 3px 0 var(--green)}
+#queue .current .at,#queue [data-kind=Reinforce] .kind{color:var(--green)}
+#queue .past .at{color:var(--gold)}
+#queue .done{opacity:.48}
+#queue .done .order b{text-decoration:line-through}
+#queue tr{scroll-margin-top:22px}
+#positions{margin-top:22px}
+#positions .notes{margin:18px 0}
+#positions .scroll{margin-bottom:20px}
+#positions details,#crop-tools details{border-block-start:1px solid var(--line);padding-top:12px}
+#crop-form{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-top:12px}
+#crop-form label{display:grid;gap:4px;min-width:0;color:var(--dim);font-size:12px}
+#crop-form input,#crop-form select{font-size:14px;color:var(--text);width:145px}
+#crop-form select{width:180px}
+#crop-result{margin-top:10px;font-size:13px}
+#crop-result:empty{margin:0}
+@media(max-width:740px){
+  main{padding:20px 15px 48px}
+  #totals{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0 10px}
+  #totals div{border:0;padding:0}
+  #totals span{font-size:12px}
+  #totals b{font-size:19px}
+  #progress{font-size:11px}
+  nav{gap:16px}
+  .clock{padding:12px;gap:12px}
+  #jump{flex-basis:160px}
+  #countdown{font-size:23px}
+  .controls{flex-basis:100%}
+  #queue,#queue tbody{display:block}
+  #queue thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  #queue tr{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:6px 5px;border-bottom:1px solid var(--line);padding:10px 4px 12px 0;align-items:center}
+  #queue .day{display:block}
+  #queue .day th{padding:4px 0 0}
+  #queue th,#queue td{padding:0;border:0}
+  #queue .tick{padding:6px 8px}
+  #queue .at,#queue .kind,#queue .journey,#queue .eta{width:auto}
+  #queue .kind{grid-column:3;grid-row:1;text-align:right}
+  #queue .order{grid-column:2/-1;grid-row:2}
+  #queue .journey{grid-column:2;grid-row:3;text-align:left}
+  #queue .eta{grid-column:3;grid-row:3;padding:0}
+  #queue .journey,#queue .eta{color:var(--dim);font-size:12px}
+  #queue .journey small,#queue .eta small{display:inline;font:11px "Segoe UI",sans-serif}
+  #queue .journey small::before,#queue .eta small::before{content:" \00b7  "}
+  #queue .eta::before{content:attr(data-label) " ";font:11px "Segoe UI",sans-serif}
+  #crop-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #crop-form select,#crop-form input{width:100%}
+}
+@media print{
+  :root{color-scheme:light;--bg:white;--text:black;--dim:#333;--line:#bbb;--green:#123b32;--gold:#542b00}
+  main{max-width:none;padding:0}
+  body,#queue .order small{font-size:11px;color:black}
+  .clock,nav,#progress,#open,#crop-form,#crop-result,#voice-note,#review,#instructions{display:none!important}
+  #queue .at,.mono{font-size:12px}
+  #queue .current{box-shadow:none;background:none}
+  #queue .done{opacity:1}
+  #queue .tick,th,td{padding:5px}
+  #queue tr{break-inside:avoid}
+  .scroll{overflow:visible}.scroll table{font-size:10px;white-space:normal}
+}
+</style>
+</head>
+<body>
+<main>
+  <noscript>Open this file in a browser with JavaScript enabled.</noscript>
+  <section id="open" hidden>
+    <h1>Defence brief</h1>
+    <p class="muted">Choose the HTML brief your teammate sent.</p>
+    <input id="file" type="file" accept=".html,text/html" aria-label="Open defence brief">
+  </section>
+  <p id="error" class="error" role="alert"></p>
+  <section id="report" hidden>
+    <header class="bar">
+      <div id="identity"><h1>Defence</h1><span id="server" class="muted"></span><span id="example" class="gold">Example</span></div>
+      <div id="impact">Impact &nbsp;<span id="date"></span> <b id="hit"></b> UTC</div>
+    </header>
+    <div id="totals" aria-label="Defence by target, in crop per hour"></div>
+    <div class="bar">
+      <nav aria-label="Brief sections">
+        <button data-tab="troops" aria-pressed="true">Troops</button>
+        <button data-tab="crop" aria-pressed="false">Crop</button>
+        <button data-tab="positions" aria-pressed="false">Line-up</button>
+      </nav>
+      <span class="muted" id="progress"></span>
+    </div>
+    <section id="schedule">
+      <div class="clock">
+        <button id="jump" title="Go to the next step"><small id="next-time"></small><span id="next"></span></button>
+        <span role="timer" aria-live="off" id="countdown" hidden></span>
+        <div class="controls">
+          <button id="clock-toggle" aria-pressed="false">Start countdown</button>
+          <button id="voice" aria-pressed="false">Voice &middot; 2 min</button>
+        </div>
+      </div>
+      <p id="voice-note" class="muted" role="status"></p>
+      <p id="review"></p>
+      <p id="notice"></p>
+      <details id="instructions">
+        <summary id="how"></summary>
+        <div class="notes" id="rules"></div>
+      </details>
+      <div id="crop-tools" hidden>
+        <details>
+          <summary>Crop needed by village</summary>
+          <p class="muted" id="budget-note"></p>
+          <div class="scroll" id="budget"></div>
+        </details>
+        <details>
+          <summary>Check a granary</summary>
+          <form id="crop-form">
+            <label>Village<select id="village"></select></label>
+            <label>Crop in store<input id="stock" type="number" min="0" max="1000000000" required></label>
+            <label>Live net / h<input id="net" type="number" min="-100000000" max="100000000" placeholder="-25000" required></label>
+            <button id="measure">Check</button>
+          </form>
+          <p id="crop-result" role="status"></p>
+        </details>
+      </div>
+      <table id="queue">
+        <thead><tr><th>Done</th><th>UTC</th><th>Action</th><th>Order</th><th class="journey">Travel</th><th class="eta">Arrival UTC</th></tr></thead>
+        <tbody id="steps"></tbody>
+      </table>
+    </section>
+    <section id="positions" hidden>
+      <h2>At impact</h2>
+      <div class="scroll" id="holds"></div>
+      <div class="notes" id="facts"></div>
+      <details><summary>Home troops and production</summary><div class="scroll" id="roster"></div></details>
+      <details><summary>Distances in fields</summary><div class="scroll" id="distances"></div></details>
+    </section>
+    <p id="storage" class="error" role="status"></p>
+  </section>
+</main>
+<script id="brief-data" type="application/json">null</script>
+<script src="travian-planner-core.js"></script>
+<script src="travian-attack-core.js"></script>
+<script>
+'use strict';
+(() => {
+  const {formatDay,formatClock} = TravianDefence;
+  const {durationText,countdownDisplay,takeDueReminders} = TravianAttack;
+  const $ = id => document.getElementById(id);
+  const num = n => n.toLocaleString('en-US');
+  const day = ms => formatDay(ms).slice(0,6);
+  const clock = ms => formatClock(ms).slice(0,5);
+  const lead = 120000;
+  let plan, lane, steps = [], nextRow, storageKey;
+  let running = false, frame, lastSecond, voice, speaking, previous;
+  const done = new Set(), announced = new Set();
+
+  function add(parent,tag,text,cls) {
+    const el = document.createElement(tag);
+    if (text != null) el.textContent = text;
+    if (cls) el.className = cls;
+    parent.append(el);
+    return el;
+  }
+  function notes(id,lines) {
+    $(id).replaceChildren();
+    for (const line of lines) add($(id),'p',line);
+  }
+  function table(id,labels,rows) {
+    $(id).replaceChildren();
+    const tbl = add($(id),'table'), head = tbl.createTHead().insertRow(), body = tbl.createTBody();
+    for (const label of labels) add(head,'th',label).scope = 'col';
+    for (const values of rows) {
+      const tr = body.insertRow();
+      for (const value of values) add(tr,'td',value);
+    }
+  }
+  function validate(data) {
+    const text = x => typeof x === 'string' && x.length > 0 && x.length <= 600;
+    const count = n => Number.isSafeInteger(n) && n >= 0 && n <= 1e9;
+    const timestamp = t => Number.isSafeInteger(t) && t > 0 && t < 253402300800000;
+    const list = (a,valid) => Array.isArray(a) && a.length > 0 && a.length <= 500 && a.every(valid);
+    const route = r => r && text(r.name) && text(r.coords) && count(r.p) && count(r.d);
+    const fields = n => Number.isFinite(n) && n >= 0 && n <= 300;
+    const step = (s,i,all) => s && timestamp(s.at) && (!i || s.at > all[i-1].at) &&
+      ['Check','Recall','Reinforce','Top up'].includes(s.kind) && [s.title,s.detail,s.cue].every(text) &&
+      (s.kind === 'Check' ? s.eta == null : timestamp(s.eta) && s.eta > s.at && fields(s.fields));
+    if (!data || data.version !== 1 || !text(data.id) || !/^[\w-]{1,80}$/.test(data.id) ||
+      !text(data.server) || typeof data.example !== 'boolean' || !timestamp(data.hit) ||
+      !text(data.priority) || !text(data.budgetNote) || !list(data.rules,text) || !list(data.snapshot,text) || !list(data.supply,text) ||
+      !list(data.troops,step) || !list(data.crop,step) ||
+      !list(data.targets,t => route(t) && typeof t.hero === 'boolean' && text(t.stay) && t.size === t.p+2*t.d) ||
+      !list(data.roster,r => route(r) && [r.ts,r.tt,r.production,r.parked,r.inP,r.inD].every(count) && fields(r.back) &&
+        list(r.distances,fields) && r.distances.length === data.targets.length) ||
+      !list(data.food,r => r && text(r.name) && text(r.source) && count(r.trip) && count(r.holding) &&
+        (r.cart === null && r.fleet === null || count(r.cart) && r.cart > 0 && count(r.fleet) && r.fleet > 0) &&
+        (r.moving == null && r.through == null && r.budget == null || count(r.moving) && count(r.budget) && timestamp(r.through)))) {
+      throw new Error('Invalid defence brief. Choose the original HTML file.');
+    }
+  }
+  function openBrief(json) {
+    const data = JSON.parse(json);
+    validate(data);
+    plan = data;
+    storageKey = 'defence-brief:'+plan.id;
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey) || '[]');
+      if (!Array.isArray(saved)) throw new Error('Invalid saved checklist.');
+      for (const key of saved) done.add(key);
+    } catch (error) {
+      $('storage').textContent = `Cannot restore checks: ${error.message}`;
+    }
+    $('server').textContent = plan.server;
+    $('example').hidden = !plan.example;
+    $('date').textContent = formatDay(plan.hit);
+    $('hit').textContent = formatClock(plan.hit);
+    for (const row of plan.targets) {
+      const box = add($('totals'),'div');
+      add(box,'span',row.name);
+      add(box,'b',num(row.size));
+      if (row.hero) add(box,'em','+ hero');
+    }
+    table('holds',['Target','Phalanxes','Druids','Defence','Stay / verify'],plan.targets.map(t =>
+      [`${t.name} ${t.coords}`,num(t.p),num(t.d),num(t.size),t.stay]));
+    notes('facts',plan.snapshot);
+    table('roster',['Home','TS','Phalanxes','Druids','TTs','Crop / h','At Diet','To Diet'],plan.roster.map(r =>
+      [`${r.name} ${r.coords}`,r.ts,num(r.p),num(r.d),num(r.tt),num(r.production),num(r.parked),num(r.inP+r.inD)]));
+    table('distances',['Home','Diet',...plan.targets.map(t => t.name)],plan.roster.map(r =>
+      [r.name,r.back.toFixed(2),...r.distances.map(d => d ? d.toFixed(2) : 'Home')]));
+    table('budget',['Village','Pull / h','Cover to','Total to arrival','At hit / h','From','Trip'],plan.food.map(r =>
+      [r.name,r.moving == null ? '-' : num(r.moving),r.through ? formatClock(r.through) : '-',
+        r.budget == null ? '-' : num(r.budget),num(r.holding),r.source,durationText(r.trip*1000)]));
+    $('budget-note').textContent = plan.budgetNote;
+    plan.food.forEach((row,i) => add($('village'),'option',row.name).value = String(i));
+    $('open').hidden = true;
+    $('report').hidden = false;
+    show('troops');
+  }
+  function mark(step,checked) {
+    if (checked) done.add(step.key); else done.delete(step.key);
+    if (checked && speaking?.key === step.key) cancelSpeech();
+    try {
+      localStorage.setItem(storageKey,JSON.stringify([...done]));
+      $('storage').textContent = '';
+    } catch (error) {
+      $('storage').textContent = `Checks not saved on this device: ${error.message}`;
+    }
+    update(Date.now());
+  }
+  function show(tab) {
+    if (lane === tab) return;
+    stopClock();
+    lane = tab;
+    const positions = lane === 'positions';
+    $('positions').hidden = !positions;
+    $('schedule').hidden = $('progress').hidden = positions;
+    for (const btn of document.querySelectorAll('[data-tab]')) btn.setAttribute('aria-pressed',String(btn.dataset.tab === tab));
+    if (positions) return;
+    const food = lane === 'crop';
+    $('crop-tools').hidden = !food;
+    $('notice').textContent = food ? plan.supply[0] : plan.priority;
+    $('how').textContent = food ? 'Supplies and routes' : 'How to recall and reinforce';
+    $('instructions').open = false;
+    notes('rules',food ? plan.supply.slice(1) : plan.rules);
+    const body = $('steps');
+    body.replaceChildren();
+    let date;
+    steps = plan[lane].map((s,index) => {
+      if (formatDay(s.at) !== date) {
+        date = formatDay(s.at);
+        const row = add(body,'tr',null,'day');
+        add(row,'th',date+'  ·  UTC').colSpan = 6;
+      }
+      const row = body.insertRow(), step = {...s,row,key:lane+':'+index,sendMs:s.at};
+      row.dataset.kind = s.kind;
+      const label = add(row.insertCell(),'label',null,'tick'), box = add(label,'input');
+      box.type = 'checkbox';
+      box.checked = done.has(step.key);
+      box.setAttribute('aria-label',`Done: ${day(s.at)} ${clock(s.at)} ${s.kind} ${s.title}`);
+      box.addEventListener('change',() => mark(step,box.checked));
+      add(row,'td',clock(s.at),'at');
+      add(row,'td',s.kind,'kind');
+      const order = add(row,'td',null,'order');
+      add(order,'b',s.title);
+      add(order,'small',s.detail);
+      if (s.eta) {
+        const journey = add(row,'td',durationText(s.eta-s.at),'mono journey');
+        add(journey,'small',s.fields.toFixed(2)+' fields');
+        const eta = add(row,'td',formatClock(s.eta),'mono eta');
+        eta.dataset.label = s.kind === 'Recall' ? 'Home' : 'ETA';
+        if (formatDay(s.eta) !== date) add(eta,'small',day(s.eta));
+      } else order.colSpan = 3;
+      return step;
+    });
+    update(Date.now());
+  }
+
+  function cancelSpeech() {
+    if (speaking) {
+      speaking = null;
+      window.speechSynthesis.cancel();
+    }
+  }
+  function voiceOff(message = '') {
+    voice = null;
+    cancelSpeech();
+    $('voice').setAttribute('aria-pressed','false');
+    $('voice').textContent = 'Voice · 2 min';
+    $('voice-note').textContent = message;
+  }
+  function speak(text,key) {
+    try {
+      cancelSpeech();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.voice = voice;
+      utterance.lang = voice.lang;
+      speaking = {utterance,key};
+      utterance.onend = () => { if (speaking?.utterance === utterance) speaking = null; };
+      utterance.onerror = e => {
+        if (speaking?.utterance === utterance) voiceOff(`Voice stopped: ${e.error}.`);
+      };
+      window.speechSynthesis.speak(utterance);
+    } catch (error) {
+      voiceOff(`Cannot play voice: ${error.message}`);
+    }
+  }
+  function update(now) {
+    let next, missed = 0, checked = 0;
+    for (const step of steps) {
+      const complete = done.has(step.key), past = !complete && step.at+60000 <= now;
+      if (complete) checked++;
+      else if (past) missed++;
+      else if (!next) next = step;
+      step.row.classList.toggle('done',complete);
+      step.row.classList.toggle('past',past);
+      step.row.classList.toggle('current',step === next);
+    }
+    nextRow = next?.row;
+    $('progress').textContent = `${checked}/${steps.length} · this device`;
+    $('review').textContent = missed ? `${missed} earlier ${missed === 1 ? 'step' : 'steps'} unchecked. Check the game before acting.` : '';
+    const impactNext = now < plan.hit && (!next || next.at > plan.hit);
+    const when = impactNext ? plan.hit : next?.at;
+    $('next-time').textContent = when ? `${day(when)} · ${formatClock(when)} UTC` : 'Checklist';
+    $('next').textContent = impactNext ? 'Impact' : next ? `${next.kind} · ${next.title}` :
+      checked === steps.length ? 'All steps checked' : 'No upcoming steps';
+    $('jump').disabled = impactNext || !next;
+    $('clock-toggle').disabled = !when;
+    $('voice').disabled = !next;
+    if (!when) { stopClock(); return; }
+    if (!running) return;
+    const countdown = countdownDisplay(when,now,false);
+    $('countdown').textContent = when <= now ? 'Now' : countdown.text;
+    $('countdown').dataset.state = when <= now ? 'soon' : countdown.state;
+    if (voice) {
+      const due = takeDueReminders(steps,done,announced,previous,now,lead);
+      previous = now;
+      if (due.length) speak(due[0].cue,due[0].key);
+      if (!next) voiceOff();
+    }
+  }
+  function paint() {
+    const now = Date.now(), second = Math.floor(now/1000);
+    if (second !== lastSecond) { lastSecond = second; update(now); }
+    if (running) frame = requestAnimationFrame(paint);
+  }
+  function startClock() {
+    if (running) return;
+    running = true;
+    $('countdown').hidden = false;
+    $('clock-toggle').textContent = 'Stop countdown';
+    $('clock-toggle').setAttribute('aria-pressed','true');
+    lastSecond = null;
+    paint();
+  }
+  function stopClock() {
+    running = false;
+    if (frame != null) cancelAnimationFrame(frame);
+    voiceOff();
+    $('countdown').hidden = true;
+    $('clock-toggle').textContent = 'Start countdown';
+    $('clock-toggle').setAttribute('aria-pressed','false');
+  }
+  $('clock-toggle').onclick = () => running ? stopClock() : startClock();
+  $('voice').onclick = () => {
+    if (voice) { voiceOff(); return; }
+    startClock();
+    if (!running || $('voice').disabled) return;
+    voice = window.speechSynthesis?.getVoices().find(v => v.localService && /^en(?:-|$)/i.test(v.lang));
+    if (!voice) { voiceOff('No local English voice available. Use the countdown.'); return; }
+    previous = Date.now();
+    takeDueReminders(steps,done,announced,previous,previous,lead);
+    $('voice').setAttribute('aria-pressed','true');
+    $('voice').textContent = 'Voice on · 2 min';
+    $('voice-note').textContent = 'Keep this tab visible. Uses the device clock. Switching lists stops reminders.';
+    speak('Voice on.');
+  };
+  $('jump').onclick = () => nextRow?.scrollIntoView({block:'center'});
+  for (const btn of document.querySelectorAll('[data-tab]')) btn.onclick = () => show(btn.dataset.tab);
+  window.addEventListener('pagehide',stopClock);
+  document.addEventListener('visibilitychange',() => {
+    if (document.hidden) cancelSpeech();
+    else if (plan && lane !== 'positions') update(Date.now());
+  });
+
+  $('crop-form').oninput = () => { $('crop-result').textContent = ''; };
+  $('crop-form').onsubmit = event => {
+    event.preventDefault();
+    const row = plan.food[$('village').selectedIndex];
+    const stock = $('stock').valueAsNumber, drain = -$('net').valueAsNumber;
+    const result = $('crop-result');
+    result.className = '';
+    if (drain <= 0) { result.textContent = 'No deficit at this rate. Recheck after the next movement.'; return; }
+    const left = Math.floor(stock*3600/drain);
+    const start = `Empty in ${durationText(left*1000)}. ${row.source} takes ${durationText(row.trip*1000)}. `;
+    if (left <= row.trip) {
+      result.className = 'bad';
+      result.textContent = start+'Too late for this route. Get local crop now.';
+      return;
+    }
+    const amount = Math.max(0,Math.ceil((drain*(3600+row.trip)-stock*3600)/3600));
+    result.className = left-row.trip < 900 ? 'gold' : '';
+    const merchants = row.cart && Math.ceil(amount/row.cart);
+    const carts = merchants ? ` (${num(merchants)} merchants)` : '';
+    const capacity = merchants > row.fleet ?
+      `One load carries at most ${num(row.fleet*row.cart)}. Arrange a second source.` : 'Check space and free merchants.';
+    result.textContent = start+(amount ?
+      `For one hour left on arrival: ${num(amount)} crop${carts}. ${capacity}` :
+      'At least one hour covered on arrival.');
+  };
+  $('file').onchange = async event => {
+    const file = event.target.files[0];
+    if (!file) return;
+    $('error').textContent = '';
+    $('file').disabled = true;
+    try {
+      if (file.size > 1024*1024) throw new Error('Choose an HTML brief smaller than 1 MB.');
+      const match = /<script id="brief-data" type="application\/json">([^<]+)<\/script>/.exec(await file.text());
+      if (!match) throw new Error('No defence brief found. Choose the original HTML file.');
+      openBrief(match[1]);
+    } catch (error) {
+      $('error').textContent = `Cannot open file: ${error.message}`;
+    } finally {
+      $('file').disabled = false;
+      $('file').value = '';
+    }
+  };
+  const json = $('brief-data').textContent;
+  if (json === 'null') $('open').hidden = false;
+  else {
+    try { openBrief(json); }
+    catch (error) { $('error').textContent = `Cannot open brief: ${error.message}`; }
+  }
+})();
+</script>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"340927ebc211466b92ab0a2bde9e1496"}'></script>
+</body>
+</html>

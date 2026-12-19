@@ -35,6 +35,7 @@ input[type=checkbox]{accent-color:var(--green);width:18px;height:18px;margin:0}
 #identity span{font-size:13px}
 #impact{font-size:15px;font-weight:500}
 #impact b{font:600 21px var(--mono);margin:0 3px}
+#margin{color:var(--green)}
 #totals{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-block:1px solid var(--line);margin:20px 0 14px;padding:14px 0}
 #totals div{padding:0 15px;border-left:1px solid var(--line);min-width:0}
 #totals div:first-child{padding-left:0;border:0}
@@ -47,10 +48,12 @@ nav button[aria-pressed=true]{color:var(--text)}
 .clock{gap:16px;margin-top:12px;padding:15px 18px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
 #jump{min-width:0;flex:1 1 230px;font-size:15px;text-align:left;background:none;border:none;padding:0;overflow-wrap:anywhere}
 #jump small{margin:0 0 3px}
+#phase{text-align:right;margin:0 0 3px}
 #countdown{font:600 28px/1 var(--mono);letter-spacing:-1px;color:var(--green)}
 #countdown[data-state=soon]{color:var(--gold)}
 #clock-toggle[aria-pressed=false],#measure{background:var(--green);border-color:var(--green);color:#10221b;font-weight:600}
-#notice{margin:15px 0 10px;font-size:13px}
+#notice{margin:6px 0 10px;font-size:13px}
+#timing{margin-top:12px;font-size:13px}
 details{margin:10px 0 16px}
 summary{font-size:13px}
 summary:hover,details[open]>summary{color:var(--text)}
@@ -70,20 +73,23 @@ td b{font-weight:600}
 .scroll th:first-child{z-index:1}
 .scroll td:last-child,.scroll th:last-child{padding-right:2px}
 #queue{margin-top:12px}
-#queue th:first-child{width:42px}
+#queue thead th:first-child{width:42px}
 #queue td:first-child{padding:0}
 #queue .tick{display:grid;place-items:center;cursor:pointer;padding:13px 10px}
-#queue .at{font:600 18px var(--mono);white-space:nowrap;width:87px}
 #queue .order{overflow-wrap:anywhere}
 #queue .kind{font-size:13px;width:96px;color:var(--dim)}
 #queue .journey,#queue .eta{text-align:right;white-space:nowrap;width:120px}
 #queue .eta{padding-right:4px}
 #queue .order small{color:#b5c0d1;font-size:13px}
-#queue .day th{padding:17px 0 7px;color:var(--text);font-weight:600}
-#queue .current{background:#12271f;box-shadow:inset 3px 0 var(--green)}
-#queue .current .at,#queue [data-kind=Reinforce] .kind{color:var(--green)}
-#queue .past .at{color:var(--gold)}
-#queue .done{opacity:.48}
+#queue .slot th{background:var(--panel);white-space:normal;padding:10px 12px}
+.window{display:flex;align-items:center;gap:8px 16px}
+.window .range{font:600 18px var(--mono);color:var(--text);white-space:nowrap}
+.window .label{color:var(--text);font-size:14px;font-weight:550}
+.window small{margin:0 0 0 auto;white-space:nowrap}
+#queue .current .slot th{background:#12271f;box-shadow:inset 3px 0 var(--green)}
+#queue .current .range,#queue [data-kind=Reinforce] .kind{color:var(--green)}
+#queue .past .range{color:var(--gold)}
+#queue .done,#queue .complete .slot{opacity:.5}
 #queue .done .order b{text-decoration:line-through}
 #queue tr{scroll-margin-top:22px}
 #positions{margin-top:22px}
@@ -111,12 +117,15 @@ td b{font-weight:600}
   #queue,#queue tbody{display:block}
   #queue thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
   #queue tr{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:6px 5px;border-bottom:1px solid var(--line);padding:10px 4px 12px 0;align-items:center}
-  #queue .day{display:block}
-  #queue .day th{padding:4px 0 0}
+  #queue .slot{display:block;padding:0}
+  #queue .slot th{display:block}
+  .window{display:grid;grid-template-columns:auto 1fr auto;gap:5px 10px}
+  .window .range{font-size:16px}
+  .window .label{grid-row:2;grid-column:1/-1}
   #queue th,#queue td{padding:0;border:0}
   #queue .tick{padding:6px 8px}
-  #queue .at,#queue .kind,#queue .journey,#queue .eta{width:auto}
-  #queue .kind{grid-column:3;grid-row:1;text-align:right}
+  #queue .kind,#queue .journey,#queue .eta{width:auto}
+  #queue .kind{grid-column:2/-1;grid-row:1}
   #queue .order{grid-column:2/-1;grid-row:2}
   #queue .journey{grid-column:2;grid-row:3;text-align:left}
   #queue .eta{grid-column:3;grid-row:3;padding:0}
@@ -132,8 +141,9 @@ td b{font-weight:600}
   main{max-width:none;padding:0}
   body,#queue .order small{font-size:11px;color:black}
   .clock,nav,#progress,#crop-form,#crop-result,#voice-note,#review,#instructions{display:none!important}
-  #queue .at,.mono{font-size:12px}
-  #queue .current{box-shadow:none;background:none}
+  .window .range,.mono{font-size:12px}
+  #queue .slot th,#queue .current .slot th{box-shadow:none;background:none}
+  #queue .slot{break-after:avoid}
   #queue .done{opacity:1}
   #queue .tick,th,td{padding:5px}
   #queue tr{break-inside:avoid}
@@ -148,7 +158,7 @@ td b{font-weight:600}
   <section id="report" hidden>
     <header class="bar">
       <div id="identity"><h1>Defence</h1><span id="server" class="muted"></span><span id="example" class="gold">Example</span></div>
-      <div id="impact">Impact &nbsp;<span id="date"></span> <b id="hit"></b> UTC</div>
+      <div id="impact">Impact &nbsp;<span id="date"></span> <b id="hit"></b> UTC<small id="margin"></small></div>
     </header>
     <div id="totals" aria-label="Defence by target, in crop per hour"></div>
     <div class="bar">
@@ -161,15 +171,16 @@ td b{font-weight:600}
     </div>
     <section id="schedule">
       <div class="clock">
-        <button id="jump" title="Go to the next step"><small id="next-time"></small><span id="next"></span></button>
-        <span role="timer" aria-live="off" id="countdown" hidden></span>
+        <button id="jump" title="Go to this group"><small id="next-time"></small><span id="next"></span></button>
+        <div><small id="phase" hidden></small><span role="timer" aria-live="off" id="countdown" hidden></span></div>
         <div class="controls">
           <button id="clock-toggle" aria-pressed="false">Start countdown</button>
-          <button id="voice" aria-pressed="false">Voice &middot; 2 min</button>
+          <button id="voice" aria-pressed="false"></button>
         </div>
       </div>
       <p id="voice-note" class="muted" role="status"></p>
       <p id="review"></p>
+      <p id="timing">One player per list. Work through each group any time in its UTC window. At least 15 minutes between windows.</p>
       <p id="notice"></p>
       <details id="instructions">
         <summary id="how"></summary>
@@ -193,8 +204,7 @@ td b{font-weight:600}
         </details>
       </div>
       <table id="queue">
-        <thead><tr><th>Done</th><th>UTC</th><th>Action</th><th>Order</th><th class="journey">Travel</th><th class="eta">Arrival UTC</th></tr></thead>
-        <tbody id="steps"></tbody>
+        <thead><tr><th>Done</th><th>Action</th><th>Order</th><th class="journey">Travel</th><th class="eta">Arrive by (UTC)</th></tr></thead>
       </table>
     </section>
     <section id="positions" hidden>
@@ -207,7 +217,7 @@ td b{font-weight:600}
     <p id="storage" class="error" role="status"></p>
   </section>
 </main>
-<script id="brief-data" type="application/json">{"version":1,"id":"eu12-20261220-112613-example-1","server":"TS12","example":true,"hit":1797765973000,"targets":[{"name":"Egghead","coords":"(-16|195)","hero":false,"p":5000,"d":0,"stay":"Keep 5,000 Phalanxes","size":5000},{"name":"Alabasta","coords":"(-11|195)","hero":false,"p":5000,"d":0,"stay":"Keep 5,000 Phalanxes","size":5000},{"name":"Elbaf","coords":"(-8|196)","hero":false,"p":10000,"d":0,"stay":"Keep 10,000 Phalanxes","size":10000},{"name":"Onigashima","coords":"(-12|195)","hero":true,"p":68796,"d":3102,"stay":"Keep 39,718 Phalanxes + hero (+3 weapon)","size":75000},{"name":"Marineford","coords":"(-12|196)","hero":false,"p":187256,"d":36303,"stay":"Check 127 Druids already here","size":259862}],"troops":[{"at":1797713100000,"kind":"Check","title":"Confirm the call","detail":"Wait for the Diet release and crop cover. Check the 127 Druids at Marineford.","cue":"Check defence."},{"at":1797714000000,"kind":"Recall","title":"Dawn Island","detail":"Arianrhod → home · All Phalanxes · TS 18","eta":1797735466000,"fields":120.00416659433121,"cue":"Recall Dawn Island."},{"at":1797736200000,"kind":"Recall","title":"Ohara","detail":"Arianrhod → home · All Phalanxes · TS 0","eta":1797760174000,"fields":46.61544808322665,"cue":"Recall Ohara."},{"at":1797736500000,"kind":"Recall","title":"Punk Hazard","detail":"Arianrhod → home · All Phalanxes · TS 0","eta":1797759802000,"fields":45.31004303683677,"cue":"Recall Punk Hazard."},{"at":1797737400000,"kind":"Reinforce","title":"Dawn Island → Marineford","detail":"40,608 Phalanxes","eta":1797763983000,"fields":165.7739424638263,"p":40608,"d":0,"cue":"Dawn Island to Marineford."},{"at":1797741300000,"kind":"Recall","title":"Impel Down","detail":"Arianrhod → home · All Phalanxes + Druids · TS 3","eta":1797760020000,"fields":46.238512086787566,"cue":"Recall Impel Down."},{"at":1797741600000,"kind":"Recall","title":"Sabody","detail":"Arianrhod → home · All Phalanxes · TS 6","eta":1797757560000,"fields":44.271887242357316,"cue":"Recall Sabody."},{"at":1797741900000,"kind":"Recall","title":"Skypiea","detail":"Arianrhod → home · All Phalanxes + Druids · TS 9","eta":1797757302000,"fields":47.853944456021594,"cue":"Recall Skypiea."},{"at":1797742200000,"kind":"Recall","title":"Water 7","detail":"Arianrhod → home · All Phalanxes · TS 6","eta":1797758382000,"fields":45.221676218380054,"cue":"Recall Water 7."},{"at":1797742500000,"kind":"Recall","title":"Thriller Bark","detail":"Arianrhod → home · All Phalanxes + Druids · TS 6","eta":1797759100000,"fields":47.01063709417264,"cue":"Recall Thriller Bark."},{"at":1797743100000,"kind":"Recall","title":"Lulusia","detail":"Arianrhod → home · All Phalanxes + Druids · TS 6","eta":1797759356000,"fields":45.541190146942796,"cue":"Recall Lulusia."},{"at":1797744000000,"kind":"Recall","title":"Zou","detail":"Arianrhod → home · All Phalanxes · TS 11","eta":1797758599000,"fields":46.84015371452148,"cue":"Recall Zou."},{"at":1797744300000,"kind":"Recall","title":"Egghead","detail":"Arianrhod → home · All Phalanxes + Druids · TS 15","eta":1797757913000,"fields":45.880278987817846,"cue":"Recall Egghead."},{"at":1797745200000,"kind":"Recall","title":"Elbaf","detail":"Arianrhod → home · All Phalanxes · TS 17","eta":1797758952000,"fields":49.65883607174055,"cue":"Recall Elbaf."},{"at":1797746700000,"kind":"Recall","title":"God Valley","detail":"Arianrhod → home · All Phalanxes · TS 17","eta":1797760250000,"fields":47.92702786528703,"cue":"Recall God Valley."},{"at":1797747300000,"kind":"Recall","title":"Alabasta","detail":"Arianrhod → home · All Phalanxes + Druids · TS 15","eta":1797761127000,"fields":47.53945729601885,"cue":"Recall Alabasta."},{"at":1797748200000,"kind":"Recall","title":"Onigashima","detail":"Arianrhod → home · All Phalanxes · TS 18","eta":1797761523000,"fields":47.16990566028302,"cue":"Recall Onigashima."},{"at":1797758100000,"kind":"Check","title":"Check returns","detail":"Compare Rally Point arrivals with the next sends. Report missing units before splitting.","cue":"Check defence."},{"at":1797759300000,"kind":"Reinforce","title":"Skypiea → Marineford","detail":"22,703 Phalanxes + 4,986 Druids","eta":1797761600000,"fields":4.47213595499958,"p":22703,"d":4986,"cue":"Skypiea to Marineford."},{"at":1797759600000,"kind":"Reinforce","title":"Sabody → Marineford","detail":"18,613 Phalanxes","eta":1797761782000,"fields":4.242640687119286,"p":18613,"d":0,"cue":"Sabody to Marineford."},{"at":1797759900000,"kind":"Reinforce","title":"Egghead → Marineford","detail":"3,150 Phalanxes + 11,123 Druids · Leave 5,000 Phalanxes","eta":1797762020000,"fields":4.123105625617661,"p":3150,"d":11123,"cue":"Egghead to Marineford."},{"at":1797760200000,"kind":"Reinforce","title":"Water 7 → Marineford","detail":"19,030 Phalanxes","eta":1797762054000,"fields":3.6055512754639896,"p":19030,"d":0,"cue":"Water 7 to Marineford."},{"at":1797760500000,"kind":"Reinforce","title":"Zou → Marineford","detail":"19,766 Phalanxes","eta":1797762557000,"fields":4,"p":19766,"d":0,"cue":"Zou to Marineford."},{"at":1797760800000,"kind":"Reinforce","title":"Elbaf → Marineford","detail":"5,592 Phalanxes · Leave 10,000 Phalanxes","eta":1797762857000,"fields":4,"p":5592,"d":0,"cue":"Elbaf to Marineford."},{"at":1797761100000,"kind":"Reinforce","title":"Thriller Bark → Marineford","detail":"21,240 Phalanxes + 3,056 Druids","eta":1797762555000,"fields":2.8284271247461903,"p":21240,"d":3056,"cue":"Thriller Bark to Marineford."},{"at":1797761400000,"kind":"Reinforce","title":"Lulusia → Marineford","detail":"16,832 Phalanxes + 2,563 Druids","eta":1797762855000,"fields":2.8284271247461903,"p":16832,"d":2563,"cue":"Lulusia to Marineford."},{"at":1797761700000,"kind":"Reinforce","title":"Punk Hazard → Onigashima","detail":"4,512 Phalanxes","eta":1797762729000,"fields":2,"p":4512,"d":0,"cue":"Punk Hazard to Onigashima."},{"at":1797762000000,"kind":"Reinforce","title":"Ohara → Onigashima","detail":"458 Phalanxes · Keep 8,032 Phalanxes for Marineford","eta":1797762727000,"fields":1.4142135623730951,"p":458,"d":0,"cue":"Ohara to Onigashima."},{"at":1797762300000,"kind":"Reinforce","title":"Ohara → Marineford","detail":"8,032 Phalanxes","eta":1797763450000,"fields":2.23606797749979,"p":8032,"d":0,"cue":"Ohara to Marineford."},{"at":1797762600000,"kind":"Reinforce","title":"God Valley → Marineford","detail":"8,947 Phalanxes","eta":1797763750000,"fields":2.23606797749979,"p":8947,"d":0,"cue":"God Valley to Marineford."},{"at":1797762900000,"kind":"Reinforce","title":"Impel Down → Onigashima","detail":"24,108 Phalanxes + 3,102 Druids","eta":1797763414000,"fields":1,"p":24108,"d":3102,"cue":"Impel Down to Onigashima."},{"at":1797763200000,"kind":"Reinforce","title":"Alabasta → Marineford","detail":"2,743 Phalanxes + 14,448 Druids · Leave 5,000 Phalanxes","eta":1797763927000,"fields":1.4142135623730951,"p":2743,"d":14448,"cue":"Alabasta to Marineford."},{"at":1797763500000,"kind":"Check","title":"Hold Onigashima","detail":"Keep all 39,718 Phalanxes with the hero. Equip the +3 Phalanx weapon. Hiding off.","cue":"Check defence."},{"at":1797764400000,"kind":"Check","title":"Count all five villages","detail":"Check the line-up against troops in villages. Report gaps and late arrivals.","cue":"Check defence."},{"at":1797765600000,"kind":"Check","title":"Check the next waves","detail":"Keep the defence in place. No intercept in this call.","cue":"Check defence."},{"at":1797766200000,"kind":"Check","title":"Wait for the all-clear","detail":"Check losses and later waves. Confirm crop at home before returning troops.","cue":"Check defence."}],"crop":[{"at":1797710400000,"kind":"Check","title":"Secure Dawn Island","detail":"Budget 60,504/h until 10:53:03 tomorrow. Line up raids, Wano and nearby help.","cue":"Check crop."},{"at":1797712200000,"kind":"Check","title":"Wano Kingdom → Dawn Island","detail":"Allow 00:18:12. Top up before recall. Shandora is nearly seven hours away.","cue":"Check crop."},{"at":1797712800000,"kind":"Check","title":"Confirm cover with the sender","detail":"No supply for the whole trip? Leave Dawn at the Diet. Tell the lead.","cue":"Check crop."},{"at":1797714300000,"kind":"Check","title":"Check Dawn overnight","detail":"Cover roughly 30,252 every 30 min, less farm income. Check the live rate after recall.","cue":"Check crop."},{"at":1797733800000,"kind":"Check","title":"One hour in store","detail":"Ohara 6,037 · Punk Hazard 2,183","cue":"Check crop."},{"at":1797739200000,"kind":"Check","title":"One hour in store","detail":"Impel Down 28,084 · Sabody 15,860 · Skypiea 21,703","cue":"Check crop."},{"at":1797740400000,"kind":"Check","title":"One hour in store","detail":"Water 7 16,244 · Thriller Bark 25,127 · Lulusia 19,745","cue":"Check crop."},{"at":1797741900000,"kind":"Check","title":"One hour in store","detail":"Zou 17,031 · Egghead 27,168 · Elbaf 34,969","cue":"Check crop."},{"at":1797744600000,"kind":"Check","title":"One hour in store","detail":"God Valley 18,716 · Alabasta 34,455 · Onigashima 67,688","cue":"Check crop."},{"at":1797748800000,"kind":"Check","title":"Check the Diet routes","detail":"Redirect only what the keeper releases. Keep feeding any troops left there.","cue":"Check crop."},{"at":1797757200000,"kind":"Check","title":"Check every home","detail":"Keep covering the origin until its last reinforcement lands.","cue":"Check crop."},{"at":1797760800000,"kind":"Check","title":"Fill Marineford and Onigashima","detail":"At impact: 120,174/h at Marineford, 102,970/h at Oni. Check all five holds.","cue":"Check crop."},{"at":1797763800000,"kind":"Top up","title":"Shandora → Marineford","eta":1797764135000,"fields":2.23606797749979,"detail":"If short: up to 64,125 crop · 15 free merchants","cue":"Check Marineford crop."},{"at":1797764580000,"kind":"Top up","title":"Shandora → Onigashima","eta":1797764792000,"fields":1.4142135623730951,"detail":"If short: up to 55,575 crop · 13 free merchants","cue":"Check Onigashima crop."},{"at":1797765360000,"kind":"Top up","title":"Shandora → Marineford","eta":1797765695000,"fields":2.23606797749979,"detail":"If short: up to 64,125 crop · 15 free merchants","cue":"Check Marineford crop."},{"at":1797766140000,"kind":"Top up","title":"Shandora → Onigashima","eta":1797766352000,"fields":1.4142135623730951,"detail":"If short: up to 55,575 crop · 13 free merchants","cue":"Check Onigashima crop."},{"at":1797766800000,"kind":"Check","title":"Check survivors and returns","detail":"Use the new net rates. Feed the homes before troops leave the defence.","cue":"Check crop."}],"food":[{"name":"Dawn Island","source":"Wano Kingdom","trip":1092,"cart":null,"fleet":null,"moving":60504,"through":1797763983000,"budget":840048,"holding":19896},{"name":"Ohara","source":"Shandora","trip":300,"cart":4275,"fleet":20,"moving":6037,"through":1797763450000,"budget":45697,"holding":0},{"name":"Punk Hazard","source":"Shandora","trip":212,"cart":4275,"fleet":20,"moving":2183,"through":1797762729000,"budget":15905,"holding":0},{"name":"Impel Down","source":"Shandora","trip":150,"cart":4275,"fleet":20,"moving":28084,"through":1797763414000,"budget":172514,"holding":0},{"name":"Sabody","source":"Shandora","trip":335,"cart":4275,"fleet":20,"moving":15860,"through":1797761782000,"budget":88913,"holding":0},{"name":"Skypiea","source":"Shandora","trip":750,"cart":4275,"fleet":20,"moving":21703,"through":1797761600000,"budget":118764,"holding":0},{"name":"Water 7","source":"Shandora","trip":300,"cart":4275,"fleet":20,"moving":16244,"through":1797762054000,"budget":89586,"holding":0},{"name":"Thriller Bark","source":"Shandora","trip":450,"cart":4275,"fleet":20,"moving":25127,"through":1797762555000,"budget":139979,"holding":0},{"name":"Lulusia","source":"Shandora","trip":150,"cart":4275,"fleet":20,"moving":19745,"through":1797762855000,"budget":108351,"holding":0},{"name":"Zou","source":"Shandora","trip":541,"cart":4275,"fleet":20,"moving":17031,"through":1797762557000,"budget":87791,"holding":0},{"name":"Egghead","source":"Shandora","trip":474,"cart":4275,"fleet":20,"moving":27168,"through":1797762020000,"budget":133727,"holding":1772},{"name":"Elbaf","source":"Shandora","trip":808,"cart":4275,"fleet":20,"moving":34969,"through":1797762857000,"budget":171514,"holding":29377},{"name":"God Valley","source":"Shandora","trip":474,"cart":4275,"fleet":20,"moving":18716,"through":1797763750000,"budget":88642,"holding":9769},{"name":"Alabasta","source":"Shandora","trip":335,"cart":4275,"fleet":20,"moving":34455,"through":1797763927000,"budget":159135,"holding":2816},{"name":"Onigashima","source":"Shandora","trip":212,"cart":4275,"fleet":20,"moving":67688,"through":1797761523000,"budget":250503,"holding":102970},{"name":"Marineford","source":"Shandora","trip":335,"cart":4275,"fleet":20,"holding":120174}],"roster":[{"name":"Dawn Island","coords":"(-28|31)","ts":18,"p":40608,"d":0,"tt":11525,"production":3154,"parked":39811,"inP":716,"inD":0,"recall":1797714000000,"home":1797735466000,"back":120.00416659433121,"distances":[164.43843832875572,164.87874332369225,166.20770138594662,164.77863939236784,165.7739424638263]},{"name":"Ohara","coords":"(-11|194)","ts":0,"p":8490,"d":0,"tt":0,"production":2453,"parked":7692,"inP":787,"inD":0,"recall":1797736200000,"home":1797760174000,"back":46.61544808322665,"distances":[5.099019513592785,1,3.6055512754639896,1.4142135623730951,2.23606797749979]},{"name":"Punk Hazard","coords":"(-12|193)","ts":0,"p":4512,"d":0,"tt":0,"production":2329,"parked":3714,"inP":787,"inD":0,"recall":1797736500000,"home":1797759802000,"back":45.31004303683677,"distances":[4.47213595499958,2.23606797749979,5,2,3]},{"name":"Impel Down","coords":"(-12|194)","ts":3,"p":24108,"d":3102,"tt":0,"production":2228,"parked":26056,"inP":720,"inD":324,"recall":1797741300000,"home":1797760020000,"back":46.238512086787566,"distances":[4.123105625617661,1.4142135623730951,4.47213595499958,1,2]},{"name":"Sabody","coords":"(-15|193)","ts":6,"p":18613,"d":0,"tt":0,"production":2753,"parked":17815,"inP":787,"inD":0,"recall":1797741600000,"home":1797757560000,"back":44.271887242357316,"distances":[2.23606797749979,4.47213595499958,7.615773105863909,3.6055512754639896,4.242640687119286]},{"name":"Skypiea","coords":"(-8|194)","ts":9,"p":22703,"d":4986,"tt":0,"production":10972,"parked":26342,"inP":912,"inD":310,"recall":1797741900000,"home":1797757302000,"back":47.853944456021594,"distances":[8.06225774829855,3.1622776601683795,2,4.123105625617661,4.47213595499958]},{"name":"Water 7","coords":"(-15|194)","ts":6,"p":19030,"d":0,"tt":0,"production":2786,"parked":18232,"inP":787,"inD":0,"recall":1797742200000,"home":1797758382000,"back":45.221676218380054,"distances":[1.4142135623730951,4.123105625617661,7.280109889280519,3.1622776601683795,3.6055512754639896]},{"name":"Thriller Bark","coords":"(-10|194)","ts":6,"p":21240,"d":3056,"tt":0,"production":2225,"parked":23086,"inP":720,"inD":369,"recall":1797742500000,"home":1797759100000,"back":47.01063709417264,"distances":[6.0827625302982185,1.4142135623730951,2.8284271247461903,2.23606797749979,2.8284271247461903]},{"name":"Lulusia","coords":"(-14|194)","ts":6,"p":16832,"d":2563,"tt":0,"production":2213,"parked":18272,"inP":721,"inD":293,"recall":1797743100000,"home":1797759356000,"back":45.541190146942796,"distances":[2.23606797749979,3.1622776601683795,6.324555320336759,2.23606797749979,2.8284271247461903]},{"name":"Zou","coords":"(-16|196)","ts":11,"p":19766,"d":0,"tt":0,"production":2735,"parked":18968,"inP":717,"inD":0,"recall":1797744000000,"home":1797758599000,"back":46.84015371452148,"distances":[1,5.099019513592785,8,4.123105625617661,4]},{"name":"Egghead","coords":"(-16|195)","ts":15,"p":8150,"d":11123,"tt":0,"production":3228,"parked":7905,"inP":703,"inD":10586,"recall":1797744300000,"home":1797757913000,"back":45.880278987817846,"distances":[0,5,8.06225774829855,4,4.123105625617661]},{"name":"Elbaf","coords":"(-8|196)","ts":17,"p":15592,"d":0,"tt":11642,"production":3907,"parked":13853,"inP":1561,"inD":0,"recall":1797745200000,"home":1797758952000,"back":49.65883607174055,"distances":[8.06225774829855,3.1622776601683795,0,4.123105625617661,4]},{"name":"God Valley","coords":"(-10|195)","ts":17,"p":8947,"d":0,"tt":5998,"production":2227,"parked":8137,"inP":679,"inD":0,"recall":1797746700000,"home":1797760250000,"back":47.92702786528703,"distances":[6,1,2.23606797749979,2,2.23606797749979]},{"name":"Alabasta","coords":"(-11|195)","ts":15,"p":7743,"d":14448,"tt":0,"production":2184,"parked":21091,"inP":581,"inD":407,"recall":1797747300000,"home":1797761127000,"back":47.53945729601885,"distances":[5,0,3.1622776601683795,1,1.4142135623730951]},{"name":"Onigashima","coords":"(-12|195)","ts":18,"p":39718,"d":127,"tt":15615,"production":3260,"parked":38874,"inP":753,"inD":0,"recall":1797748200000,"home":1797761523000,"back":47.16990566028302,"distances":[4,1,4.123105625617661,0,1]}],"priority":"One player on Troops, one on Crop from 20:00 UTC. No clearance for Dawn by 21:00 on 19 Dec? Skip both Dawn moves and report 219,254 at Marineford.","rules":["Recall: home Rally Point → Troops in other villages → Arianrhod (-29|151) → Withdraw. Take only that home’s listed types.","Choose Reinforcement, never Attack. Check target, units and arrival before confirming. No TTs.","Hero stays with all 39,718 Onigashima Phalanxes. Keep the +3 Phalanx weapon equipped and hiding off.","Last planned arrival 10:53:03 UTC. If units are missing or late, check the game ETA and tell the lead."],"supply":["After recall: short at least 220,785 crop/h before raids or help. Check every 30 min. Keep one hour in stock before each pull.","Defence + 44,780 TTs eat 444,422/h against 223,637/h production. Add scouts and other troops. Moving crop between villages cannot close the gap.","Marineford → Egghead, Alabasta, Skypiea, Zou, Impel Down, Thriller Bark, Lulusia and Shandora → Arianrhod. Clear changes with the keeper; Shandora’s last load takes 01:54:42.","Shandora (-13|194): 4,275 per merchant, 0 of 20 free at capture. Check returns. Use Wano Kingdom (-26|24) and nearby help for Dawn.","Send only what fits and is missing. If the next load arrives too late, use local crop or get help before recalling."],"snapshot":["19 Dec 2026 · Own troops 13:51 UTC · 276,052 Phalanxes + 39,405 Druids = 354,862 defence. One Phalanx counts as 1, one Druid as 2.","Arianrhod (-29|151) · 289,848 parked at 158,343 crop/h with the 50% Diet. The 16 incoming groups (11,931 Phalanxes, 12,289 Druids) are already counted. Last due 19 Dec 20:07:41.","Dawn Island: 05:57:46 home, then 07:23:03 to Marineford. A recall at 19 Dec 22:05:24 would leave no margin. Morning notice is too late.","TS12 x1 · 19 Dec map · Phalanxes 7 fields/h, Druids 16 alone. Mixed groups use 7. No hero speed bonus or direct forwarding. Verify the Rally Point time."],"budgetNote":"Crop needed per hour after production. Budget full upkeep at home from recall to landing, including TTs. Marineford starts at +139,434/h with 127 Druids already there. Other troops and exports cost extra. No raid or trade income assumed."}</script>
+<script id="brief-data" type="application/json">{"version":2,"id":"eu12-20261220-112613-example-2","server":"TS12","example":true,"hit":1797765973000,"spare":900000,"targets":[{"name":"Egghead","coords":"(-16|195)","hero":false,"p":5000,"d":0,"stay":"Keep 5,000 Phalanxes","size":5000},{"name":"Alabasta","coords":"(-11|195)","hero":false,"p":5000,"d":0,"stay":"Keep 5,000 Phalanxes","size":5000},{"name":"Elbaf","coords":"(-8|196)","hero":false,"p":10000,"d":0,"stay":"Keep 10,000 Phalanxes","size":10000},{"name":"Onigashima","coords":"(-12|195)","hero":true,"p":68796,"d":3102,"stay":"Keep 39,718 Phalanxes + hero (+3 weapon)","size":75000},{"name":"Marineford","coords":"(-12|196)","hero":false,"p":187256,"d":36303,"stay":"Check 127 Druids already here","size":259862}],"troops":[{"start":1797707700000,"end":1797709500000,"title":"Dawn Island","steps":[{"kind":"Check","title":"Confirm the call","detail":"Wait for the Diet release and crop cover. Check the 127 Druids at Marineford."},{"kind":"Recall","title":"Dawn Island","eta":1797730966000,"fields":120.00416659433121,"detail":"Arianrhod → home · All Phalanxes · TS 18"}]},{"start":1797728400000,"end":1797730200000,"title":"Long recalls","steps":[{"kind":"Recall","title":"Ohara","eta":1797754174000,"fields":46.61544808322665,"detail":"Arianrhod → home · All Phalanxes · TS 0"},{"kind":"Recall","title":"Punk Hazard","eta":1797753502000,"fields":45.31004303683677,"detail":"Arianrhod → home · All Phalanxes · TS 0"}]},{"start":1797732900000,"end":1797734700000,"title":"Send Dawn and recall five villages","steps":[{"kind":"Reinforce","title":"Dawn Island → Marineford","detail":"40,608 Phalanxes","eta":1797761283000,"fields":165.7739424638263,"p":40608,"d":0},{"kind":"Recall","title":"Sabody","eta":1797750660000,"fields":44.271887242357316,"detail":"Arianrhod → home · All Phalanxes · TS 6"},{"kind":"Recall","title":"Skypiea","eta":1797750102000,"fields":47.853944456021594,"detail":"Arianrhod → home · All Phalanxes + Druids · TS 9"},{"kind":"Recall","title":"Water 7","eta":1797750882000,"fields":45.221676218380054,"detail":"Arianrhod → home · All Phalanxes · TS 6"},{"kind":"Recall","title":"Thriller Bark","eta":1797751300000,"fields":47.01063709417264,"detail":"Arianrhod → home · All Phalanxes + Druids · TS 6"},{"kind":"Recall","title":"Lulusia","eta":1797750956000,"fields":45.541190146942796,"detail":"Arianrhod → home · All Phalanxes + Druids · TS 6"}]},{"start":1797735600000,"end":1797737400000,"title":"Four recalls","steps":[{"kind":"Recall","title":"Impel Down","eta":1797756120000,"fields":46.238512086787566,"detail":"Arianrhod → home · All Phalanxes + Druids · TS 3"},{"kind":"Recall","title":"Zou","eta":1797751999000,"fields":46.84015371452148,"detail":"Arianrhod → home · All Phalanxes · TS 11"},{"kind":"Recall","title":"Egghead","eta":1797751013000,"fields":45.880278987817846,"detail":"Arianrhod → home · All Phalanxes + Druids · TS 15"},{"kind":"Recall","title":"Elbaf","eta":1797751152000,"fields":49.65883607174055,"detail":"Arianrhod → home · All Phalanxes · TS 17"}]},{"start":1797741300000,"end":1797743100000,"title":"Last recalls","steps":[{"kind":"Recall","title":"God Valley","eta":1797756650000,"fields":47.92702786528703,"detail":"Arianrhod → home · All Phalanxes · TS 17"},{"kind":"Recall","title":"Alabasta","eta":1797756927000,"fields":47.53945729601885,"detail":"Arianrhod → home · All Phalanxes + Druids · TS 15"},{"kind":"Recall","title":"Onigashima","eta":1797756423000,"fields":47.16990566028302,"detail":"Arianrhod → home · All Phalanxes · TS 18"}]},{"start":1797754500000,"end":1797757200000,"title":"Marineford reinforcements","steps":[{"kind":"Check","title":"Check returns","detail":"Confirm each group is home before sending. Report missing units."},{"kind":"Reinforce","title":"Skypiea → Marineford","detail":"22,703 Phalanxes + 4,986 Druids","eta":1797759500000,"fields":4.47213595499958,"p":22703,"d":4986},{"kind":"Reinforce","title":"Sabody → Marineford","detail":"18,613 Phalanxes","eta":1797759382000,"fields":4.242640687119286,"p":18613,"d":0},{"kind":"Reinforce","title":"Egghead → Marineford","detail":"3,150 Phalanxes + 11,123 Druids · Leave 5,000 Phalanxes","eta":1797759320000,"fields":4.123105625617661,"p":3150,"d":11123},{"kind":"Reinforce","title":"Water 7 → Marineford","detail":"19,030 Phalanxes","eta":1797759054000,"fields":3.6055512754639896,"p":19030,"d":0},{"kind":"Reinforce","title":"Zou → Marineford","detail":"19,766 Phalanxes","eta":1797759257000,"fields":4,"p":19766,"d":0},{"kind":"Reinforce","title":"Elbaf → Marineford","detail":"5,592 Phalanxes · Leave 10,000 Phalanxes","eta":1797759257000,"fields":4,"p":5592,"d":0},{"kind":"Reinforce","title":"Thriller Bark → Marineford","detail":"21,240 Phalanxes + 3,056 Druids","eta":1797758655000,"fields":2.8284271247461903,"p":21240,"d":3056},{"kind":"Reinforce","title":"Lulusia → Marineford","detail":"16,832 Phalanxes + 2,563 Druids","eta":1797758655000,"fields":2.8284271247461903,"p":16832,"d":2563}]},{"start":1797759000000,"end":1797760800000,"title":"Onigashima and Marineford","steps":[{"kind":"Reinforce","title":"Punk Hazard → Onigashima","detail":"4,512 Phalanxes","eta":1797761829000,"fields":2,"p":4512,"d":0},{"kind":"Reinforce","title":"Impel Down → Onigashima","detail":"24,108 Phalanxes + 3,102 Druids","eta":1797761314000,"fields":1,"p":24108,"d":3102},{"kind":"Reinforce","title":"Ohara → Onigashima","detail":"458 Phalanxes · Keep 8,032 Phalanxes for Marineford","eta":1797761527000,"fields":1.4142135623730951,"p":458,"d":0},{"kind":"Reinforce","title":"Ohara → Marineford","detail":"8,032 Phalanxes","eta":1797761950000,"fields":2.23606797749979,"p":8032,"d":0},{"kind":"Reinforce","title":"God Valley → Marineford","detail":"8,947 Phalanxes","eta":1797761950000,"fields":2.23606797749979,"p":8947,"d":0},{"kind":"Reinforce","title":"Alabasta → Marineford","detail":"2,743 Phalanxes + 14,448 Druids · Leave 5,000 Phalanxes","eta":1797761527000,"fields":1.4142135623730951,"p":2743,"d":14448}]},{"start":1797762900000,"end":1797764700000,"title":"Final checks","steps":[{"kind":"Check","title":"Hold Onigashima","detail":"Keep all 39,718 Phalanxes with the hero. Equip the +3 Phalanx weapon. Hiding off."},{"kind":"Check","title":"Count all five villages","detail":"Compare troops in villages with the line-up. Report any gaps."},{"kind":"Check","title":"Check the next waves","detail":"Keep the defence in place. No intercept in this call."}]},{"start":1797767100000,"end":1797768900000,"title":"After impact","steps":[{"kind":"Check","title":"Wait for the all-clear","detail":"Check losses and later waves. Confirm crop at home before returning troops."}]}],"crop":[{"start":1797703200000,"end":1797705000000,"title":"Dawn supplies","steps":[{"kind":"Check","title":"Secure Dawn Island","detail":"Budget 60,504/h until 10:08:03 tomorrow. Line up raids, Wano and nearby help."},{"kind":"Top up","title":"Wano Kingdom → Dawn Island","eta":1797706092000,"fields":7.280109889280519,"detail":"Cover the shortfall. If supply is not confirmed, tell the sender to leave Dawn at the Diet."}]},{"start":1797710400000,"end":1797712200000,"title":"Overnight cover","steps":[{"kind":"Check","title":"Check Dawn Island","detail":"Cover roughly 30,252 every 30 min, less farm income. Check the live rate after recall."}]},{"start":1797718500000,"end":1797720300000,"title":"First granaries","steps":[{"kind":"Check","title":"Shandora → Ohara","eta":1797720600000,"fields":2,"merchants":2,"detail":"Keep 6,037 crop for recall. Fill only the gap · Up to 2 merchants"},{"kind":"Check","title":"Shandora → Punk Hazard","eta":1797720512000,"fields":1.4142135623730951,"merchants":1,"detail":"Keep 2,183 crop for recall. Fill only the gap · Up to 1 merchants"},{"kind":"Check","title":"Shandora → Sabody","eta":1797720635000,"fields":2.23606797749979,"merchants":4,"detail":"Keep 15,860 crop for recall. Fill only the gap · Up to 4 merchants"},{"kind":"Check","title":"Shandora → Water 7","eta":1797720600000,"fields":2,"merchants":4,"detail":"Keep 16,244 crop for recall. Fill only the gap · Up to 4 merchants"},{"kind":"Check","title":"Shandora → Impel Down","eta":1797720450000,"fields":1,"merchants":7,"detail":"Keep 28,084 crop for recall. Fill only the gap · Up to 7 merchants"}]},{"start":1797722100000,"end":1797723900000,"title":"Overnight granaries","steps":[{"kind":"Check","title":"Shandora → Skypiea","eta":1797724650000,"fields":5,"merchants":6,"detail":"Keep 21,703 crop for recall. Fill only the gap · Up to 6 merchants"},{"kind":"Check","title":"Shandora → Thriller Bark","eta":1797724350000,"fields":3,"merchants":6,"detail":"Keep 25,127 crop for recall. Fill only the gap · Up to 6 merchants"},{"kind":"Check","title":"Shandora → Lulusia","eta":1797724050000,"fields":1,"merchants":5,"detail":"Keep 19,745 crop for recall. Fill only the gap · Up to 5 merchants"}]},{"start":1797728400000,"end":1797730200000,"title":"Zou, Egghead and Elbaf","steps":[{"kind":"Check","title":"Shandora → Zou","eta":1797730741000,"fields":3.6055512754639896,"merchants":4,"detail":"Keep 17,031 crop for recall. Fill only the gap · Up to 4 merchants"},{"kind":"Check","title":"Shandora → Egghead","eta":1797730674000,"fields":3.1622776601683795,"merchants":7,"detail":"Keep 27,168 crop for recall. Fill only the gap · Up to 7 merchants"},{"kind":"Check","title":"Shandora → Elbaf","eta":1797731008000,"fields":5.385164807134505,"merchants":9,"detail":"Keep 34,969 crop for recall. Fill only the gap · Up to 9 merchants"}]},{"start":1797732900000,"end":1797734700000,"title":"God Valley and Alabasta","steps":[{"kind":"Check","title":"Shandora → God Valley","eta":1797735174000,"fields":3.1622776601683795,"merchants":5,"detail":"Keep 18,716 crop for recall. Fill only the gap · Up to 5 merchants"},{"kind":"Check","title":"Shandora → Alabasta","eta":1797735035000,"fields":2.23606797749979,"merchants":9,"detail":"Keep 34,455 crop for recall. Fill only the gap · Up to 9 merchants"}]},{"start":1797738300000,"end":1797740100000,"title":"Onigashima crop","steps":[{"kind":"Check","title":"Shandora → Onigashima","eta":1797740312000,"fields":1.4142135623730951,"merchants":16,"detail":"Keep 67,688 crop for recall. Fill only the gap · Up to 16 merchants"}]},{"start":1797744600000,"end":1797746400000,"title":"Diet routes","steps":[{"kind":"Check","title":"Check with the keeper","detail":"Redirect only the released crop. Keep feeding any troops left there."}]},{"start":1797750900000,"end":1797752700000,"title":"Before reinforcements","steps":[{"kind":"Check","title":"Check every home","detail":"Keep covering the origin until its last reinforcement lands."},{"kind":"Check","title":"Fill Marineford and Onigashima","detail":"At impact: 120,174/h at Marineford, 102,970/h at Oni. Check all five holds."}]},{"start":1797754500000,"end":1797757200000,"title":"Check both granaries","steps":[{"kind":"Top up","title":"Shandora → Marineford","eta":1797757535000,"fields":2.23606797749979,"merchants":10,"detail":"If short: up to 42,750 crop · Up to 10 merchants"},{"kind":"Top up","title":"Shandora → Onigashima","eta":1797757412000,"fields":1.4142135623730951,"merchants":9,"detail":"If short: up to 38,475 crop · Up to 9 merchants"}]},{"start":1797759000000,"end":1797760800000,"title":"Check both granaries","steps":[{"kind":"Top up","title":"Shandora → Marineford","eta":1797761135000,"fields":2.23606797749979,"merchants":10,"detail":"If short: up to 42,750 crop · Up to 10 merchants"},{"kind":"Top up","title":"Shandora → Onigashima","eta":1797761012000,"fields":1.4142135623730951,"merchants":9,"detail":"If short: up to 38,475 crop · Up to 9 merchants"}]},{"start":1797762900000,"end":1797764700000,"title":"Check both granaries","steps":[{"kind":"Top up","title":"Shandora → Marineford","eta":1797765035000,"fields":2.23606797749979,"merchants":10,"detail":"If short: up to 42,750 crop · Up to 10 merchants"},{"kind":"Top up","title":"Shandora → Onigashima","eta":1797764912000,"fields":1.4142135623730951,"merchants":8,"detail":"If short: up to 34,200 crop · Up to 8 merchants"}]},{"start":1797767100000,"end":1797768900000,"title":"After impact","steps":[{"kind":"Check","title":"Check survivors and returns","detail":"Use the new net rates. Feed the homes before troops leave the defence."}]}],"food":[{"name":"Dawn Island","source":"Wano Kingdom","trip":1092,"cart":null,"fleet":null,"moving":60504,"through":1797761283000,"budget":900552,"holding":19896},{"name":"Ohara","source":"Shandora","trip":300,"cart":4275,"fleet":20,"moving":6037,"through":1797761950000,"budget":56262,"holding":0},{"name":"Punk Hazard","source":"Shandora","trip":212,"cart":4275,"fleet":20,"moving":2183,"through":1797761829000,"budget":20271,"holding":0},{"name":"Impel Down","source":"Shandora","trip":150,"cart":4275,"fleet":20,"moving":28084,"through":1797761314000,"budget":200598,"holding":0},{"name":"Sabody","source":"Shandora","trip":335,"cart":4275,"fleet":20,"moving":15860,"through":1797759382000,"budget":116668,"holding":0},{"name":"Skypiea","source":"Shandora","trip":750,"cart":4275,"fleet":20,"moving":21703,"through":1797759500000,"budget":160362,"holding":0},{"name":"Water 7","source":"Shandora","trip":300,"cart":4275,"fleet":20,"moving":16244,"through":1797759054000,"budget":118013,"holding":0},{"name":"Thriller Bark","source":"Shandora","trip":450,"cart":4275,"fleet":20,"moving":25127,"through":1797758655000,"budget":179763,"holding":0},{"name":"Lulusia","source":"Shandora","trip":150,"cart":4275,"fleet":20,"moving":19745,"through":1797758655000,"budget":141260,"holding":0},{"name":"Zou","source":"Shandora","trip":541,"cart":4275,"fleet":20,"moving":17031,"through":1797759257000,"budget":111918,"holding":0},{"name":"Egghead","source":"Shandora","trip":474,"cart":4275,"fleet":20,"moving":27168,"through":1797759320000,"budget":179007,"holding":1772},{"name":"Elbaf","source":"Shandora","trip":808,"cart":4275,"fleet":20,"moving":34969,"through":1797759257000,"budget":229795,"holding":29377},{"name":"God Valley","source":"Shandora","trip":474,"cart":4275,"fleet":20,"moving":18716,"through":1797761950000,"budget":107358,"holding":9769},{"name":"Alabasta","source":"Shandora","trip":335,"cart":4275,"fleet":20,"moving":34455,"through":1797761527000,"budget":193590,"holding":2816},{"name":"Onigashima","source":"Shandora","trip":212,"cart":4275,"fleet":20,"moving":67688,"through":1797756423000,"budget":284347,"holding":102970},{"name":"Marineford","source":"Shandora","trip":335,"cart":4275,"fleet":20,"holding":120174}],"roster":[{"name":"Dawn Island","coords":"(-28|31)","ts":18,"p":40608,"d":0,"tt":11525,"production":3154,"parked":39811,"inP":716,"inD":0,"back":120.00416659433121,"distances":[164.43843832875572,164.87874332369225,166.20770138594662,164.77863939236784,165.7739424638263],"recall":1797707700000,"home":1797730966000},{"name":"Ohara","coords":"(-11|194)","ts":0,"p":8490,"d":0,"tt":0,"production":2453,"parked":7692,"inP":787,"inD":0,"back":46.61544808322665,"distances":[5.099019513592785,1,3.6055512754639896,1.4142135623730951,2.23606797749979],"recall":1797728400000,"home":1797754174000},{"name":"Punk Hazard","coords":"(-12|193)","ts":0,"p":4512,"d":0,"tt":0,"production":2329,"parked":3714,"inP":787,"inD":0,"back":45.31004303683677,"distances":[4.47213595499958,2.23606797749979,5,2,3],"recall":1797728400000,"home":1797753502000},{"name":"Impel Down","coords":"(-12|194)","ts":3,"p":24108,"d":3102,"tt":0,"production":2228,"parked":26056,"inP":720,"inD":324,"back":46.238512086787566,"distances":[4.123105625617661,1.4142135623730951,4.47213595499958,1,2],"recall":1797735600000,"home":1797756120000},{"name":"Sabody","coords":"(-15|193)","ts":6,"p":18613,"d":0,"tt":0,"production":2753,"parked":17815,"inP":787,"inD":0,"back":44.271887242357316,"distances":[2.23606797749979,4.47213595499958,7.615773105863909,3.6055512754639896,4.242640687119286],"recall":1797732900000,"home":1797750660000},{"name":"Skypiea","coords":"(-8|194)","ts":9,"p":22703,"d":4986,"tt":0,"production":10972,"parked":26342,"inP":912,"inD":310,"back":47.853944456021594,"distances":[8.06225774829855,3.1622776601683795,2,4.123105625617661,4.47213595499958],"recall":1797732900000,"home":1797750102000},{"name":"Water 7","coords":"(-15|194)","ts":6,"p":19030,"d":0,"tt":0,"production":2786,"parked":18232,"inP":787,"inD":0,"back":45.221676218380054,"distances":[1.4142135623730951,4.123105625617661,7.280109889280519,3.1622776601683795,3.6055512754639896],"recall":1797732900000,"home":1797750882000},{"name":"Thriller Bark","coords":"(-10|194)","ts":6,"p":21240,"d":3056,"tt":0,"production":2225,"parked":23086,"inP":720,"inD":369,"back":47.01063709417264,"distances":[6.0827625302982185,1.4142135623730951,2.8284271247461903,2.23606797749979,2.8284271247461903],"recall":1797732900000,"home":1797751300000},{"name":"Lulusia","coords":"(-14|194)","ts":6,"p":16832,"d":2563,"tt":0,"production":2213,"parked":18272,"inP":721,"inD":293,"back":45.541190146942796,"distances":[2.23606797749979,3.1622776601683795,6.324555320336759,2.23606797749979,2.8284271247461903],"recall":1797732900000,"home":1797750956000},{"name":"Zou","coords":"(-16|196)","ts":11,"p":19766,"d":0,"tt":0,"production":2735,"parked":18968,"inP":717,"inD":0,"back":46.84015371452148,"distances":[1,5.099019513592785,8,4.123105625617661,4],"recall":1797735600000,"home":1797751999000},{"name":"Egghead","coords":"(-16|195)","ts":15,"p":8150,"d":11123,"tt":0,"production":3228,"parked":7905,"inP":703,"inD":10586,"back":45.880278987817846,"distances":[0,5,8.06225774829855,4,4.123105625617661],"recall":1797735600000,"home":1797751013000},{"name":"Elbaf","coords":"(-8|196)","ts":17,"p":15592,"d":0,"tt":11642,"production":3907,"parked":13853,"inP":1561,"inD":0,"back":49.65883607174055,"distances":[8.06225774829855,3.1622776601683795,0,4.123105625617661,4],"recall":1797735600000,"home":1797751152000},{"name":"God Valley","coords":"(-10|195)","ts":17,"p":8947,"d":0,"tt":5998,"production":2227,"parked":8137,"inP":679,"inD":0,"back":47.92702786528703,"distances":[6,1,2.23606797749979,2,2.23606797749979],"recall":1797741300000,"home":1797756650000},{"name":"Alabasta","coords":"(-11|195)","ts":15,"p":7743,"d":14448,"tt":0,"production":2184,"parked":21091,"inP":581,"inD":407,"back":47.53945729601885,"distances":[5,0,3.1622776601683795,1,1.4142135623730951],"recall":1797741300000,"home":1797756927000},{"name":"Onigashima","coords":"(-12|195)","ts":18,"p":39718,"d":127,"tt":15615,"production":3260,"parked":38874,"inP":753,"inD":0,"back":47.16990566028302,"distances":[4,1,4.123105625617661,0,1],"recall":1797741300000,"home":1797756423000}],"priority":"No clearance or crop for Dawn by 19:45 UTC on 19 Dec? Skip both Dawn moves and report 219,254 at Marineford.","margin":"Troops in by 10:19:10 UTC · 67 min before impact","rules":["Confirm an hour of crop in each home before you recall.","Recall: home Rally Point → Troops in other villages → Arianrhod (-29|151) → Withdraw. Take only that home’s listed types.","Choose Reinforcement, never Attack. Check target, units and arrival before confirming. No TTs.","Hero stays with all 39,718 Onigashima Phalanxes. Keep the +3 Phalanx weapon equipped and hiding off.","If units are missing or late, check the game ETA and tell the lead."],"supply":["After recall: short at least 220,785 crop/h before raids or help. Check every 30 min. Leave 15 min between delivery and an empty granary.","Defence + 44,780 TTs eat 444,422/h against 223,637/h production. Add scouts and other troops. Moving crop between villages cannot close the gap.","Marineford → Egghead, Alabasta, Skypiea, Zou, Impel Down, Thriller Bark, Lulusia and Shandora → Arianrhod. Clear changes with the keeper; Shandora’s last load takes 01:54:42.","Shandora (-13|194): 4,275 per merchant, 0 of 20 free at capture. Check returns. Use Wano Kingdom (-26|24) and nearby help for Dawn.","The listed loads are top-ups, not the full supply. Recheck each store before recall. If short on time or carts, use local crop or get help first."],"snapshot":["19 Dec 2026 · Own troops 13:51 UTC · 276,052 Phalanxes + 39,405 Druids = 354,862 defence. One Phalanx counts as 1, one Druid as 2.","Arianrhod (-29|151) · 289,848 parked at 158,343 crop/h with the 50% Diet. The 16 incoming groups (11,931 Phalanxes, 12,289 Druids) are already counted. Last due 19 Dec 20:07:41.","Dawn Island: last group at the Diet by 16:57:04 UTC on 19 Dec. Allow 05:57:46 home, then 07:23:03 to Marineford. Recall the night before.","TS12 x1 · 19 Dec map · Phalanxes 7 fields/h, Druids 16 alone. Mixed groups use 7. No hero speed bonus or direct forwarding. Verify the Rally Point time."],"budgetNote":"Budget from the earliest recall to the latest landing, including TTs. Marineford starts at +139,434/h with 127 Druids already there. Other troops and exports cost extra. No raid or trade income assumed."}</script>
 <script>'use strict';
 (() => {
   const SERVER = 'https://ts12.x1.europe.travian.com';
@@ -1307,10 +1317,11 @@ td b{font-weight:600}
   const num = n => n.toLocaleString('en-US');
   const day = ms => formatDay(ms).slice(0,6);
   const clock = ms => formatClock(ms).slice(0,5);
-  const lead = 120000;
+  const range = batch => `${clock(batch.start)}\u2013${clock(batch.end)}`;
   const plan = JSON.parse($('brief-data').textContent);
+  const lead = plan.spare, voiceLabel = ` · ${lead/60000} min`;
   const storageKey = 'defence-brief:'+plan.id;
-  let lane, steps = [], nextRow;
+  let lane, batches = [], nextRow;
   let running = false, frame, lastSecond, voice, speaking, previous;
   const done = new Set(), announced = new Set();
 
@@ -1346,6 +1357,7 @@ td b{font-weight:600}
     $('example').hidden = !plan.example;
     $('date').textContent = formatDay(plan.hit);
     $('hit').textContent = formatClock(plan.hit);
+    $('margin').textContent = plan.margin;
     for (const row of plan.targets) {
       const box = add($('totals'),'div');
       add(box,'span',row.name);
@@ -1367,9 +1379,8 @@ td b{font-weight:600}
     $('report').hidden = false;
     show('troops');
   }
-  function mark(step,checked) {
-    if (checked) done.add(step.key); else done.delete(step.key);
-    if (checked && speaking?.key === step.key) cancelSpeech();
+  function mark(key,checked) {
+    if (checked) done.add(key); else done.delete(key);
     try {
       localStorage.setItem(storageKey,JSON.stringify([...done]));
       $('storage').textContent = '';
@@ -1377,6 +1388,41 @@ td b{font-weight:600}
       $('storage').textContent = `Checks not saved on this device: ${error.message}`;
     }
     update(Date.now());
+  }
+  function renderBatch(batch) {
+    const body = $('queue').createTBody();
+    const key = `${lane}:${batch.start}`;
+    const heading = add(body,'tr',null,'slot');
+    const cell = add(heading,'th');
+    cell.colSpan = 5;
+    cell.scope = 'rowgroup';
+    const header = add(cell,'div',null,'window');
+    add(header,'span',day(batch.start));
+    add(header,'b',range(batch),'range');
+    add(header,'span',batch.title,'label');
+    const progress = add(header,'small');
+    const steps = batch.steps.map((s,index) => {
+      const row = body.insertRow(), id = `${key}:${index}`;
+      row.dataset.kind = s.kind;
+      const label = add(row.insertCell(),'label',null,'tick'), box = add(label,'input');
+      box.type = 'checkbox';
+      box.checked = done.has(id);
+      box.setAttribute('aria-label',`Done: ${day(batch.start)} ${range(batch)} UTC ${s.kind} ${s.title}`);
+      box.addEventListener('change',() => mark(id,box.checked));
+      add(row,'td',s.kind,'kind');
+      const order = add(row,'td',null,'order');
+      add(order,'b',s.title);
+      add(order,'small',s.detail);
+      if (s.eta) {
+        const journey = add(row,'td',durationText(s.eta-batch.end),'mono journey');
+        add(journey,'small',s.fields.toFixed(2)+' fields');
+        const eta = add(row,'td',formatClock(s.eta),'mono eta');
+        eta.dataset.label = s.kind === 'Recall' ? 'Home by' : 'By';
+        if (formatDay(s.eta) !== formatDay(batch.start)) add(eta,'small',day(s.eta));
+      } else order.colSpan = 3;
+      return {row,id};
+    });
+    return {...batch,steps,key,body,heading,progress,sendMs:batch.start};
   }
   function show(tab) {
     if (lane === tab) return;
@@ -1393,36 +1439,8 @@ td b{font-weight:600}
     $('how').textContent = food ? 'Supplies and routes' : 'How to recall and reinforce';
     $('instructions').open = false;
     notes('rules',food ? plan.supply.slice(1) : plan.rules);
-    const body = $('steps');
-    body.replaceChildren();
-    let date;
-    steps = plan[lane].map((s,index) => {
-      if (formatDay(s.at) !== date) {
-        date = formatDay(s.at);
-        const row = add(body,'tr',null,'day');
-        add(row,'th',date+'  ·  UTC').colSpan = 6;
-      }
-      const row = body.insertRow(), step = {...s,row,key:lane+':'+index,sendMs:s.at};
-      row.dataset.kind = s.kind;
-      const label = add(row.insertCell(),'label',null,'tick'), box = add(label,'input');
-      box.type = 'checkbox';
-      box.checked = done.has(step.key);
-      box.setAttribute('aria-label',`Done: ${day(s.at)} ${clock(s.at)} ${s.kind} ${s.title}`);
-      box.addEventListener('change',() => mark(step,box.checked));
-      add(row,'td',clock(s.at),'at');
-      add(row,'td',s.kind,'kind');
-      const order = add(row,'td',null,'order');
-      add(order,'b',s.title);
-      add(order,'small',s.detail);
-      if (s.eta) {
-        const journey = add(row,'td',durationText(s.eta-s.at),'mono journey');
-        add(journey,'small',s.fields.toFixed(2)+' fields');
-        const eta = add(row,'td',formatClock(s.eta),'mono eta');
-        eta.dataset.label = s.kind === 'Recall' ? 'Home' : 'ETA';
-        if (formatDay(s.eta) !== date) add(eta,'small',day(s.eta));
-      } else order.colSpan = 3;
-      return step;
-    });
+    for (const body of [...$('queue').tBodies]) body.remove();
+    batches = plan[lane].map(renderBatch);
     update(Date.now());
   }
 
@@ -1436,7 +1454,7 @@ td b{font-weight:600}
     voice = null;
     cancelSpeech();
     $('voice').setAttribute('aria-pressed','false');
-    $('voice').textContent = 'Voice · 2 min';
+    $('voice').textContent = 'Voice'+voiceLabel;
     $('voice-note').textContent = message;
   }
   function speak(text,key) {
@@ -1456,36 +1474,50 @@ td b{font-weight:600}
     }
   }
   function update(now) {
-    let next, missed = 0, checked = 0;
-    for (const step of steps) {
-      const complete = done.has(step.key), past = !complete && step.at+60000 <= now;
-      if (complete) checked++;
-      else if (past) missed++;
-      else if (!next) next = step;
-      step.row.classList.toggle('done',complete);
-      step.row.classList.toggle('past',past);
-      step.row.classList.toggle('current',step === next);
+    let next, missed = 0, checked = 0, total = 0;
+    const finished = new Set();
+    for (const batch of batches) {
+      let count = 0;
+      for (const step of batch.steps) {
+        const complete = done.has(step.id);
+        step.row.classList.toggle('done',complete);
+        if (complete) count++;
+      }
+      checked += count;
+      total += batch.steps.length;
+      const left = batch.steps.length-count;
+      if (!left) finished.add(batch.key);
+      else if (now >= batch.end) missed += left;
+      else if (!next) next = batch;
+      batch.progress.textContent = left ? `${count}/${batch.steps.length}` : 'Done';
+      batch.body.classList.toggle('complete',!left);
+      batch.body.classList.toggle('past',left > 0 && now >= batch.end);
     }
-    nextRow = next?.row;
-    $('progress').textContent = `${checked}/${steps.length} · this device`;
+    if (finished.has(speaking?.key)) cancelSpeech();
+    $('progress').textContent = `${checked}/${total} · this device`;
     $('review').textContent = missed ? `${missed} earlier ${missed === 1 ? 'step' : 'steps'} unchecked. Check the game before acting.` : '';
-    const impactNext = now < plan.hit && (!next || next.at > plan.hit);
-    const when = impactNext ? plan.hit : next?.at;
-    $('next-time').textContent = when ? `${day(when)} · ${formatClock(when)} UTC` : 'Checklist';
-    $('next').textContent = impactNext ? 'Impact' : next ? `${next.kind} · ${next.title}` :
-      checked === steps.length ? 'All steps checked' : 'No upcoming steps';
-    $('jump').disabled = impactNext || !next;
+    const impactNext = now < plan.hit && (!next || next.start > plan.hit);
+    const open = next && now >= next.start;
+    const when = impactNext ? plan.hit : open ? next.end : next?.start;
+    for (const batch of batches) batch.body.classList.toggle('current',!impactNext && batch === next);
+    nextRow = impactNext ? null : next?.heading;
+    $('next-time').textContent = impactNext ? `${day(plan.hit)} · ${formatClock(plan.hit)} UTC` :
+      next ? `${open ? 'Open' : 'Next'} · ${day(next.start)} · ${range(next)} UTC` : 'Checklist';
+    $('next').textContent = impactNext ? 'Impact' : next ? next.title :
+      checked === total ? 'All steps checked' : 'No upcoming steps';
+    $('jump').disabled = !nextRow;
     $('clock-toggle').disabled = !when;
     $('voice').disabled = !next;
     if (!when) { stopClock(); return; }
     if (!running) return;
     const countdown = countdownDisplay(when,now,false);
-    $('countdown').textContent = when <= now ? 'Now' : countdown.text;
-    $('countdown').dataset.state = when <= now ? 'soon' : countdown.state;
+    $('phase').textContent = impactNext ? 'Impact in' : open ? 'Time left' : 'Opens in';
+    $('countdown').textContent = countdown.text;
+    $('countdown').dataset.state = countdown.state;
     if (voice) {
-      const due = takeDueReminders(steps,done,announced,previous,now,lead);
+      const due = takeDueReminders(batches,finished,announced,previous,now,lead);
       previous = now;
-      if (due.length) speak(due[0].cue,due[0].key);
+      if (due.length) speak(due[0].title+'.',due[0].key);
       if (!next) voiceOff();
     }
   }
@@ -1497,7 +1529,7 @@ td b{font-weight:600}
   function startClock() {
     if (running) return;
     running = true;
-    $('countdown').hidden = false;
+    $('phase').hidden = $('countdown').hidden = false;
     $('clock-toggle').textContent = 'Stop countdown';
     $('clock-toggle').setAttribute('aria-pressed','true');
     lastSecond = null;
@@ -1507,7 +1539,7 @@ td b{font-weight:600}
     running = false;
     if (frame != null) cancelAnimationFrame(frame);
     voiceOff();
-    $('countdown').hidden = true;
+    $('phase').hidden = $('countdown').hidden = true;
     $('clock-toggle').textContent = 'Start countdown';
     $('clock-toggle').setAttribute('aria-pressed','false');
   }
@@ -1519,10 +1551,10 @@ td b{font-weight:600}
     voice = window.speechSynthesis?.getVoices().find(v => v.localService && /^en(?:-|$)/i.test(v.lang));
     if (!voice) { voiceOff('No local English voice available. Use the countdown.'); return; }
     previous = Date.now();
-    takeDueReminders(steps,done,announced,previous,previous,lead);
+    update(previous);
     $('voice').setAttribute('aria-pressed','true');
-    $('voice').textContent = 'Voice on · 2 min';
-    $('voice-note').textContent = 'Keep this tab visible. Uses the device clock. Switching lists stops reminders.';
+    $('voice').textContent = 'Voice on'+voiceLabel;
+    $('voice-note').textContent = 'One reminder per window. Keep this tab visible. Switching lists stops reminders.';
     speak('Voice on.');
   };
   $('jump').onclick = () => nextRow?.scrollIntoView({block:'center'});
@@ -1548,8 +1580,12 @@ td b{font-weight:600}
       result.textContent = start+'Too late for this route. Get local crop now.';
       return;
     }
+    if ((left-row.trip)*1000 < plan.spare) {
+      result.className = 'gold';
+      result.textContent = start+'Less than 15 min to spare. Use local crop or a faster source.';
+      return;
+    }
     const amount = Math.max(0,Math.ceil((drain*(3600+row.trip)-stock*3600)/3600));
-    result.className = left-row.trip < 900 ? 'gold' : '';
     const merchants = row.cart && Math.ceil(amount/row.cart);
     const carts = merchants ? ` (${num(merchants)} merchants)` : '';
     const capacity = merchants > row.fleet ?

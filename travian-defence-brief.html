@@ -12,18 +12,17 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
-main{max-width:1060px;margin:auto;padding:32px 24px 70px}
+main{max-width:1160px;margin:auto;padding:28px 24px 70px}
 h1,h2,p{margin:0}
 h1{font-size:25px;letter-spacing:-.6px;font-weight:630}
 h2{font-size:17px;font-weight:600}
 small,.muted,summary,th{color:var(--dim);font-size:12px;font-weight:400}
 small{display:block;margin-top:3px}
-button,input,select{font:inherit;color:inherit}
-button,select,input:not([type=checkbox]){background:var(--bg);border:1px solid #3b4656;border-radius:6px;padding:7px 11px;max-width:100%;min-height:36px}
-button,summary,select,input[type=checkbox]{cursor:pointer}
-button{font-size:13px;font-weight:500}
-button:hover,button[aria-pressed=true]{border-color:var(--green);color:var(--green)}
-button:disabled{opacity:.55;cursor:default}
+button,a,input{font:inherit;color:inherit;cursor:pointer}
+button,a{background:var(--bg);border:1px solid #3b4656;border-radius:6px;padding:7px 11px;max-width:100%;min-height:36px;font-size:13px;font-weight:500;text-decoration:none}
+a{display:inline-block;text-align:center}
+button:hover,a:hover,button[aria-pressed=true]{border-color:var(--green);color:var(--green)}
+button:disabled,a[aria-disabled=true]{opacity:.55;cursor:default}
 :focus-visible{outline:2px solid var(--green);outline-offset:3px}
 input[type=checkbox]{accent-color:var(--green);width:18px;height:18px;margin:0}
 .bar,.controls,.clock{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
@@ -35,6 +34,9 @@ input[type=checkbox]{accent-color:var(--green);width:18px;height:18px;margin:0}
 #identity span{font-size:13px}
 #impact{font-size:15px;font-weight:500}
 #impact b{font:600 21px var(--mono);margin:0 3px}
+#device{text-align:right}
+#now{font:600 27px/1.2 var(--mono);color:var(--green)}
+#device small{margin:0}
 #margin{color:var(--green)}
 #totals{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-block:1px solid var(--line);margin:20px 0 14px;padding:14px 0}
 #totals div{padding:0 15px;border-left:1px solid var(--line);min-width:0}
@@ -51,15 +53,10 @@ nav button[aria-pressed=true]{color:var(--text)}
 #phase{text-align:right;margin:0 0 3px}
 #countdown{font:600 28px/1 var(--mono);letter-spacing:-1px;color:var(--green)}
 #countdown[data-state=soon]{color:var(--gold)}
-#clock-toggle[aria-pressed=false],#measure{background:var(--green);border-color:var(--green);color:#10221b;font-weight:600}
-#notice{margin:6px 0 10px;font-size:13px}
-#timing{margin-top:12px;font-size:13px}
-details{margin:10px 0 16px}
-summary{font-size:13px}
-summary:hover,details[open]>summary{color:var(--text)}
-details[open]>summary{margin-bottom:10px}
-.notes{font-size:13px;line-height:1.55}
-.notes p+p{margin-top:6px}
+#countdown[data-state=late]{color:var(--bad)}
+#clock-toggle[aria-pressed=false],.prepare a.prefill{background:var(--green);border-color:var(--green);color:#10221b;font-weight:650}
+#notice,#timing{margin:10px 0 0;font-size:14px}
+#notice{color:var(--dim);margin-top:5px}
 table{width:100%;border-collapse:collapse;text-align:left}
 th,td{padding:10px 9px;border-bottom:1px solid var(--line)}
 th{white-space:nowrap}
@@ -67,7 +64,7 @@ td{vertical-align:middle}
 td b{font-weight:600}
 .mono{font:14px var(--mono);white-space:nowrap}
 .scroll{overflow-x:auto;max-width:100%;margin:10px 0 18px}
-.scroll table{font-size:13px;white-space:nowrap}
+.scroll table{font-size:14px;white-space:nowrap}
 .scroll td:not(:first-child),.scroll th:not(:first-child){text-align:right}
 .scroll th:first-child,.scroll td:first-child{position:sticky;left:0;background:var(--bg);padding-left:2px}
 .scroll th:first-child{z-index:1}
@@ -76,11 +73,20 @@ td b{font-weight:600}
 #queue thead th:first-child{width:42px}
 #queue td:first-child{padding:0}
 #queue .tick{display:grid;place-items:center;cursor:pointer;padding:13px 10px}
-#queue .order{overflow-wrap:anywhere}
-#queue .kind{font-size:13px;width:96px;color:var(--dim)}
-#queue .journey,#queue .eta{text-align:right;white-space:nowrap;width:120px}
-#queue .eta{padding-right:4px}
-#queue .order small{color:#b5c0d1;font-size:13px}
+#queue .order{overflow-wrap:anywhere;font-size:15px}
+#queue .order b{font-size:17px;display:block;margin-bottom:2px}
+#queue .order small{color:#bac5d6;font-size:14px}
+#queue .kind{font-size:14px;width:100px;color:var(--dim);white-space:nowrap}
+#queue .wait,#queue .eta{text-align:right;white-space:nowrap;width:119px;font-size:16px}
+#queue td.wait,#queue td.eta{font:600 17px/1.25 var(--mono)}
+#queue .wait small,#queue .eta small{font:12px/1.4 "Segoe UI",system-ui,sans-serif}
+#queue .prepare{text-align:right;width:114px}
+#queue .prepare a{width:100%;white-space:nowrap}
+#queue [data-kind=Reinforce] .order,#queue [data-kind=Recall] .order{font-size:17px;font-weight:550}
+#queue [data-kind=Reinforce] .order b,#queue [data-kind=Recall] .order b{font-size:20px;letter-spacing:-.35px}
+#queue [data-kind=Reinforce] .order span{color:var(--green)}
+#queue [data-kind="Routes off"] .kind{color:var(--gold)}
+#queue [data-kind="Routes on"] .kind{color:var(--green)}
 #queue .slot th{background:var(--panel);white-space:normal;padding:10px 12px}
 .window{display:flex;align-items:center;gap:8px 16px}
 .window .range{font:600 18px var(--mono);color:var(--text);white-space:nowrap}
@@ -89,25 +95,32 @@ td b{font-weight:600}
 #queue .current .slot th{background:#12271f;box-shadow:inset 3px 0 var(--green)}
 #queue .current .range,#queue [data-kind=Reinforce] .kind{color:var(--green)}
 #queue .past .range{color:var(--gold)}
+#queue .late .slot th{box-shadow:inset 3px 0 var(--bad);background:#311d24}
+#queue .late .range,#queue .late .wait,#queue .late .window small{color:var(--bad)}
+#queue .open .wait{color:var(--green)}
 #queue .done,#queue .complete .slot{opacity:.5}
 #queue .done .order b{text-decoration:line-through}
 #queue tr{scroll-margin-top:22px}
-#positions{margin-top:22px}
-#positions .notes{margin:18px 0}
-#positions .scroll{margin-bottom:20px}
-#positions details,#crop-tools details{border-block-start:1px solid var(--line);padding-top:12px}
-#crop-form{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-top:12px}
-#crop-form label{display:grid;gap:4px;min-width:0;color:var(--dim);font-size:12px}
-#crop-form input,#crop-form select{font-size:14px;color:var(--text);width:145px}
-#crop-form select{width:180px}
-#crop-result{margin-top:10px;font-size:13px}
-#crop-result:empty{margin:0}
-@media(max-width:740px){
+#positions,#routes{margin-top:20px}
+#routes .bar{margin:22px 0 6px}
+#routes h2{font-size:18px}
+#routes p{margin:5px 0}
+#routes .scroll{margin:8px 0 15px}
+#routes td{padding-block:5px}
+.amount{font:600 15px var(--mono);color:var(--green);padding:4px 9px;min-height:31px}
+.amount:focus-visible{outline-offset:0}
+#copy-status{font-size:13px;color:var(--green)}
+#copy-status.error{color:var(--bad)}
+@media(max-width:880px){
   main{padding:20px 15px 48px}
   #totals{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0 10px}
   #totals div{border:0;padding:0}
   #totals span{font-size:12px}
   #totals b{font-size:19px}
+  #device{margin-left:auto}
+  #now{font-size:21px}
+  #impact{order:3;flex-basis:100%}
+  #impact b{font-size:19px}
   #progress{font-size:11px}
   nav{gap:16px}
   .clock{padding:12px;gap:12px}
@@ -124,23 +137,33 @@ td b{font-weight:600}
   .window .label{grid-row:2;grid-column:1/-1}
   #queue th,#queue td{padding:0;border:0}
   #queue .tick{padding:6px 8px}
-  #queue .kind,#queue .journey,#queue .eta{width:auto}
-  #queue .kind{grid-column:2/-1;grid-row:1}
+  #queue .kind,#queue .wait,#queue .eta,#queue .prepare{width:auto}
+  #queue .kind{grid-column:2;grid-row:1}
+  #queue .prepare{grid-column:3;grid-row:1}
+  #queue .prepare:empty{display:none}
   #queue .order{grid-column:2/-1;grid-row:2}
-  #queue .journey{grid-column:2;grid-row:3;text-align:left}
+  #queue .wait{grid-column:2;grid-row:3;text-align:left}
   #queue .eta{grid-column:3;grid-row:3;padding:0}
-  #queue .journey,#queue .eta{color:var(--dim);font-size:12px}
-  #queue .journey small,#queue .eta small{display:inline;font:11px "Segoe UI",sans-serif}
-  #queue .journey small::before,#queue .eta small::before{content:" \00b7  "}
-  #queue .eta::before{content:attr(data-label) " ";font:11px "Segoe UI",sans-serif}
-  #crop-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
-  #crop-form select,#crop-form input{width:100%}
+  #queue td.wait,#queue td.eta{font-size:15px}
+  #queue .wait::before,#queue .eta::before{content:attr(data-label);display:block;color:var(--dim);font:12px "Segoe UI",sans-serif}
+  #routes .scroll table{font-size:13px}
+  #routes .scroll td,#routes .scroll th{padding-inline:4px}
+  #routes .scroll td:first-child{white-space:normal;min-width:97px}
+  #routes .scroll td:first-child small{white-space:nowrap}
+}
+@media(max-width:390px){
+  #identity{gap:6px}
+  h1{font-size:21px}
+  #identity span{font-size:11px}
+  #now{font-size:19px}
+  #totals em{display:block;margin:0}
+  #queue [data-kind=Reinforce] .order b,#queue [data-kind=Recall] .order b{font-size:18px}
 }
 @media print{
   :root{color-scheme:light;--bg:white;--text:black;--dim:#333;--line:#bbb;--green:#123b32;--gold:#542b00}
   main{max-width:none;padding:0}
   body,#queue .order small{font-size:11px;color:black}
-  .clock,nav,#progress,#crop-form,#crop-result,#voice-note,#review,#instructions{display:none!important}
+  .clock,nav,#progress,#device,#voice-note,#review,.prepare,.wait,#routes a{display:none!important}
   .window .range,.mono{font-size:12px}
   #queue .slot th,#queue .current .slot th{box-shadow:none;background:none}
   #queue .slot{break-after:avoid}
@@ -159,65 +182,63 @@ td b{font-weight:600}
     <header class="bar">
       <div id="identity"><h1>Defence</h1><span id="server" class="muted"></span><span id="example" class="gold">Example</span></div>
       <div id="impact">Impact &nbsp;<span id="date"></span> <b id="hit"></b> UTC<small id="margin"></small></div>
+      <div id="device"><small id="now-label">Device UTC</small><span id="now" role="timer" aria-live="off"></span></div>
     </header>
     <div id="totals" aria-label="Defence by target, in crop per hour"></div>
     <div class="bar">
       <nav aria-label="Brief sections">
-        <button data-tab="troops" aria-pressed="true">Troops</button>
-        <button data-tab="crop" aria-pressed="false">Crop</button>
+        <button data-tab="schedule" aria-pressed="true">Orders</button>
+        <button data-tab="routes" aria-pressed="false">Set up routes</button>
         <button data-tab="positions" aria-pressed="false">Line-up</button>
       </nav>
       <span class="muted" id="progress"></span>
     </div>
+    <div class="clock">
+      <button id="jump" title="Go to this group"><small id="next-time"></small><span id="next"></span></button>
+      <div><small id="phase" hidden></small><span role="timer" aria-live="off" id="countdown" hidden></span></div>
+      <div class="controls">
+        <button id="clock-toggle" aria-pressed="false">Start clock</button>
+        <button id="voice" aria-pressed="false">Enable alerts</button>
+      </div>
+    </div>
+    <p id="voice-note" class="muted" role="status"></p>
+    <p id="review"></p>
     <section id="schedule">
-      <div class="clock">
-        <button id="jump" title="Go to this group"><small id="next-time"></small><span id="next"></span></button>
-        <div><small id="phase" hidden></small><span role="timer" aria-live="off" id="countdown" hidden></span></div>
-        <div class="controls">
-          <button id="clock-toggle" aria-pressed="false">Start countdown</button>
-          <button id="voice" aria-pressed="false"></button>
-        </div>
-      </div>
-      <p id="voice-note" class="muted" role="status"></p>
-      <p id="review"></p>
-      <p id="timing">One player per list. Work through each group any time in its UTC window. At least 15 minutes between windows.</p>
+      <p id="timing">Check Shandora every 30 min. Below <strong>450,000 crop</strong>, NPC back to <strong>800,000</strong>. If short, call for crop.</p>
       <p id="notice"></p>
-      <details id="instructions">
-        <summary id="how"></summary>
-        <div class="notes" id="rules"></div>
-      </details>
-      <div id="crop-tools" hidden>
-        <details>
-          <summary>Crop needed by village</summary>
-          <p class="muted" id="budget-note"></p>
-          <div class="scroll" id="budget"></div>
-        </details>
-        <details>
-          <summary>Check a granary</summary>
-          <form id="crop-form">
-            <label>Village<select id="village"></select></label>
-            <label>Crop in store<input id="stock" type="number" min="0" max="1000000000" required></label>
-            <label>Live net / h<input id="net" type="number" min="-100000000" max="100000000" placeholder="-25000" required></label>
-            <button id="measure">Check</button>
-          </form>
-          <p id="crop-result" role="status"></p>
-        </details>
-      </div>
       <table id="queue">
-        <thead><tr><th>Done</th><th>Action</th><th>Order</th><th class="journey">Travel</th><th class="eta">Arrive by (UTC)</th></tr></thead>
+        <thead><tr><th>Done</th><th>Action</th><th>Order</th><th class="wait">Send in</th><th class="eta">Arrive by<br>UTC</th><th class="prepare">Open</th></tr></thead>
       </table>
+    </section>
+    <section id="routes" hidden>
+      <h2>Prepare now &middot; leave OFF</h2>
+      <p>Marketplace &rarr; Trade routes. Crop only, <b>Send at</b> (UTC), one delivery. Tap a crop amount to copy it.</p>
+      <p id="copy-status" role="status"></p>
+      <div class="bar"><h2>Shandora &rarr; homes</h2><a id="hub-market" target="_blank" rel="noopener noreferrer">Shandora routes</a></div>
+      <p id="home-plan"></p>
+      <p class="muted">Enable 01:15&ndash;01:45 on 20 Dec. Leave Arianrhod OFF. At 08:15&ndash;09:00, check each home has the crop in the last column. Top up by NPC, then keep only Oni and Marineford ON.</p>
+      <div class="scroll" id="home-routes"></div>
+      <div class="bar"><h2>Shandora &rarr; holds</h2></div>
+      <p><b>Listed times only.</b> Set one row per time, repeat every 24 hours, not hourly. Enable with the homes.</p>
+      <div class="scroll" id="hold-routes"></div>
+      <p id="hold-plan"></p>
+      <div class="bar"><h2>Marineford &rarr; Shandora</h2><a id="cap-market" target="_blank" rel="noopener noreferrer">Marineford routes</a></div>
+      <p id="capital-plan"></p>
+      <div class="scroll" id="cap-routes"></div>
+      <p id="cap-check" class="muted"></p>
+      <div class="bar"><h2>Shandora stock</h2></div>
+      <p id="balance"></p>
+      <p id="limits" class="muted"></p>
     </section>
     <section id="positions" hidden>
       <h2>At impact</h2>
       <div class="scroll" id="holds"></div>
-      <div class="notes" id="facts"></div>
-      <details><summary>Home troops and production</summary><div class="scroll" id="roster"></div></details>
-      <details><summary>Distances in fields</summary><div class="scroll" id="distances"></div></details>
+      <p id="facts" class="muted"></p>
     </section>
     <p id="storage" class="error" role="status"></p>
   </section>
 </main>
-<script id="brief-data" type="application/json">{"version":2,"id":"eu12-20261220-112613-example-2","server":"TS12","example":true,"hit":1797765973000,"spare":900000,"targets":[{"name":"Egghead","coords":"(-16|195)","hero":false,"p":5000,"d":0,"stay":"Keep 5,000 Phalanxes","size":5000},{"name":"Alabasta","coords":"(-11|195)","hero":false,"p":5000,"d":0,"stay":"Keep 5,000 Phalanxes","size":5000},{"name":"Elbaf","coords":"(-8|196)","hero":false,"p":10000,"d":0,"stay":"Keep 10,000 Phalanxes","size":10000},{"name":"Onigashima","coords":"(-12|195)","hero":true,"p":68796,"d":3102,"stay":"Keep 39,718 Phalanxes + hero (+3 weapon)","size":75000},{"name":"Marineford","coords":"(-12|196)","hero":false,"p":187256,"d":36303,"stay":"Check 127 Druids already here","size":259862}],"troops":[{"start":1797707700000,"end":1797709500000,"title":"Dawn Island","steps":[{"kind":"Check","title":"Confirm the call","detail":"Wait for the Diet release and crop cover. Check the 127 Druids at Marineford."},{"kind":"Recall","title":"Dawn Island","eta":1797730966000,"fields":120.00416659433121,"detail":"Arianrhod → home · All Phalanxes · TS 18"}]},{"start":1797728400000,"end":1797730200000,"title":"Long recalls","steps":[{"kind":"Recall","title":"Ohara","eta":1797754174000,"fields":46.61544808322665,"detail":"Arianrhod → home · All Phalanxes · TS 0"},{"kind":"Recall","title":"Punk Hazard","eta":1797753502000,"fields":45.31004303683677,"detail":"Arianrhod → home · All Phalanxes · TS 0"}]},{"start":1797732900000,"end":1797734700000,"title":"Send Dawn and recall five villages","steps":[{"kind":"Reinforce","title":"Dawn Island → Marineford","detail":"40,608 Phalanxes","eta":1797761283000,"fields":165.7739424638263,"p":40608,"d":0},{"kind":"Recall","title":"Sabody","eta":1797750660000,"fields":44.271887242357316,"detail":"Arianrhod → home · All Phalanxes · TS 6"},{"kind":"Recall","title":"Skypiea","eta":1797750102000,"fields":47.853944456021594,"detail":"Arianrhod → home · All Phalanxes + Druids · TS 9"},{"kind":"Recall","title":"Water 7","eta":1797750882000,"fields":45.221676218380054,"detail":"Arianrhod → home · All Phalanxes · TS 6"},{"kind":"Recall","title":"Thriller Bark","eta":1797751300000,"fields":47.01063709417264,"detail":"Arianrhod → home · All Phalanxes + Druids · TS 6"},{"kind":"Recall","title":"Lulusia","eta":1797750956000,"fields":45.541190146942796,"detail":"Arianrhod → home · All Phalanxes + Druids · TS 6"}]},{"start":1797735600000,"end":1797737400000,"title":"Four recalls","steps":[{"kind":"Recall","title":"Impel Down","eta":1797756120000,"fields":46.238512086787566,"detail":"Arianrhod → home · All Phalanxes + Druids · TS 3"},{"kind":"Recall","title":"Zou","eta":1797751999000,"fields":46.84015371452148,"detail":"Arianrhod → home · All Phalanxes · TS 11"},{"kind":"Recall","title":"Egghead","eta":1797751013000,"fields":45.880278987817846,"detail":"Arianrhod → home · All Phalanxes + Druids · TS 15"},{"kind":"Recall","title":"Elbaf","eta":1797751152000,"fields":49.65883607174055,"detail":"Arianrhod → home · All Phalanxes · TS 17"}]},{"start":1797741300000,"end":1797743100000,"title":"Last recalls","steps":[{"kind":"Recall","title":"God Valley","eta":1797756650000,"fields":47.92702786528703,"detail":"Arianrhod → home · All Phalanxes · TS 17"},{"kind":"Recall","title":"Alabasta","eta":1797756927000,"fields":47.53945729601885,"detail":"Arianrhod → home · All Phalanxes + Druids · TS 15"},{"kind":"Recall","title":"Onigashima","eta":1797756423000,"fields":47.16990566028302,"detail":"Arianrhod → home · All Phalanxes · TS 18"}]},{"start":1797754500000,"end":1797757200000,"title":"Marineford reinforcements","steps":[{"kind":"Check","title":"Check returns","detail":"Confirm each group is home before sending. Report missing units."},{"kind":"Reinforce","title":"Skypiea → Marineford","detail":"22,703 Phalanxes + 4,986 Druids","eta":1797759500000,"fields":4.47213595499958,"p":22703,"d":4986},{"kind":"Reinforce","title":"Sabody → Marineford","detail":"18,613 Phalanxes","eta":1797759382000,"fields":4.242640687119286,"p":18613,"d":0},{"kind":"Reinforce","title":"Egghead → Marineford","detail":"3,150 Phalanxes + 11,123 Druids · Leave 5,000 Phalanxes","eta":1797759320000,"fields":4.123105625617661,"p":3150,"d":11123},{"kind":"Reinforce","title":"Water 7 → Marineford","detail":"19,030 Phalanxes","eta":1797759054000,"fields":3.6055512754639896,"p":19030,"d":0},{"kind":"Reinforce","title":"Zou → Marineford","detail":"19,766 Phalanxes","eta":1797759257000,"fields":4,"p":19766,"d":0},{"kind":"Reinforce","title":"Elbaf → Marineford","detail":"5,592 Phalanxes · Leave 10,000 Phalanxes","eta":1797759257000,"fields":4,"p":5592,"d":0},{"kind":"Reinforce","title":"Thriller Bark → Marineford","detail":"21,240 Phalanxes + 3,056 Druids","eta":1797758655000,"fields":2.8284271247461903,"p":21240,"d":3056},{"kind":"Reinforce","title":"Lulusia → Marineford","detail":"16,832 Phalanxes + 2,563 Druids","eta":1797758655000,"fields":2.8284271247461903,"p":16832,"d":2563}]},{"start":1797759000000,"end":1797760800000,"title":"Onigashima and Marineford","steps":[{"kind":"Reinforce","title":"Punk Hazard → Onigashima","detail":"4,512 Phalanxes","eta":1797761829000,"fields":2,"p":4512,"d":0},{"kind":"Reinforce","title":"Impel Down → Onigashima","detail":"24,108 Phalanxes + 3,102 Druids","eta":1797761314000,"fields":1,"p":24108,"d":3102},{"kind":"Reinforce","title":"Ohara → Onigashima","detail":"458 Phalanxes · Keep 8,032 Phalanxes for Marineford","eta":1797761527000,"fields":1.4142135623730951,"p":458,"d":0},{"kind":"Reinforce","title":"Ohara → Marineford","detail":"8,032 Phalanxes","eta":1797761950000,"fields":2.23606797749979,"p":8032,"d":0},{"kind":"Reinforce","title":"God Valley → Marineford","detail":"8,947 Phalanxes","eta":1797761950000,"fields":2.23606797749979,"p":8947,"d":0},{"kind":"Reinforce","title":"Alabasta → Marineford","detail":"2,743 Phalanxes + 14,448 Druids · Leave 5,000 Phalanxes","eta":1797761527000,"fields":1.4142135623730951,"p":2743,"d":14448}]},{"start":1797762900000,"end":1797764700000,"title":"Final checks","steps":[{"kind":"Check","title":"Hold Onigashima","detail":"Keep all 39,718 Phalanxes with the hero. Equip the +3 Phalanx weapon. Hiding off."},{"kind":"Check","title":"Count all five villages","detail":"Compare troops in villages with the line-up. Report any gaps."},{"kind":"Check","title":"Check the next waves","detail":"Keep the defence in place. No intercept in this call."}]},{"start":1797767100000,"end":1797768900000,"title":"After impact","steps":[{"kind":"Check","title":"Wait for the all-clear","detail":"Check losses and later waves. Confirm crop at home before returning troops."}]}],"crop":[{"start":1797703200000,"end":1797705000000,"title":"Dawn supplies","steps":[{"kind":"Check","title":"Secure Dawn Island","detail":"Budget 60,504/h until 10:08:03 tomorrow. Line up raids, Wano and nearby help."},{"kind":"Top up","title":"Wano Kingdom → Dawn Island","eta":1797706092000,"fields":7.280109889280519,"detail":"Cover the shortfall. If supply is not confirmed, tell the sender to leave Dawn at the Diet."}]},{"start":1797710400000,"end":1797712200000,"title":"Overnight cover","steps":[{"kind":"Check","title":"Check Dawn Island","detail":"Cover roughly 30,252 every 30 min, less farm income. Check the live rate after recall."}]},{"start":1797718500000,"end":1797720300000,"title":"First granaries","steps":[{"kind":"Check","title":"Shandora → Ohara","eta":1797720600000,"fields":2,"merchants":2,"detail":"Keep 6,037 crop for recall. Fill only the gap · Up to 2 merchants"},{"kind":"Check","title":"Shandora → Punk Hazard","eta":1797720512000,"fields":1.4142135623730951,"merchants":1,"detail":"Keep 2,183 crop for recall. Fill only the gap · Up to 1 merchants"},{"kind":"Check","title":"Shandora → Sabody","eta":1797720635000,"fields":2.23606797749979,"merchants":4,"detail":"Keep 15,860 crop for recall. Fill only the gap · Up to 4 merchants"},{"kind":"Check","title":"Shandora → Water 7","eta":1797720600000,"fields":2,"merchants":4,"detail":"Keep 16,244 crop for recall. Fill only the gap · Up to 4 merchants"},{"kind":"Check","title":"Shandora → Impel Down","eta":1797720450000,"fields":1,"merchants":7,"detail":"Keep 28,084 crop for recall. Fill only the gap · Up to 7 merchants"}]},{"start":1797722100000,"end":1797723900000,"title":"Overnight granaries","steps":[{"kind":"Check","title":"Shandora → Skypiea","eta":1797724650000,"fields":5,"merchants":6,"detail":"Keep 21,703 crop for recall. Fill only the gap · Up to 6 merchants"},{"kind":"Check","title":"Shandora → Thriller Bark","eta":1797724350000,"fields":3,"merchants":6,"detail":"Keep 25,127 crop for recall. Fill only the gap · Up to 6 merchants"},{"kind":"Check","title":"Shandora → Lulusia","eta":1797724050000,"fields":1,"merchants":5,"detail":"Keep 19,745 crop for recall. Fill only the gap · Up to 5 merchants"}]},{"start":1797728400000,"end":1797730200000,"title":"Zou, Egghead and Elbaf","steps":[{"kind":"Check","title":"Shandora → Zou","eta":1797730741000,"fields":3.6055512754639896,"merchants":4,"detail":"Keep 17,031 crop for recall. Fill only the gap · Up to 4 merchants"},{"kind":"Check","title":"Shandora → Egghead","eta":1797730674000,"fields":3.1622776601683795,"merchants":7,"detail":"Keep 27,168 crop for recall. Fill only the gap · Up to 7 merchants"},{"kind":"Check","title":"Shandora → Elbaf","eta":1797731008000,"fields":5.385164807134505,"merchants":9,"detail":"Keep 34,969 crop for recall. Fill only the gap · Up to 9 merchants"}]},{"start":1797732900000,"end":1797734700000,"title":"God Valley and Alabasta","steps":[{"kind":"Check","title":"Shandora → God Valley","eta":1797735174000,"fields":3.1622776601683795,"merchants":5,"detail":"Keep 18,716 crop for recall. Fill only the gap · Up to 5 merchants"},{"kind":"Check","title":"Shandora → Alabasta","eta":1797735035000,"fields":2.23606797749979,"merchants":9,"detail":"Keep 34,455 crop for recall. Fill only the gap · Up to 9 merchants"}]},{"start":1797738300000,"end":1797740100000,"title":"Onigashima crop","steps":[{"kind":"Check","title":"Shandora → Onigashima","eta":1797740312000,"fields":1.4142135623730951,"merchants":16,"detail":"Keep 67,688 crop for recall. Fill only the gap · Up to 16 merchants"}]},{"start":1797744600000,"end":1797746400000,"title":"Diet routes","steps":[{"kind":"Check","title":"Check with the keeper","detail":"Redirect only the released crop. Keep feeding any troops left there."}]},{"start":1797750900000,"end":1797752700000,"title":"Before reinforcements","steps":[{"kind":"Check","title":"Check every home","detail":"Keep covering the origin until its last reinforcement lands."},{"kind":"Check","title":"Fill Marineford and Onigashima","detail":"At impact: 120,174/h at Marineford, 102,970/h at Oni. Check all five holds."}]},{"start":1797754500000,"end":1797757200000,"title":"Check both granaries","steps":[{"kind":"Top up","title":"Shandora → Marineford","eta":1797757535000,"fields":2.23606797749979,"merchants":10,"detail":"If short: up to 42,750 crop · Up to 10 merchants"},{"kind":"Top up","title":"Shandora → Onigashima","eta":1797757412000,"fields":1.4142135623730951,"merchants":9,"detail":"If short: up to 38,475 crop · Up to 9 merchants"}]},{"start":1797759000000,"end":1797760800000,"title":"Check both granaries","steps":[{"kind":"Top up","title":"Shandora → Marineford","eta":1797761135000,"fields":2.23606797749979,"merchants":10,"detail":"If short: up to 42,750 crop · Up to 10 merchants"},{"kind":"Top up","title":"Shandora → Onigashima","eta":1797761012000,"fields":1.4142135623730951,"merchants":9,"detail":"If short: up to 38,475 crop · Up to 9 merchants"}]},{"start":1797762900000,"end":1797764700000,"title":"Check both granaries","steps":[{"kind":"Top up","title":"Shandora → Marineford","eta":1797765035000,"fields":2.23606797749979,"merchants":10,"detail":"If short: up to 42,750 crop · Up to 10 merchants"},{"kind":"Top up","title":"Shandora → Onigashima","eta":1797764912000,"fields":1.4142135623730951,"merchants":8,"detail":"If short: up to 34,200 crop · Up to 8 merchants"}]},{"start":1797767100000,"end":1797768900000,"title":"After impact","steps":[{"kind":"Check","title":"Check survivors and returns","detail":"Use the new net rates. Feed the homes before troops leave the defence."}]}],"food":[{"name":"Dawn Island","source":"Wano Kingdom","trip":1092,"cart":null,"fleet":null,"moving":60504,"through":1797761283000,"budget":900552,"holding":19896},{"name":"Ohara","source":"Shandora","trip":300,"cart":4275,"fleet":20,"moving":6037,"through":1797761950000,"budget":56262,"holding":0},{"name":"Punk Hazard","source":"Shandora","trip":212,"cart":4275,"fleet":20,"moving":2183,"through":1797761829000,"budget":20271,"holding":0},{"name":"Impel Down","source":"Shandora","trip":150,"cart":4275,"fleet":20,"moving":28084,"through":1797761314000,"budget":200598,"holding":0},{"name":"Sabody","source":"Shandora","trip":335,"cart":4275,"fleet":20,"moving":15860,"through":1797759382000,"budget":116668,"holding":0},{"name":"Skypiea","source":"Shandora","trip":750,"cart":4275,"fleet":20,"moving":21703,"through":1797759500000,"budget":160362,"holding":0},{"name":"Water 7","source":"Shandora","trip":300,"cart":4275,"fleet":20,"moving":16244,"through":1797759054000,"budget":118013,"holding":0},{"name":"Thriller Bark","source":"Shandora","trip":450,"cart":4275,"fleet":20,"moving":25127,"through":1797758655000,"budget":179763,"holding":0},{"name":"Lulusia","source":"Shandora","trip":150,"cart":4275,"fleet":20,"moving":19745,"through":1797758655000,"budget":141260,"holding":0},{"name":"Zou","source":"Shandora","trip":541,"cart":4275,"fleet":20,"moving":17031,"through":1797759257000,"budget":111918,"holding":0},{"name":"Egghead","source":"Shandora","trip":474,"cart":4275,"fleet":20,"moving":27168,"through":1797759320000,"budget":179007,"holding":1772},{"name":"Elbaf","source":"Shandora","trip":808,"cart":4275,"fleet":20,"moving":34969,"through":1797759257000,"budget":229795,"holding":29377},{"name":"God Valley","source":"Shandora","trip":474,"cart":4275,"fleet":20,"moving":18716,"through":1797761950000,"budget":107358,"holding":9769},{"name":"Alabasta","source":"Shandora","trip":335,"cart":4275,"fleet":20,"moving":34455,"through":1797761527000,"budget":193590,"holding":2816},{"name":"Onigashima","source":"Shandora","trip":212,"cart":4275,"fleet":20,"moving":67688,"through":1797756423000,"budget":284347,"holding":102970},{"name":"Marineford","source":"Shandora","trip":335,"cart":4275,"fleet":20,"holding":120174}],"roster":[{"name":"Dawn Island","coords":"(-28|31)","ts":18,"p":40608,"d":0,"tt":11525,"production":3154,"parked":39811,"inP":716,"inD":0,"back":120.00416659433121,"distances":[164.43843832875572,164.87874332369225,166.20770138594662,164.77863939236784,165.7739424638263],"recall":1797707700000,"home":1797730966000},{"name":"Ohara","coords":"(-11|194)","ts":0,"p":8490,"d":0,"tt":0,"production":2453,"parked":7692,"inP":787,"inD":0,"back":46.61544808322665,"distances":[5.099019513592785,1,3.6055512754639896,1.4142135623730951,2.23606797749979],"recall":1797728400000,"home":1797754174000},{"name":"Punk Hazard","coords":"(-12|193)","ts":0,"p":4512,"d":0,"tt":0,"production":2329,"parked":3714,"inP":787,"inD":0,"back":45.31004303683677,"distances":[4.47213595499958,2.23606797749979,5,2,3],"recall":1797728400000,"home":1797753502000},{"name":"Impel Down","coords":"(-12|194)","ts":3,"p":24108,"d":3102,"tt":0,"production":2228,"parked":26056,"inP":720,"inD":324,"back":46.238512086787566,"distances":[4.123105625617661,1.4142135623730951,4.47213595499958,1,2],"recall":1797735600000,"home":1797756120000},{"name":"Sabody","coords":"(-15|193)","ts":6,"p":18613,"d":0,"tt":0,"production":2753,"parked":17815,"inP":787,"inD":0,"back":44.271887242357316,"distances":[2.23606797749979,4.47213595499958,7.615773105863909,3.6055512754639896,4.242640687119286],"recall":1797732900000,"home":1797750660000},{"name":"Skypiea","coords":"(-8|194)","ts":9,"p":22703,"d":4986,"tt":0,"production":10972,"parked":26342,"inP":912,"inD":310,"back":47.853944456021594,"distances":[8.06225774829855,3.1622776601683795,2,4.123105625617661,4.47213595499958],"recall":1797732900000,"home":1797750102000},{"name":"Water 7","coords":"(-15|194)","ts":6,"p":19030,"d":0,"tt":0,"production":2786,"parked":18232,"inP":787,"inD":0,"back":45.221676218380054,"distances":[1.4142135623730951,4.123105625617661,7.280109889280519,3.1622776601683795,3.6055512754639896],"recall":1797732900000,"home":1797750882000},{"name":"Thriller Bark","coords":"(-10|194)","ts":6,"p":21240,"d":3056,"tt":0,"production":2225,"parked":23086,"inP":720,"inD":369,"back":47.01063709417264,"distances":[6.0827625302982185,1.4142135623730951,2.8284271247461903,2.23606797749979,2.8284271247461903],"recall":1797732900000,"home":1797751300000},{"name":"Lulusia","coords":"(-14|194)","ts":6,"p":16832,"d":2563,"tt":0,"production":2213,"parked":18272,"inP":721,"inD":293,"back":45.541190146942796,"distances":[2.23606797749979,3.1622776601683795,6.324555320336759,2.23606797749979,2.8284271247461903],"recall":1797732900000,"home":1797750956000},{"name":"Zou","coords":"(-16|196)","ts":11,"p":19766,"d":0,"tt":0,"production":2735,"parked":18968,"inP":717,"inD":0,"back":46.84015371452148,"distances":[1,5.099019513592785,8,4.123105625617661,4],"recall":1797735600000,"home":1797751999000},{"name":"Egghead","coords":"(-16|195)","ts":15,"p":8150,"d":11123,"tt":0,"production":3228,"parked":7905,"inP":703,"inD":10586,"back":45.880278987817846,"distances":[0,5,8.06225774829855,4,4.123105625617661],"recall":1797735600000,"home":1797751013000},{"name":"Elbaf","coords":"(-8|196)","ts":17,"p":15592,"d":0,"tt":11642,"production":3907,"parked":13853,"inP":1561,"inD":0,"back":49.65883607174055,"distances":[8.06225774829855,3.1622776601683795,0,4.123105625617661,4],"recall":1797735600000,"home":1797751152000},{"name":"God Valley","coords":"(-10|195)","ts":17,"p":8947,"d":0,"tt":5998,"production":2227,"parked":8137,"inP":679,"inD":0,"back":47.92702786528703,"distances":[6,1,2.23606797749979,2,2.23606797749979],"recall":1797741300000,"home":1797756650000},{"name":"Alabasta","coords":"(-11|195)","ts":15,"p":7743,"d":14448,"tt":0,"production":2184,"parked":21091,"inP":581,"inD":407,"back":47.53945729601885,"distances":[5,0,3.1622776601683795,1,1.4142135623730951],"recall":1797741300000,"home":1797756927000},{"name":"Onigashima","coords":"(-12|195)","ts":18,"p":39718,"d":127,"tt":15615,"production":3260,"parked":38874,"inP":753,"inD":0,"back":47.16990566028302,"distances":[4,1,4.123105625617661,0,1],"recall":1797741300000,"home":1797756423000}],"priority":"No clearance or crop for Dawn by 19:45 UTC on 19 Dec? Skip both Dawn moves and report 219,254 at Marineford.","margin":"Troops in by 10:19:10 UTC · 67 min before impact","rules":["Confirm an hour of crop in each home before you recall.","Recall: home Rally Point → Troops in other villages → Arianrhod (-29|151) → Withdraw. Take only that home’s listed types.","Choose Reinforcement, never Attack. Check target, units and arrival before confirming. No TTs.","Hero stays with all 39,718 Onigashima Phalanxes. Keep the +3 Phalanx weapon equipped and hiding off.","If units are missing or late, check the game ETA and tell the lead."],"supply":["After recall: short at least 220,785 crop/h before raids or help. Check every 30 min. Leave 15 min between delivery and an empty granary.","Defence + 44,780 TTs eat 444,422/h against 223,637/h production. Add scouts and other troops. Moving crop between villages cannot close the gap.","Marineford → Egghead, Alabasta, Skypiea, Zou, Impel Down, Thriller Bark, Lulusia and Shandora → Arianrhod. Clear changes with the keeper; Shandora’s last load takes 01:54:42.","Shandora (-13|194): 4,275 per merchant, 0 of 20 free at capture. Check returns. Use Wano Kingdom (-26|24) and nearby help for Dawn.","The listed loads are top-ups, not the full supply. Recheck each store before recall. If short on time or carts, use local crop or get help first."],"snapshot":["19 Dec 2026 · Own troops 13:51 UTC · 276,052 Phalanxes + 39,405 Druids = 354,862 defence. One Phalanx counts as 1, one Druid as 2.","Arianrhod (-29|151) · 289,848 parked at 158,343 crop/h with the 50% Diet. The 16 incoming groups (11,931 Phalanxes, 12,289 Druids) are already counted. Last due 19 Dec 20:07:41.","Dawn Island: last group at the Diet by 16:57:04 UTC on 19 Dec. Allow 05:57:46 home, then 07:23:03 to Marineford. Recall the night before.","TS12 x1 · 19 Dec map · Phalanxes 7 fields/h, Druids 16 alone. Mixed groups use 7. No hero speed bonus or direct forwarding. Verify the Rally Point time."],"budgetNote":"Budget from the earliest recall to the latest landing, including TTs. Marineford starts at +139,434/h with 127 Druids already there. Other troops and exports cost extra. No raid or trade income assumed."}</script>
+<script id="brief-data" type="application/json">{"version":3,"id":"eu12-20261220-112613-example-3","server":"TS12","example":true,"hit":1797765973000,"spare":900000,"late":1200000,"targets":[{"name":"Egghead","coords":"(-16|195)","hero":false,"p":5000,"d":0,"stay":"Keep 5,000 Phalanxes","size":5000},{"name":"Alabasta","coords":"(-11|195)","hero":false,"p":5000,"d":0,"stay":"Keep 5,000 Phalanxes","size":5000},{"name":"Elbaf","coords":"(-8|196)","hero":false,"p":10000,"d":0,"stay":"Keep 10,000 Phalanxes","size":10000},{"name":"Onigashima","coords":"(-12|195)","hero":true,"p":68796,"d":3102,"stay":"Keep 39,718 Phalanxes + hero (+3 weapon)","size":75000},{"name":"Marineford","coords":"(-12|196)","hero":false,"p":187256,"d":36303,"stay":"Check 127 Druids already here","size":259862}],"timeline":[{"start":1797703200000,"end":1797705000000,"title":"Crop and routes","steps":[{"kind":"Crop","title":"Dawn Island","detail":"Keep 110,000 crop and secure 61,000/h from raids or nearby help through 10:29 tomorrow. Do not pull without cover."},{"kind":"Setup","title":"Shandora","detail":"Prepare the routes now. Leave the new rows OFF. Keep the existing Diet supply running until cleared.","link":"https://ts12.x1.europe.travian.com/building?id=17&t=3&newdid=96435"}]},{"start":1797707100000,"end":1797708900000,"title":"Dawn Island","steps":[{"kind":"Check","title":"Confirm the call","detail":"Get clearance for Dawn and replacement crop at Arianrhod. Check the 127 Druids in Marineford."},{"kind":"Recall","title":"Dawn Island","travel":21466000,"eta":1797730366000,"link":"https://ts12.x1.europe.travian.com/building?id=16&tt=1&newdid=18228","detail":"Recall all Phalanxes from Arianrhod.","note":"Keep 110,000 crop. Allow 61,000/h."},{"kind":"Routes off","title":"Shandora","detail":"Stop only the route to Arianrhod (-29|151). Let all 20 merchants return.","link":"https://ts12.x1.europe.travian.com/building?id=17&t=3&newdid=96435"}]},{"start":1797711300000,"end":1797713100000,"title":"Farm income","steps":[{"kind":"Crop","title":"Onigashima and Elbaf","detail":"Keep the local NPC reserves first. Send only spare wood, clay and iron to Shandora. Keep crop at home."},{"kind":"Crop","title":"Elbaf","detail":"Keep 75,000 crop and 36,000/h locally. After the send lands, keep 30,000/h. No Shandora route: use raids or local NPC."},{"kind":"Crop","title":"Dawn Island","detail":"Check the live drain and the next delivery. If Dawn stayed at the Diet, keep its feed covered."},{"kind":"Crop","title":"Onigashima","detail":"Keep 140,000 in wood, clay and iron combined for local NPC. Send the rest to Shandora."}]},{"start":1797718500000,"end":1797720300000,"title":"Diet handover","steps":[{"kind":"Check","title":"Arianrhod","detail":"Confirm replacement feed with the keeper through 05:15. Allow 160,000/h initially, or 180,000/h if Dawn stayed. Do not cut supply without cover."},{"kind":"Crop","title":"Shandora","detail":"Fill to 800,000 crop. Check the merchants returning from the Diet."}]},{"start":1797722100000,"end":1797723900000,"title":"First Diet routes off","steps":[{"kind":"Routes off","title":"Skypiea","detail":"Stop only the route to Arianrhod if active. Keep the crop here.","link":"https://ts12.x1.europe.travian.com/building?id=17&t=3&newdid=76987"},{"kind":"Routes off","title":"Thriller Bark","detail":"Stop only the route to Arianrhod if active. Keep the crop here.","link":"https://ts12.x1.europe.travian.com/building?id=17&t=3&newdid=97786"},{"kind":"Routes off","title":"Lulusia","detail":"Stop only the route to Arianrhod if active. Keep the crop here.","link":"https://ts12.x1.europe.travian.com/building?id=17&t=3&newdid=98518"}]},{"start":1797725700000,"end":1797727500000,"title":"Remaining Diet routes off","steps":[{"kind":"Routes off","title":"Egghead","detail":"Stop only the route to Arianrhod if active. Keep the crop here.","link":"https://ts12.x1.europe.travian.com/building?id=17&t=3&newdid=89665"},{"kind":"Routes off","title":"Alabasta","detail":"Stop only the route to Arianrhod if active. Keep the crop here.","link":"https://ts12.x1.europe.travian.com/building?id=17&t=3&newdid=90544"},{"kind":"Routes off","title":"Zou","detail":"Stop only the route to Arianrhod if active. Keep the crop here.","link":"https://ts12.x1.europe.travian.com/building?id=17&t=3&newdid=88637"},{"kind":"Routes off","title":"Impel Down","detail":"Stop only the route to Arianrhod if active. Keep the crop here.","link":"https://ts12.x1.europe.travian.com/building?id=17&t=3&newdid=97085"},{"kind":"Routes off","title":"Marineford","detail":"Pause the old crop routes to all seven relays and the old mixed run to Shandora. Do not stack the new exports on top.","link":"https://ts12.x1.europe.travian.com/building?id=17&t=3&newdid=71066"}]},{"start":1797729300000,"end":1797731100000,"title":"Start Shandora and recall","steps":[{"kind":"Routes on","title":"Shandora","detail":"Enable the prepared home and hold rows. Keep Arianrhod OFF. Do not use Activate all if it includes old routes.","link":"https://ts12.x1.europe.travian.com/building?id=17&t=3&newdid=96435"},{"kind":"Recall","title":"Ohara","travel":23974000,"eta":1797755074000,"link":"https://ts12.x1.europe.travian.com/building?id=16&tt=1&newdid=100227","detail":"Recall all Phalanxes from Arianrhod.","stock":20000,"note":"Have 20,000 crop before recall."},{"kind":"Recall","title":"Punk Hazard","travel":23302000,"eta":1797754402000,"link":"https://ts12.x1.europe.travian.com/building?id=16&tt=1&newdid=100801","detail":"Recall all Phalanxes from Arianrhod.","stock":10000,"note":"Have 10,000 crop before recall."}]},{"start":1797732900000,"end":1797734700000,"title":"Send Dawn and recall five villages","steps":[{"kind":"Routes on","title":"Marineford","detail":"Enable only the two crop routes to Shandora. Check the old merchants are back.","link":"https://ts12.x1.europe.travian.com/building?id=17&t=3&newdid=71066"},{"kind":"Reinforce","title":"Dawn Island","to":"Marineford","detail":"Send 40,608 Phalanxes","note":"","eta":1797761283000,"travel":26583000,"p":40608,"d":0,"link":"https://ts12.x1.europe.travian.com/build.php?newdid=18228&gid=16&tt=2&eventType=2&targetMapId=1793&x=-12&y=196&troop%5Bt1%5D=40608"},{"kind":"Recall","title":"Sabody","travel":15960000,"eta":1797750660000,"link":"https://ts12.x1.europe.travian.com/building?id=16&tt=1&newdid=87003","detail":"Recall all Phalanxes from Arianrhod.","stock":40000,"note":"Have 40,000 crop before recall."},{"kind":"Recall","title":"Skypiea","travel":15402000,"eta":1797750102000,"link":"https://ts12.x1.europe.travian.com/building?id=16&tt=1&newdid=76987","detail":"Recall all Phalanxes and Druids from Arianrhod.","stock":50000,"note":"Have 50,000 crop before recall."},{"kind":"Recall","title":"Water 7","travel":16182000,"eta":1797750882000,"link":"https://ts12.x1.europe.travian.com/building?id=16&tt=1&newdid=85490","detail":"Recall all Phalanxes from Arianrhod.","stock":35000,"note":"Have 35,000 crop before recall."},{"kind":"Recall","title":"Thriller Bark","travel":16600000,"eta":1797751300000,"link":"https://ts12.x1.europe.travian.com/building?id=16&tt=1&newdid=97786","detail":"Recall all Phalanxes and Druids from Arianrhod.","stock":45000,"note":"Have 45,000 crop before recall."},{"kind":"Recall","title":"Lulusia","travel":16256000,"eta":1797750956000,"link":"https://ts12.x1.europe.travian.com/building?id=16&tt=1&newdid=98518","detail":"Recall all Phalanxes and Druids from Arianrhod.","stock":40000,"note":"Have 40,000 crop before recall."}]},{"start":1797735900000,"end":1797737700000,"title":"Four recalls","steps":[{"kind":"Recall","title":"Impel Down","travel":18720000,"eta":1797756420000,"link":"https://ts12.x1.europe.travian.com/building?id=16&tt=1&newdid=97085","detail":"Recall all Phalanxes and Druids from Arianrhod.","stock":85000,"note":"Have 85,000 crop before recall."},{"kind":"Recall","title":"Zou","travel":14599000,"eta":1797752299000,"link":"https://ts12.x1.europe.travian.com/building?id=16&tt=1&newdid=88637","detail":"Recall all Phalanxes from Arianrhod.","stock":60000,"note":"Have 60,000 crop before recall."},{"kind":"Recall","title":"Egghead","travel":13613000,"eta":1797751313000,"link":"https://ts12.x1.europe.travian.com/building?id=16&tt=1&newdid=89665","detail":"Recall all Phalanxes and Druids from Arianrhod.","stock":55000,"note":"Have 55,000 crop before recall."},{"kind":"Recall","title":"Elbaf","travel":13752000,"eta":1797751452000,"link":"https://ts12.x1.europe.travian.com/building?id=16&tt=1&newdid=91548","detail":"Recall all Phalanxes from Arianrhod.","note":"Keep 75,000 crop. Allow 35,000/h."}]},{"start":1797740700000,"end":1797742500000,"title":"Last recalls","steps":[{"kind":"Recall","title":"God Valley","travel":13550000,"eta":1797756050000,"link":"https://ts12.x1.europe.travian.com/building?id=16&tt=1&newdid=98941","detail":"Recall all Phalanxes from Arianrhod.","stock":80000,"note":"Have 80,000 crop before recall."},{"kind":"Recall","title":"Alabasta","travel":13827000,"eta":1797756327000,"link":"https://ts12.x1.europe.travian.com/building?id=16&tt=1&newdid=90544","detail":"Recall all Phalanxes and Druids from Arianrhod.","stock":120000,"note":"Have 120,000 crop before recall."},{"kind":"Recall","title":"Onigashima","travel":13323000,"eta":1797755823000,"link":"https://ts12.x1.europe.travian.com/building?id=16&tt=1&newdid=74127","detail":"Recall all Phalanxes from Arianrhod.","note":"Keep 130,000 crop. Allow 69,000/h."}]},{"start":1797744600000,"end":1797746400000,"title":"Check crop","steps":[{"kind":"Crop","title":"Shandora","detail":"Check that each delivery ran. Top up short homes locally. Keep feeding any troops still at the Diet."}]},{"start":1797750900000,"end":1797752700000,"title":"Keep crop in the capital","steps":[{"kind":"Routes off","title":"Marineford","detail":"Stop both exports to Shandora. No crop out while defending. Build to 200,000 crop before the first troops arrive.","link":"https://ts12.x1.europe.travian.com/building?id=17&t=3&newdid=71066"},{"kind":"Hero","title":"Onigashima","detail":"Keep the hero with all 39,718 Phalanxes. Equip the +3 Phalanx weapon. Hiding off."},{"kind":"Crop","title":"Onigashima","detail":"Keep 130,000 crop before reinforcements. About 32,070/h short at full defence. Below 100,000, NPC back to 150,000."}]},{"start":1797754500000,"end":1797757200000,"title":"Switch supply and reinforce Marineford","steps":[{"kind":"Switch","title":"Shandora","detail":"Check “Keep at switch” in Set up routes. Cover gaps by NPC, then keep only Onigashima and Marineford ON.","link":"https://ts12.x1.europe.travian.com/building?id=17&t=3&newdid=96435"},{"kind":"Check","title":"Check returns","detail":"Confirm each group is home. Choose Reinforcement, not Attack. Check the target and arrival before confirming."},{"kind":"Reinforce","title":"Skypiea","to":"Marineford","detail":"Send 22,703 Phalanxes + 4,986 Druids","note":"","eta":1797759500000,"travel":2300000,"p":22703,"d":4986,"link":"https://ts12.x1.europe.travian.com/build.php?newdid=76987&gid=16&tt=2&eventType=2&targetMapId=1793&x=-12&y=196&troop%5Bt1%5D=22703&troop%5Bt5%5D=4986"},{"kind":"Reinforce","title":"Sabody","to":"Marineford","detail":"Send 18,613 Phalanxes","note":"","eta":1797759382000,"travel":2182000,"p":18613,"d":0,"link":"https://ts12.x1.europe.travian.com/build.php?newdid=87003&gid=16&tt=2&eventType=2&targetMapId=1793&x=-12&y=196&troop%5Bt1%5D=18613"},{"kind":"Reinforce","title":"Egghead","to":"Marineford","detail":"Send 3,150 Phalanxes + 11,123 Druids","note":"Leave 5,000 Phalanxes at home.","eta":1797759320000,"travel":2120000,"p":3150,"d":11123,"link":"https://ts12.x1.europe.travian.com/build.php?newdid=89665&gid=16&tt=2&eventType=2&targetMapId=1793&x=-12&y=196&troop%5Bt1%5D=3150&troop%5Bt5%5D=11123"},{"kind":"Reinforce","title":"Water 7","to":"Marineford","detail":"Send 19,030 Phalanxes","note":"","eta":1797759054000,"travel":1854000,"p":19030,"d":0,"link":"https://ts12.x1.europe.travian.com/build.php?newdid=85490&gid=16&tt=2&eventType=2&targetMapId=1793&x=-12&y=196&troop%5Bt1%5D=19030"},{"kind":"Reinforce","title":"Zou","to":"Marineford","detail":"Send 19,766 Phalanxes","note":"","eta":1797759257000,"travel":2057000,"p":19766,"d":0,"link":"https://ts12.x1.europe.travian.com/build.php?newdid=88637&gid=16&tt=2&eventType=2&targetMapId=1793&x=-12&y=196&troop%5Bt1%5D=19766"},{"kind":"Reinforce","title":"Elbaf","to":"Marineford","detail":"Send 5,592 Phalanxes","note":"Leave 10,000 Phalanxes at home.","eta":1797759257000,"travel":2057000,"p":5592,"d":0,"link":"https://ts12.x1.europe.travian.com/build.php?newdid=91548&gid=16&tt=2&eventType=2&targetMapId=1793&x=-12&y=196&troop%5Bt1%5D=5592"},{"kind":"Reinforce","title":"Thriller Bark","to":"Marineford","detail":"Send 21,240 Phalanxes + 3,056 Druids","note":"","eta":1797758655000,"travel":1455000,"p":21240,"d":3056,"link":"https://ts12.x1.europe.travian.com/build.php?newdid=97786&gid=16&tt=2&eventType=2&targetMapId=1793&x=-12&y=196&troop%5Bt1%5D=21240&troop%5Bt5%5D=3056"},{"kind":"Reinforce","title":"Lulusia","to":"Marineford","detail":"Send 16,832 Phalanxes + 2,563 Druids","note":"","eta":1797758655000,"travel":1455000,"p":16832,"d":2563,"link":"https://ts12.x1.europe.travian.com/build.php?newdid=98518&gid=16&tt=2&eventType=2&targetMapId=1793&x=-12&y=196&troop%5Bt1%5D=16832&troop%5Bt5%5D=2563"}]},{"start":1797759000000,"end":1797760800000,"title":"Onigashima and Marineford","steps":[{"kind":"Reinforce","title":"Punk Hazard","to":"Onigashima","detail":"Send 4,512 Phalanxes","note":"","eta":1797761829000,"travel":1029000,"p":4512,"d":0,"link":"https://ts12.x1.europe.travian.com/build.php?newdid=100801&gid=16&tt=2&eventType=2&targetMapId=2194&x=-12&y=195&troop%5Bt1%5D=4512"},{"kind":"Reinforce","title":"Impel Down","to":"Onigashima","detail":"Send 24,108 Phalanxes + 3,102 Druids","note":"","eta":1797761314000,"travel":514000,"p":24108,"d":3102,"link":"https://ts12.x1.europe.travian.com/build.php?newdid=97085&gid=16&tt=2&eventType=2&targetMapId=2194&x=-12&y=195&troop%5Bt1%5D=24108&troop%5Bt5%5D=3102"},{"kind":"Reinforce","title":"Ohara","to":"Onigashima","detail":"Send 458 Phalanxes","note":"Keep 8,032 Phalanxes for Marineford.","eta":1797761527000,"travel":727000,"p":458,"d":0,"link":"https://ts12.x1.europe.travian.com/build.php?newdid=100227&gid=16&tt=2&eventType=2&targetMapId=2194&x=-12&y=195&troop%5Bt1%5D=458"},{"kind":"Reinforce","title":"Ohara","to":"Marineford","detail":"Send 8,032 Phalanxes","note":"","eta":1797761950000,"travel":1150000,"p":8032,"d":0,"link":"https://ts12.x1.europe.travian.com/build.php?newdid=100227&gid=16&tt=2&eventType=2&targetMapId=1793&x=-12&y=196&troop%5Bt1%5D=8032"},{"kind":"Reinforce","title":"God Valley","to":"Marineford","detail":"Send 8,947 Phalanxes","note":"","eta":1797761950000,"travel":1150000,"p":8947,"d":0,"link":"https://ts12.x1.europe.travian.com/build.php?newdid=98941&gid=16&tt=2&eventType=2&targetMapId=1793&x=-12&y=196&troop%5Bt1%5D=8947"},{"kind":"Reinforce","title":"Alabasta","to":"Marineford","detail":"Send 2,743 Phalanxes + 14,448 Druids","note":"Leave 5,000 Phalanxes at home.","eta":1797761527000,"travel":727000,"p":2743,"d":14448,"link":"https://ts12.x1.europe.travian.com/build.php?newdid=90544&gid=16&tt=2&eventType=2&targetMapId=1793&x=-12&y=196&troop%5Bt1%5D=2743&troop%5Bt5%5D=14448"}]},{"start":1797762000000,"end":1797763800000,"title":"Final checks","steps":[{"kind":"Check","title":"Count all five villages","detail":"Include troops still on the way. Check arrival before impact, the hero at Oni and any later waves."},{"kind":"Crop","title":"Marineford and Onigashima","detail":"Below 100,000 crop? NPC to 200,000 at Marineford or 150,000 at Oni, up to capacity. Ask for help if short."}]},{"start":1797767400000,"end":1797769200000,"title":"After impact","steps":[{"kind":"Check","title":"Wait for the all-clear","detail":"Check losses and later waves. Confirm crop at home before returning troops."},{"kind":"Routes off","title":"Shandora","detail":"On clearance, pause the temporary routes. If holding, arrange more before the last listed departures. Do not let them repeat tomorrow.","link":"https://ts12.x1.europe.travian.com/building?id=17&t=3&newdid=96435"}]}],"setup":{"outbound":[{"from":"Marineford","to":"Shandora","coords":"(-13|194)","minute":15,"amount":67500,"hours":null,"trip":335,"merchants":16},{"from":"Marineford","to":"Shandora","coords":"(-13|194)","minute":45,"amount":67500,"hours":null,"trip":335,"merchants":16}],"homes":[{"from":"Shandora","to":"Egghead","coords":"(-16|195)","minute":2,"amount":29000,"hours":null,"trip":474,"merchants":7,"keep":60000},{"from":"Shandora","to":"Thriller Bark","coords":"(-10|194)","minute":4,"amount":27000,"hours":null,"trip":450,"merchants":7,"keep":50000},{"from":"Shandora","to":"Water 7","coords":"(-15|194)","minute":8,"amount":17000,"hours":null,"trip":300,"merchants":4,"keep":35000},{"from":"Shandora","to":"Punk Hazard","coords":"(-12|193)","minute":12,"amount":3000,"hours":null,"trip":212,"merchants":1,"keep":10000},{"from":"Shandora","to":"Onigashima","coords":"(-12|195)","minute":20,"amount":72000,"hours":null,"trip":212,"merchants":17},{"from":"Shandora","to":"Skypiea","coords":"(-8|194)","minute":30,"amount":23500,"hours":null,"trip":750,"merchants":6,"keep":45000},{"from":"Shandora","to":"Alabasta","coords":"(-11|195)","minute":30,"amount":36000,"hours":null,"trip":335,"merchants":9,"keep":100000},{"from":"Shandora","to":"Sabody","coords":"(-15|193)","minute":30,"amount":17000,"hours":null,"trip":335,"merchants":4,"keep":35000},{"from":"Shandora","to":"Impel Down","coords":"(-12|194)","minute":44,"amount":29500,"hours":null,"trip":150,"merchants":7,"keep":75000},{"from":"Shandora","to":"Zou","coords":"(-16|196)","minute":44,"amount":24000,"hours":null,"trip":541,"merchants":6,"keep":55000},{"from":"Shandora","to":"God Valley","coords":"(-10|195)","minute":50,"amount":20000,"hours":null,"trip":474,"merchants":5,"keep":75000},{"from":"Shandora","to":"Ohara","coords":"(-11|194)","minute":50,"amount":7500,"hours":null,"trip":300,"merchants":2,"keep":20000},{"from":"Shandora","to":"Lulusia","coords":"(-14|194)","minute":56,"amount":21000,"hours":null,"trip":150,"merchants":5,"keep":40000}],"holds":[{"from":"Shandora","to":"Marineford","coords":"(-12|196)","minute":5,"amount":62500,"hours":[10,11,12],"trip":335,"merchants":15},{"from":"Shandora","to":"Marineford","coords":"(-12|196)","minute":35,"amount":62500,"hours":[10,11,12],"trip":335,"merchants":15}],"homePeak":19,"holdPeak":17,"capPeak":16,"minCap":3375,"capIn":125000,"capOut":135000,"homeRate":326500,"holdRate":197000,"oniIn":72000,"capSurplus":4826,"capRetained":4434,"capitalNeed":120174,"oniNeed":104070,"oniGap":32070,"oniBank":140000,"warehouse":240000,"granary":960000,"floor":450000,"refill":800000,"fleet":20,"cart":4275,"hubMarket":"https://ts12.x1.europe.travian.com/building?id=17&t=3&newdid=96435","capMarket":"https://ts12.x1.europe.travian.com/building?id=17&t=3&newdid=71066"},"priority":"No release or crop for Dawn? Skip both Dawn moves and report 219,254 at Marineford.","margin":"Even 20 min late: troops in by 10:39:10 UTC · 47 min spare","snapshot":"19 Dec · 276,052 Phalanxes + 39,405 Druids = 354,862 defence. One Phalanx counts as 1, one Druid as 2."}</script>
 <script>'use strict';
 (() => {
   const SERVER = 'https://ts12.x1.europe.travian.com';
@@ -1319,10 +1340,10 @@ td b{font-weight:600}
   const clock = ms => formatClock(ms).slice(0,5);
   const range = batch => `${clock(batch.start)}\u2013${clock(batch.end)}`;
   const plan = JSON.parse($('brief-data').textContent);
-  const lead = plan.spare, voiceLabel = ` · ${lead/60000} min`;
+  const lead = plan.spare;
   const storageKey = 'defence-brief:'+plan.id;
-  let lane, batches = [], nextRow;
-  let running = false, frame, lastSecond, voice, speaking, previous;
+  let batches = [], nextRow;
+  let running = false, frame, lastSecond, voice, speaking, previous, audio, alerts = false;
   const done = new Set(), announced = new Set();
 
   function add(parent,tag,text,cls) {
@@ -1332,18 +1353,66 @@ td b{font-weight:600}
     parent.append(el);
     return el;
   }
-  function notes(id,lines) {
-    $(id).replaceChildren();
-    for (const line of lines) add($(id),'p',line);
-  }
   function table(id,labels,rows) {
     $(id).replaceChildren();
     const tbl = add($(id),'table'), head = tbl.createTHead().insertRow(), body = tbl.createTBody();
     for (const label of labels) add(head,'th',label).scope = 'col';
     for (const values of rows) {
       const tr = body.insertRow();
-      for (const value of values) add(tr,'td',value);
+      for (const value of values) {
+        const cell = tr.insertCell();
+        if (value instanceof Node) cell.append(value);
+        else cell.textContent = value;
+      }
     }
+  }
+  function renderRoutes() {
+    const r = plan.setup;
+    const digits = n => String(n).padStart(2,'0');
+    function amount(row) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'amount';
+      button.textContent = num(row.amount);
+      button.setAttribute('aria-label',`Copy ${row.amount} crop for ${row.to}`);
+      button.onclick = async () => {
+        const status = $('copy-status');
+        try {
+          await navigator.clipboard.writeText(String(row.amount));
+          status.className = '';
+          status.textContent = `Copied ${num(row.amount)} for ${row.to}.`;
+        } catch (error) {
+          status.className = 'error';
+          status.textContent = `Copy unavailable. Enter ${row.amount} manually.`;
+        }
+      };
+      return button;
+    }
+    function routeTable(id,rows,reserves = false) {
+      const labels = ['Destination','Send at (UTC)','Crop / trip','Merchants','Travel'];
+      if (reserves) labels.push('Keep at switch');
+      table(id,labels,rows.map(row => {
+        const name = document.createElement('div');
+        add(name,'b',row.to);
+        add(name,'small',row.coords);
+        const m = digits(row.minute);
+        const times = row.hours ? row.hours.map(h => `${digits(h)}:${m}`).join(' · ') : `Every hour :${m}`;
+        const values = [name,times,amount(row),row.merchants,durationText(row.trip*1000)];
+        if (reserves) values.push(row.keep ? num(row.keep) : 'Leave on');
+        return values;
+      }));
+    }
+    $('hub-market').href = r.hubMarket;
+    $('cap-market').href = r.capMarket;
+    $('home-plan').textContent = `${num(r.homeRate)} crop/h · ${r.homePeak}/${r.fleet} merchants at peak · ${num(r.cart)} each. Repeat every hour.`;
+    routeTable('home-routes',r.homes,true);
+    routeTable('hold-routes',r.holds);
+    $('hold-plan').textContent = `10:00–12:59 UTC · ${r.holdPeak}/${r.fleet} merchants at peak. Marineford: ${num(r.capIn)}/h against ${num(r.capitalNeed)}/h needed (+${num(r.capSurplus)}/h). Oni keeps its hourly ${num(r.oniIn)}. Cover the remaining ${num(r.oniGap)}/h by NPC.`;
+    $('capital-plan').textContent = `${num(r.capOut)} crop/h, leaving about ${num(r.capRetained)}/h. Repeat hourly. Enable 02:15–02:45, stop 07:15–07:45.`;
+    routeTable('cap-routes',r.outbound);
+    $('cap-check').textContent = `At ${num(r.cart)} each, use ${r.capPeak} merchants. Verify Marineford has at least ${num(r.minCap)} capacity each with ${r.fleet} free. Do not export while defending.`;
+    $('balance').textContent = `Check every 30 min. Below ${num(r.floor)} crop, NPC to ${num(r.refill)}. Farms or help must cover ${num(r.homeRate-r.capOut)}/h while Marineford exports, ${num(r.homeRate)}/h without it, then ${num(r.holdRate)}/h at full defence.`;
+    $('limits').textContent = `Granary ${num(r.granary)} · Warehouse ${num(r.warehouse)} per resource. Keep ${num(r.oniBank)} raw resources at Oni for NPC. Elbaf and Dawn feed locally.`;
   }
   function openBrief() {
     try {
@@ -1366,18 +1435,12 @@ td b{font-weight:600}
     }
     table('holds',['Target','Phalanxes','Druids','Defence','Stay / verify'],plan.targets.map(t =>
       [`${t.name} ${t.coords}`,num(t.p),num(t.d),num(t.size),t.stay]));
-    notes('facts',plan.snapshot);
-    table('roster',['Home','TS','Phalanxes','Druids','TTs','Crop / h','At Diet','To Diet'],plan.roster.map(r =>
-      [`${r.name} ${r.coords}`,r.ts,num(r.p),num(r.d),num(r.tt),num(r.production),num(r.parked),num(r.inP+r.inD)]));
-    table('distances',['Home','Diet',...plan.targets.map(t => t.name)],plan.roster.map(r =>
-      [r.name,r.back.toFixed(2),...r.distances.map(d => d ? d.toFixed(2) : 'Home')]));
-    table('budget',['Village','Pull / h','Cover to','Total to arrival','At hit / h','From','Trip'],plan.food.map(r =>
-      [r.name,r.moving == null ? '-' : num(r.moving),r.through ? formatClock(r.through) : '-',
-        r.budget == null ? '-' : num(r.budget),num(r.holding),r.source,durationText(r.trip*1000)]));
-    $('budget-note').textContent = plan.budgetNote;
-    plan.food.forEach((row,i) => add($('village'),'option',row.name).value = String(i));
+    $('facts').textContent = plan.snapshot;
+    $('notice').textContent = plan.priority;
+    renderRoutes();
+    batches = plan.timeline.map(renderBatch);
     $('report').hidden = false;
-    show('troops');
+    show('schedule');
   }
   function mark(key,checked) {
     if (checked) done.add(key); else done.delete(key);
@@ -1391,10 +1454,10 @@ td b{font-weight:600}
   }
   function renderBatch(batch) {
     const body = $('queue').createTBody();
-    const key = `${lane}:${batch.start}`;
+    const key = String(batch.start);
     const heading = add(body,'tr',null,'slot');
     const cell = add(heading,'th');
-    cell.colSpan = 5;
+    cell.colSpan = 6;
     cell.scope = 'rowgroup';
     const header = add(cell,'div',null,'window');
     add(header,'span',day(batch.start));
@@ -1411,36 +1474,46 @@ td b{font-weight:600}
       box.addEventListener('change',() => mark(id,box.checked));
       add(row,'td',s.kind,'kind');
       const order = add(row,'td',null,'order');
-      add(order,'b',s.title);
-      add(order,'small',s.detail);
+      const title = add(order,'b',s.title);
+      if (s.to) add(title,'span',' → '+s.to);
+      add(order,'div',s.detail);
+      if (s.note) add(order,'small',s.note);
+      let wait,remaining,eta,link;
       if (s.eta) {
-        const journey = add(row,'td',durationText(s.eta-batch.end),'mono journey');
-        add(journey,'small',s.fields.toFixed(2)+' fields');
-        const eta = add(row,'td',formatClock(s.eta),'mono eta');
-        eta.dataset.label = s.kind === 'Recall' ? 'Home by' : 'By';
-        if (formatDay(s.eta) !== formatDay(batch.start)) add(eta,'small',day(s.eta));
+        const waitCell = add(row,'td',null,'wait');
+        waitCell.dataset.label = s.kind === 'Recall' ? 'Recall in' : 'Send in';
+        wait = add(waitCell,'span');
+        remaining = add(waitCell,'small');
+        const arrival = add(row,'td',null,'eta');
+        arrival.dataset.label = s.kind === 'Recall' ? 'Home by' : 'Arrive by';
+        eta = add(arrival,'span');
+        add(arrival,'small',`Trip ${durationText(s.travel)}`);
+        if (formatDay(s.eta) !== formatDay(batch.start)) add(arrival,'small',day(s.eta));
       } else order.colSpan = 3;
-      return {row,id};
+      const prepare = add(row,'td',null,'prepare');
+      if (s.link) {
+        const label = s.kind === 'Reinforce' ? 'Prefill' : s.kind === 'Recall' ? 'Rally point' : 'Routes';
+        link = add(prepare,'a',label,s.to ? 'prefill' : '');
+        link.href = s.link;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.setAttribute('aria-label',`${label}: ${s.title}${s.to ? ' to '+s.to : ''}`);
+        if (s.to) link.title = 'Open a prefilled reinforcement. Check the source, target, units and arrival in game.';
+        link.addEventListener('click',event => {
+          update(Date.now());
+          if (!link.hasAttribute('href')) event.preventDefault();
+        });
+      }
+      return {row,id,wait,remaining,eta,link,order:s};
     });
     return {...batch,steps,key,body,heading,progress,sendMs:batch.start};
   }
   function show(tab) {
-    if (lane === tab) return;
-    stopClock();
-    lane = tab;
-    const positions = lane === 'positions';
-    $('positions').hidden = !positions;
-    $('schedule').hidden = $('progress').hidden = positions;
-    for (const btn of document.querySelectorAll('[data-tab]')) btn.setAttribute('aria-pressed',String(btn.dataset.tab === tab));
-    if (positions) return;
-    const food = lane === 'crop';
-    $('crop-tools').hidden = !food;
-    $('notice').textContent = food ? plan.supply[0] : plan.priority;
-    $('how').textContent = food ? 'Supplies and routes' : 'How to recall and reinforce';
-    $('instructions').open = false;
-    notes('rules',food ? plan.supply.slice(1) : plan.rules);
-    for (const body of [...$('queue').tBodies]) body.remove();
-    batches = plan[lane].map(renderBatch);
+    for (const btn of document.querySelectorAll('[data-tab]')) {
+      const selected = btn.dataset.tab === tab;
+      btn.setAttribute('aria-pressed',String(selected));
+      $(btn.dataset.tab).hidden = !selected;
+    }
     update(Date.now());
   }
 
@@ -1450,14 +1523,46 @@ td b{font-weight:600}
       window.speechSynthesis.cancel();
     }
   }
-  function voiceOff(message = '') {
+  function alertsOff(message = '') {
+    alerts = false;
     voice = null;
     cancelSpeech();
+    if (audio) {
+      audio.close().catch(error => { $('voice-note').textContent = `Cannot stop audio: ${error.message}`; });
+      audio = null;
+    }
     $('voice').setAttribute('aria-pressed','false');
-    $('voice').textContent = 'Voice'+voiceLabel;
+    $('voice').textContent = 'Enable alerts';
     $('voice-note').textContent = message;
   }
+  function chime(count) {
+    if (!audio || audio.state !== 'running') {
+      if (!voice) alertsOff('Sound paused. Enable alerts again.');
+      return;
+    }
+    for (let i=0;i<count;i++) {
+      const tone = audio.createOscillator(), gain = audio.createGain();
+      const at = audio.currentTime+i*.24;
+      tone.frequency.setValueAtTime(i % 2 ? 880 : 660,at);
+      gain.gain.setValueAtTime(0,at);
+      gain.gain.linearRampToValueAtTime(.22,at+.01);
+      gain.gain.exponentialRampToValueAtTime(.001,at+.17);
+      tone.connect(gain);
+      gain.connect(audio.destination);
+      tone.onended = () => { tone.disconnect(); gain.disconnect(); };
+      tone.start(at);
+      tone.stop(at+.18);
+    }
+  }
+  function speechFailed(message) {
+    voice = null;
+    cancelSpeech();
+    if (!audio) { alertsOff(message); return; }
+    $('voice-note').textContent = message+' Using tones.';
+    chime(1);
+  }
   function speak(text,key) {
+    if (!voice) { chime(1); return; }
     try {
       cancelSpeech();
       const utterance = new SpeechSynthesisUtterance(text);
@@ -1466,60 +1571,96 @@ td b{font-weight:600}
       speaking = {utterance,key};
       utterance.onend = () => { if (speaking?.utterance === utterance) speaking = null; };
       utterance.onerror = e => {
-        if (speaking?.utterance === utterance) voiceOff(`Voice stopped: ${e.error}.`);
+        if (speaking?.utterance === utterance) speechFailed(`Voice stopped: ${e.error}.`);
       };
       window.speechSynthesis.speak(utterance);
     } catch (error) {
-      voiceOff(`Cannot play voice: ${error.message}`);
+      speechFailed(`Cannot play voice: ${error.message}`);
+    }
+  }
+  function notify(now,finished,next) {
+    const due = takeDueReminders(batches,finished,announced,previous,now,lead);
+    previous = now;
+    if (!next) { alertsOff(); return; }
+    if (now >= next.end) {
+      const second = now-next.end >= plan.late/2;
+      const key = `late:${next.key}:${second}`;
+      if (!announced.has(key)) {
+        announced.add(key);
+        if (audio?.state === 'running') chime(second ? 3 : 2);
+        else speak(`Late. ${next.title}.`,next.key);
+      }
+    }
+    if (due.length) speak(`${due[0].title} in fifteen minutes.`,due[0].key);
+  }
+  function updateStep(step,complete,past,late,waitText,remaining) {
+    step.row.classList.toggle('done',complete);
+    if (!step.wait) return;
+    const status = complete ? 'Done' : past ? 'Passed' : waitText;
+    if (step.wait.textContent !== status) step.wait.textContent = status;
+    const note = complete ? '' : remaining;
+    if (step.remaining.textContent !== note) step.remaining.textContent = note;
+    const arrival = formatClock(step.order.eta+(late || past ? plan.late : 0));
+    if (step.eta.textContent !== arrival) step.eta.textContent = arrival;
+    const disabled = complete || past;
+    if (disabled === step.link.hasAttribute('href')) {
+      if (disabled) step.link.removeAttribute('href');
+      else step.link.href = step.order.link;
+      step.link.setAttribute('aria-disabled',String(disabled));
     }
   }
   function update(now) {
+    $('now').textContent = formatClock(Math.floor(now/1000)*1000);
+    $('now-label').textContent = running ? 'Device UTC' : 'As of · UTC';
     let next, missed = 0, checked = 0, total = 0;
     const finished = new Set();
     for (const batch of batches) {
+      const past = now >= batch.end+plan.late;
+      const late = !past && now >= batch.end;
+      const open = now >= batch.start && now < batch.end;
+      const waitText = open ? 'Now' : late ? 'Late' : countdownDisplay(batch.start,now,false).text;
+      const remaining = open || late ? `${countdownDisplay(batch.end+(late ? plan.late : 0),now,false).text.slice(3)} left` : '';
       let count = 0;
       for (const step of batch.steps) {
         const complete = done.has(step.id);
-        step.row.classList.toggle('done',complete);
+        updateStep(step,complete,past,late,waitText,remaining);
         if (complete) count++;
       }
       checked += count;
       total += batch.steps.length;
       const left = batch.steps.length-count;
       if (!left) finished.add(batch.key);
-      else if (now >= batch.end) missed += left;
+      else if (past) missed += left;
       else if (!next) next = batch;
-      batch.progress.textContent = left ? `${count}/${batch.steps.length}` : 'Done';
+      batch.progress.textContent = left ? `${late ? 'Late · ' : ''}${count}/${batch.steps.length}` : 'Done';
       batch.body.classList.toggle('complete',!left);
-      batch.body.classList.toggle('past',left > 0 && now >= batch.end);
+      batch.body.classList.toggle('open',left > 0 && open);
+      batch.body.classList.toggle('late',left > 0 && late);
+      batch.body.classList.toggle('past',left > 0 && past);
     }
     if (finished.has(speaking?.key)) cancelSpeech();
     $('progress').textContent = `${checked}/${total} · this device`;
     $('review').textContent = missed ? `${missed} earlier ${missed === 1 ? 'step' : 'steps'} unchecked. Check the game before acting.` : '';
     const impactNext = now < plan.hit && (!next || next.start > plan.hit);
     const open = next && now >= next.start;
-    const when = impactNext ? plan.hit : open ? next.end : next?.start;
+    const late = next && now >= next.end;
+    const when = impactNext ? plan.hit : late ? next.end+plan.late : open ? next.end : next?.start;
     for (const batch of batches) batch.body.classList.toggle('current',!impactNext && batch === next);
     nextRow = impactNext ? null : next?.heading;
     $('next-time').textContent = impactNext ? `${day(plan.hit)} · ${formatClock(plan.hit)} UTC` :
-      next ? `${open ? 'Open' : 'Next'} · ${day(next.start)} · ${range(next)} UTC` : 'Checklist';
+      next ? `${late ? 'Late' : open ? 'Open' : 'Next'} · ${day(next.start)} · ${range(next)} UTC` : 'Checklist';
     $('next').textContent = impactNext ? 'Impact' : next ? next.title :
       checked === total ? 'All steps checked' : 'No upcoming steps';
     $('jump').disabled = !nextRow;
     $('clock-toggle').disabled = !when;
     $('voice').disabled = !next;
-    if (!when) { stopClock(); return; }
+    if (!when) { if (running) stopClock(); return; }
     if (!running) return;
     const countdown = countdownDisplay(when,now,false);
-    $('phase').textContent = impactNext ? 'Impact in' : open ? 'Time left' : 'Opens in';
+    $('phase').textContent = impactNext ? 'Impact in' : late ? 'Grace left' : open ? 'Time left' : 'Opens in';
     $('countdown').textContent = countdown.text;
-    $('countdown').dataset.state = countdown.state;
-    if (voice) {
-      const due = takeDueReminders(batches,finished,announced,previous,now,lead);
-      previous = now;
-      if (due.length) speak(due[0].title+'.',due[0].key);
-      if (!next) voiceOff();
-    }
+    $('countdown').dataset.state = late ? 'late' : countdown.state;
+    if (alerts) notify(now,finished,next);
   }
   function paint() {
     const now = Date.now(), second = Math.floor(now/1000);
@@ -1530,7 +1671,7 @@ td b{font-weight:600}
     if (running) return;
     running = true;
     $('phase').hidden = $('countdown').hidden = false;
-    $('clock-toggle').textContent = 'Stop countdown';
+    $('clock-toggle').textContent = 'Pause clock';
     $('clock-toggle').setAttribute('aria-pressed','true');
     lastSecond = null;
     paint();
@@ -1538,62 +1679,45 @@ td b{font-weight:600}
   function stopClock() {
     running = false;
     if (frame != null) cancelAnimationFrame(frame);
-    voiceOff();
+    alertsOff();
     $('phase').hidden = $('countdown').hidden = true;
-    $('clock-toggle').textContent = 'Start countdown';
+    $('clock-toggle').textContent = 'Start clock';
     $('clock-toggle').setAttribute('aria-pressed','false');
+    $('now-label').textContent = 'As of · UTC';
   }
   $('clock-toggle').onclick = () => running ? stopClock() : startClock();
-  $('voice').onclick = () => {
-    if (voice) { voiceOff(); return; }
+  $('voice').onclick = async () => {
+    if (alerts) { alertsOff(); return; }
     startClock();
     if (!running || $('voice').disabled) return;
-    voice = window.speechSynthesis?.getVoices().find(v => v.localService && /^en(?:-|$)/i.test(v.lang));
-    if (!voice) { voiceOff('No local English voice available. Use the countdown.'); return; }
-    previous = Date.now();
-    update(previous);
+    alerts = true;
     $('voice').setAttribute('aria-pressed','true');
-    $('voice').textContent = 'Voice on'+voiceLabel;
-    $('voice-note').textContent = 'One reminder per window. Keep this tab visible. Switching lists stops reminders.';
-    speak('Voice on.');
+    $('voice').textContent = 'Alerts on';
+    previous = Date.now();
+    try {
+      voice = window.speechSynthesis?.getVoices().find(v => v.localService && /^en(?:-|$)/i.test(v.lang));
+      const Audio = window.AudioContext || window.webkitAudioContext;
+      if (Audio) {
+        const context = new Audio();
+        audio = context;
+        await context.resume();
+        if (audio !== context) return;
+      }
+      if (!voice && audio?.state !== 'running') { alertsOff('No local audio available.'); return; }
+      $('voice-note').textContent = '15 min before each group. Late alerts at 0 and 10 min if unchecked. Keep this tab visible.';
+      speak('Alerts on.');
+      update(Date.now());
+    } catch (error) {
+      alertsOff(`Cannot start alerts: ${error.message}`);
+    }
   };
-  $('jump').onclick = () => nextRow?.scrollIntoView({block:'center'});
+  $('jump').onclick = () => { show('schedule'); nextRow?.scrollIntoView({block:'center'}); };
   for (const btn of document.querySelectorAll('[data-tab]')) btn.onclick = () => show(btn.dataset.tab);
   window.addEventListener('pagehide',stopClock);
   document.addEventListener('visibilitychange',() => {
     if (document.hidden) cancelSpeech();
-    else if (lane !== 'positions') update(Date.now());
+    else update(Date.now());
   });
-
-  $('crop-form').oninput = () => { $('crop-result').textContent = ''; };
-  $('crop-form').onsubmit = event => {
-    event.preventDefault();
-    const row = plan.food[$('village').selectedIndex];
-    const stock = $('stock').valueAsNumber, drain = -$('net').valueAsNumber;
-    const result = $('crop-result');
-    result.className = '';
-    if (drain <= 0) { result.textContent = 'No deficit at this rate. Recheck after the next movement.'; return; }
-    const left = Math.floor(stock*3600/drain);
-    const start = `Empty in ${durationText(left*1000)}. ${row.source} takes ${durationText(row.trip*1000)}. `;
-    if (left <= row.trip) {
-      result.className = 'bad';
-      result.textContent = start+'Too late for this route. Get local crop now.';
-      return;
-    }
-    if ((left-row.trip)*1000 < plan.spare) {
-      result.className = 'gold';
-      result.textContent = start+'Less than 15 min to spare. Use local crop or a faster source.';
-      return;
-    }
-    const amount = Math.max(0,Math.ceil((drain*(3600+row.trip)-stock*3600)/3600));
-    const merchants = row.cart && Math.ceil(amount/row.cart);
-    const carts = merchants ? ` (${num(merchants)} merchants)` : '';
-    const capacity = merchants > row.fleet ?
-      `One load carries at most ${num(row.fleet*row.cart)}. Arrange a second source.` : 'Check space and free merchants.';
-    result.textContent = start+(amount ?
-      `For one hour left on arrival: ${num(amount)} crop${carts}. ${capacity}` :
-      'At least one hour covered on arrival.');
-  };
   try { openBrief(); }
   catch (error) { $('error').textContent = `Cannot open brief: ${error.message}`; }
 })();

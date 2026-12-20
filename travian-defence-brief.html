@@ -37,13 +37,21 @@ input[type=checkbox]{accent-color:var(--green);width:18px;height:18px;margin:0}
 #device{text-align:right}
 #now{font:600 27px/1.2 var(--mono);color:var(--green)}
 #device small{margin:0}
-#margin{color:var(--green)}
-#totals{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-block:1px solid var(--line);margin:20px 0 14px;padding:14px 0}
+#margin{color:var(--gold);font-size:14px}
+#totals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 0;border-block:1px solid var(--line);margin:18px 0 12px;padding:14px 0}
 #totals div{padding:0 15px;border-left:1px solid var(--line);min-width:0}
-#totals div:first-child{padding-left:0;border:0}
+#totals div:nth-child(4n+1){padding-left:0;border:0}
 #totals span{display:block;color:var(--dim);font-size:13px;overflow-wrap:anywhere}
 #totals b{font-size:22px;font-weight:600;letter-spacing:-.4px}
 #totals em{margin-left:6px;color:var(--green);font-style:normal;font-size:12px}
+#totals .exact small,#queue .exact .range,#queue .exact .kind,#queue .exact .eta{color:var(--gold)}
+#totals .support b{color:var(--green)}
+#summary,#reserve{margin:9px 0;font-size:14px}
+#cuts{color:var(--gold);font-size:14px;margin-top:10px}
+#cuts b{font-family:var(--mono)}
+#queue .exact .order{font-size:17px}
+#queue .exact .order b{font-size:20px}
+#queue .exact a+a{margin-top:5px}
 nav{display:flex;gap:22px}
 nav button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;padding:9px 1px;color:var(--dim);font-size:14px}
 nav button[aria-pressed=true]{color:var(--text)}
@@ -116,7 +124,7 @@ td b{font-weight:600}
 #copy-status.error{color:var(--bad)}
 @media(max-width:880px){
   main{padding:20px 15px 48px}
-  #totals{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0 10px}
+  #totals{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 10px}
   #totals div{border:0;padding:0}
   #totals span{font-size:12px}
   #totals b{font-size:19px}
@@ -143,6 +151,9 @@ td b{font-weight:600}
   #queue .kind,#queue .wait,#queue .eta,#queue .prepare{width:auto}
   #queue .kind{grid-column:2;grid-row:1}
   #queue .prepare{grid-column:3;grid-row:1}
+  #queue .exact .prepare{grid-column:3;display:flex;gap:6px;justify-content:flex-end}
+  #queue .exact .prepare a{width:auto;margin:0}
+  #queue .exact .kind{grid-column:2;justify-self:start}
   #queue .prepare:empty{display:none}
   #queue .order{grid-column:2/-1;grid-row:2}
   #queue .wait{grid-column:2;grid-row:3;text-align:left}
@@ -183,8 +194,8 @@ td b{font-weight:600}
   <p id="error" class="error" role="alert"></p>
   <section id="report" hidden>
     <header class="bar">
-      <div id="identity"><h1>Defence</h1><span id="server" class="muted"></span><span id="example" class="gold">Example</span></div>
-      <div id="impact">Impact &nbsp;<span id="date"></span> <b id="hit"></b> UTC<small id="margin"></small></div>
+      <div id="identity"><h1>Defence</h1><span id="server" class="muted"></span><button id="share" hidden>Copy team link</button></div>
+      <div id="impact">First hit &nbsp;<span id="date"></span> <b id="hit"></b> ST<small id="margin"></small></div>
       <div id="device"><small id="now-label">Device UTC</small><span id="now" role="timer" aria-live="off"></span></div>
     </header>
     <div id="totals" aria-label="Defence by target, in crop per hour"></div>
@@ -207,15 +218,17 @@ td b{font-weight:600}
     <p id="voice-note" class="muted" role="status"></p>
     <p id="review"></p>
     <section id="schedule">
-      <p id="timing"></p>
+      <p id="summary"></p>
+      <p id="cuts"></p>
+      <p id="timing" class="muted"></p>
       <table id="queue">
-        <thead><tr><th>Done</th><th>Action</th><th>Order</th><th class="wait">Send in</th><th class="eta">Arrive by<br>UTC</th><th class="prepare">Open</th></tr></thead>
+        <thead><tr><th>Done</th><th>Action</th><th>Order</th><th class="wait">Send in</th><th class="eta">Arrival ST</th><th class="prepare">Open</th></tr></thead>
       </table>
     </section>
     <section id="routes" hidden>
       <h2 id="route-count"></h2>
       <p>One route per destination. Use <b>Send at</b> (UTC). Tap an amount to copy.</p>
-      <p class="muted">Leave OFF until the switch on 20 Dec, 00:15&ndash;00:45 UTC.</p>
+      <p id="reserve"></p>
       <p id="copy-status" role="status"></p>
       <div class="bar"><h2>Marineford &rarr; Shandora</h2><a id="cap-market" target="_blank" rel="noopener noreferrer">Marineford routes</a></div>
       <p id="cap-switch"></p>
@@ -227,14 +240,14 @@ td b{font-weight:600}
       <p id="home-plan" class="muted"></p>
     </section>
     <section id="positions" hidden>
-      <h2>At impact</h2>
+      <h2>20 Dec &middot; server time</h2>
       <div class="scroll" id="holds"></div>
       <p id="facts" class="muted"></p>
     </section>
     <p id="storage" class="error" role="status"></p>
   </section>
 </main>
-<script id="brief-data" type="application/json">{"version":3,"id":"eu12-20261220-112613-example-3","server":"TS12","example":true,"hit":1797765973000,"spare":900000,"late":1200000,"targets":[{"name":"Egghead","coords":"(-16|195)","hero":false,"p":5000,"d":0,"stay":"Keep 5,000 Phalanxes","size":5000},{"name":"Alabasta","coords":"(-11|195)","hero":false,"p":5000,"d":0,"stay":"Keep 5,000 Phalanxes","size":5000},{"name":"Elbaf","coords":"(-8|196)","hero":false,"p":10000,"d":0,"stay":"Keep 10,000 Phalanxes","size":10000},{"name":"Onigashima","coords":"(-12|195)","hero":true,"p":68796,"d":3102,"stay":"Keep 39,718 Phalanxes + hero (+3 weapon)","size":75000},{"name":"Marineford","coords":"(-12|196)","hero":false,"p":187256,"d":36303,"stay":"Check 127 Druids already here","size":259862}],"timeline":[{"start":1797703200000,"end":1797705000000,"title":"Route setup","steps":[{"kind":"Setup","title":"Shandora","detail":"Update the six old amounts and add the five missing routes. Leave OFF.","link":"https://ts12.x1.europe.travian.com/building?id=17&t=3&newdid=96435"}],"firstIndex":1},{"start":1797707100000,"end":1797708900000,"title":"Dawn Island","steps":[{"kind":"Recall","title":"Dawn Island","travel":21466000,"eta":1797728266000,"detail":"All troops recalled from Arianrhod."},{"kind":"Diet off","title":"Shandora","detail":"Route to 06‖ Arianrhod disabled."}],"completedAt":1797706800000,"firstIndex":1},{"start":1797718500000,"end":1797720300000,"title":"Diet handover","steps":[{"kind":"Check","title":"Arianrhod","detail":"Arrange replacement feed through 05:15 before stopping routes."}]},{"start":1797722100000,"end":1797723900000,"title":"First Diet routes off","steps":[{"kind":"Routes off","title":"Skypiea","detail":"Stop all trade routes.","link":"https://ts12.x1.europe.travian.com/building?id=17&t=3&newdid=76987"},{"kind":"Routes off","title":"Thriller Bark","detail":"Stop all trade routes.","link":"https://ts12.x1.europe.travian.com/building?id=17&t=3&newdid=97786"},{"kind":"Routes off","title":"Lulusia","detail":"Stop all trade routes.","link":"https://ts12.x1.europe.travian.com/building?id=17&t=3&newdid=98518"}]},{"start":1797725700000,"end":1797727500000,"title":"Switch trade routes","steps":[{"kind":"Routes off","title":"Egghead","detail":"Stop all trade routes.","link":"https://ts12.x1.europe.travian.com/building?id=17&t=3&newdid=89665"},{"kind":"Routes off","title":"Alabasta","detail":"Stop all trade routes.","link":"https://ts12.x1.europe.travian.com/building?id=17&t=3&newdid=90544"},{"kind":"Routes off","title":"Zou","detail":"Stop all trade routes.","link":"https://ts12.x1.europe.travian.com/building?id=17&t=3&newdid=88637"},{"kind":"Routes off","title":"Impel Down","detail":"Stop all trade routes.","link":"https://ts12.x1.europe.travian.com/building?id=17&t=3&newdid=97085"},{"kind":"Routes on","title":"Marineford","detail":"Disable all routes. Enable only Shandora.","link":"https://ts12.x1.europe.travian.com/building?id=17&t=3&newdid=71066"},{"kind":"Routes on","title":"Shandora","detail":"Enable all trade routes.","link":"https://ts12.x1.europe.travian.com/building?id=17&t=3&newdid=96435"}]},{"start":1797729300000,"end":1797731100000,"title":"First recalls","steps":[{"kind":"Recall","title":"Ohara","travel":23974000,"eta":1797755074000,"link":"https://ts12.x1.europe.travian.com/building?id=16&tt=1&filter=4&newdid=100227","detail":"Recall all Phalanxes from Arianrhod."},{"kind":"Recall","title":"Punk Hazard","travel":23302000,"eta":1797754402000,"link":"https://ts12.x1.europe.travian.com/building?id=16&tt=1&filter=4&newdid=100801","detail":"Recall all Phalanxes from Arianrhod."},{"kind":"NPC","title":"All anvils","detail":"NPC all resources into crop at recall."}],"firstIndex":1},{"start":1797732900000,"end":1797734700000,"title":"Send Dawn and recall five villages","steps":[{"kind":"Reinforce","title":"Dawn Island","to":"Marineford","detail":"Send 40,608 Phalanxes","note":"","eta":1797761283000,"travel":26583000,"p":40608,"d":0,"link":"https://ts12.x1.europe.travian.com/build.php?newdid=18228&gid=16&tt=2&eventType=2&targetMapId=1793&x=-12&y=196&troop%5Bt1%5D=40608"},{"kind":"Recall","title":"Sabody","travel":15960000,"eta":1797750660000,"link":"https://ts12.x1.europe.travian.com/building?id=16&tt=1&filter=4&newdid=87003","detail":"Recall all Phalanxes from Arianrhod."},{"kind":"Recall","title":"Skypiea","travel":15402000,"eta":1797750102000,"link":"https://ts12.x1.europe.travian.com/building?id=16&tt=1&filter=4&newdid=76987","detail":"Recall all Phalanxes and Druids from Arianrhod."},{"kind":"Recall","title":"Water 7","travel":16182000,"eta":1797750882000,"link":"https://ts12.x1.europe.travian.com/building?id=16&tt=1&filter=4&newdid=85490","detail":"Recall all Phalanxes from Arianrhod."},{"kind":"Recall","title":"Thriller Bark","travel":16600000,"eta":1797751300000,"link":"https://ts12.x1.europe.travian.com/building?id=16&tt=1&filter=4&newdid=97786","detail":"Recall all Phalanxes and Druids from Arianrhod."},{"kind":"Recall","title":"Lulusia","travel":16256000,"eta":1797750956000,"link":"https://ts12.x1.europe.travian.com/building?id=16&tt=1&filter=4&newdid=98518","detail":"Recall all Phalanxes and Druids from Arianrhod."}],"firstIndex":1},{"start":1797735900000,"end":1797737700000,"title":"Four recalls","steps":[{"kind":"Recall","title":"Impel Down","travel":18720000,"eta":1797756420000,"link":"https://ts12.x1.europe.travian.com/building?id=16&tt=1&filter=4&newdid=97085","detail":"Recall all Phalanxes and Druids from Arianrhod."},{"kind":"Recall","title":"Zou","travel":14599000,"eta":1797752299000,"link":"https://ts12.x1.europe.travian.com/building?id=16&tt=1&filter=4&newdid=88637","detail":"Recall all Phalanxes from Arianrhod."},{"kind":"Recall","title":"Egghead","travel":13613000,"eta":1797751313000,"link":"https://ts12.x1.europe.travian.com/building?id=16&tt=1&filter=4&newdid=89665","detail":"Recall all Phalanxes and Druids from Arianrhod."},{"kind":"Recall","title":"Elbaf","travel":13752000,"eta":1797751452000,"link":"https://ts12.x1.europe.travian.com/building?id=16&tt=1&filter=4&newdid=91548","detail":"Recall all Phalanxes from Arianrhod."}]},{"start":1797740700000,"end":1797742500000,"title":"Last recalls","steps":[{"kind":"Recall","title":"God Valley","travel":13550000,"eta":1797756050000,"link":"https://ts12.x1.europe.travian.com/building?id=16&tt=1&filter=4&newdid=98941","detail":"Recall all Phalanxes from Arianrhod."},{"kind":"Recall","title":"Alabasta","travel":13827000,"eta":1797756327000,"link":"https://ts12.x1.europe.travian.com/building?id=16&tt=1&filter=4&newdid=90544","detail":"Recall all Phalanxes and Druids from Arianrhod."},{"kind":"Recall","title":"Onigashima","travel":13323000,"eta":1797755823000,"link":"https://ts12.x1.europe.travian.com/building?id=16&tt=1&filter=4&newdid=74127","detail":"Recall all Phalanxes from Arianrhod."}]},{"start":1797744600000,"end":1797746400000,"title":"Check crop","steps":[{"kind":"Crop","title":"Shandora","detail":"Check deliveries. NPC any shortfalls."}]},{"start":1797750900000,"end":1797752700000,"title":"Keep crop in the capital","steps":[{"kind":"Routes off","title":"Marineford","detail":"Stop all trade routes.","link":"https://ts12.x1.europe.travian.com/building?id=17&t=3&newdid=71066"},{"kind":"Hero","title":"Onigashima","detail":"Hero with all 39,718 Phalanxes. +3 weapon. Hiding OFF."}]},{"start":1797754500000,"end":1797757200000,"title":"Reinforce Marineford","steps":[{"kind":"Crop","title":"Marineford","detail":"Fill the granary. Use NPC as needed."},{"kind":"Check","title":"Check returns","detail":"Reinforcement only. Check target and arrival."},{"kind":"Reinforce","title":"Skypiea","to":"Marineford","detail":"Send 22,703 Phalanxes + 4,986 Druids","note":"","eta":1797759500000,"travel":2300000,"p":22703,"d":4986,"link":"https://ts12.x1.europe.travian.com/build.php?newdid=76987&gid=16&tt=2&eventType=2&targetMapId=1793&x=-12&y=196&troop%5Bt1%5D=22703&troop%5Bt5%5D=4986"},{"kind":"Reinforce","title":"Sabody","to":"Marineford","detail":"Send 18,613 Phalanxes","note":"","eta":1797759382000,"travel":2182000,"p":18613,"d":0,"link":"https://ts12.x1.europe.travian.com/build.php?newdid=87003&gid=16&tt=2&eventType=2&targetMapId=1793&x=-12&y=196&troop%5Bt1%5D=18613"},{"kind":"Reinforce","title":"Egghead","to":"Marineford","detail":"Send 3,150 Phalanxes + 11,123 Druids","note":"Leave 5,000 Phalanxes at home.","eta":1797759320000,"travel":2120000,"p":3150,"d":11123,"link":"https://ts12.x1.europe.travian.com/build.php?newdid=89665&gid=16&tt=2&eventType=2&targetMapId=1793&x=-12&y=196&troop%5Bt1%5D=3150&troop%5Bt5%5D=11123"},{"kind":"Reinforce","title":"Water 7","to":"Marineford","detail":"Send 19,030 Phalanxes","note":"","eta":1797759054000,"travel":1854000,"p":19030,"d":0,"link":"https://ts12.x1.europe.travian.com/build.php?newdid=85490&gid=16&tt=2&eventType=2&targetMapId=1793&x=-12&y=196&troop%5Bt1%5D=19030"},{"kind":"Reinforce","title":"Zou","to":"Marineford","detail":"Send 19,766 Phalanxes","note":"","eta":1797759257000,"travel":2057000,"p":19766,"d":0,"link":"https://ts12.x1.europe.travian.com/build.php?newdid=88637&gid=16&tt=2&eventType=2&targetMapId=1793&x=-12&y=196&troop%5Bt1%5D=19766"},{"kind":"Reinforce","title":"Elbaf","to":"Marineford","detail":"Send 5,592 Phalanxes","note":"Leave 10,000 Phalanxes at home.","eta":1797759257000,"travel":2057000,"p":5592,"d":0,"link":"https://ts12.x1.europe.travian.com/build.php?newdid=91548&gid=16&tt=2&eventType=2&targetMapId=1793&x=-12&y=196&troop%5Bt1%5D=5592"},{"kind":"Reinforce","title":"Thriller Bark","to":"Marineford","detail":"Send 21,240 Phalanxes + 3,056 Druids","note":"","eta":1797758655000,"travel":1455000,"p":21240,"d":3056,"link":"https://ts12.x1.europe.travian.com/build.php?newdid=97786&gid=16&tt=2&eventType=2&targetMapId=1793&x=-12&y=196&troop%5Bt1%5D=21240&troop%5Bt5%5D=3056"},{"kind":"Reinforce","title":"Lulusia","to":"Marineford","detail":"Send 16,832 Phalanxes + 2,563 Druids","note":"","eta":1797758655000,"travel":1455000,"p":16832,"d":2563,"link":"https://ts12.x1.europe.travian.com/build.php?newdid=98518&gid=16&tt=2&eventType=2&targetMapId=1793&x=-12&y=196&troop%5Bt1%5D=16832&troop%5Bt5%5D=2563"}]},{"start":1797759000000,"end":1797760800000,"title":"Onigashima and Marineford","steps":[{"kind":"Reinforce","title":"Punk Hazard","to":"Onigashima","detail":"Send 4,512 Phalanxes","note":"","eta":1797761829000,"travel":1029000,"p":4512,"d":0,"link":"https://ts12.x1.europe.travian.com/build.php?newdid=100801&gid=16&tt=2&eventType=2&targetMapId=2194&x=-12&y=195&troop%5Bt1%5D=4512"},{"kind":"Reinforce","title":"Impel Down","to":"Onigashima","detail":"Send 24,108 Phalanxes + 3,102 Druids","note":"","eta":1797761314000,"travel":514000,"p":24108,"d":3102,"link":"https://ts12.x1.europe.travian.com/build.php?newdid=97085&gid=16&tt=2&eventType=2&targetMapId=2194&x=-12&y=195&troop%5Bt1%5D=24108&troop%5Bt5%5D=3102"},{"kind":"Reinforce","title":"Ohara","to":"Onigashima","detail":"Send 458 Phalanxes","note":"Keep 8,032 Phalanxes for Marineford.","eta":1797761527000,"travel":727000,"p":458,"d":0,"link":"https://ts12.x1.europe.travian.com/build.php?newdid=100227&gid=16&tt=2&eventType=2&targetMapId=2194&x=-12&y=195&troop%5Bt1%5D=458"},{"kind":"Reinforce","title":"Ohara","to":"Marineford","detail":"Send 8,032 Phalanxes","note":"","eta":1797761950000,"travel":1150000,"p":8032,"d":0,"link":"https://ts12.x1.europe.travian.com/build.php?newdid=100227&gid=16&tt=2&eventType=2&targetMapId=1793&x=-12&y=196&troop%5Bt1%5D=8032"},{"kind":"Reinforce","title":"God Valley","to":"Marineford","detail":"Send 8,947 Phalanxes","note":"","eta":1797761950000,"travel":1150000,"p":8947,"d":0,"link":"https://ts12.x1.europe.travian.com/build.php?newdid=98941&gid=16&tt=2&eventType=2&targetMapId=1793&x=-12&y=196&troop%5Bt1%5D=8947"},{"kind":"Reinforce","title":"Alabasta","to":"Marineford","detail":"Send 2,743 Phalanxes + 14,448 Druids","note":"Leave 5,000 Phalanxes at home.","eta":1797761527000,"travel":727000,"p":2743,"d":14448,"link":"https://ts12.x1.europe.travian.com/build.php?newdid=90544&gid=16&tt=2&eventType=2&targetMapId=1793&x=-12&y=196&troop%5Bt1%5D=2743&troop%5Bt5%5D=14448"}]},{"start":1797762000000,"end":1797763800000,"title":"Final checks","steps":[{"kind":"Check","title":"Check all five villages","detail":"Count incoming troops. Check hero and later waves."},{"kind":"Crop","title":"Marineford","detail":"Below 100,000 crop? NPC to 200,000."}]},{"start":1797767400000,"end":1797769200000,"title":"After impact","steps":[{"kind":"Check","title":"Wait for the all-clear","detail":"Check losses and later waves."},{"kind":"Routes off","title":"Shandora","detail":"Stop all trade routes.","link":"https://ts12.x1.europe.travian.com/building?id=17&t=3&newdid=96435"}]}],"setup":{"outbound":{"from":"Marineford","to":"Shandora","minute":55,"amount":67500,"trips":2,"trip":335,"merchants":16},"homes":[{"from":"Shandora","to":"Alabasta","minute":0,"amount":20700,"trips":1,"trip":335,"merchants":5},{"from":"Shandora","to":"Impel Down","minute":0,"amount":16900,"trips":1,"trip":150,"merchants":4},{"from":"Shandora","to":"Egghead","minute":0,"amount":16300,"trips":1,"trip":474,"merchants":4},{"from":"Shandora","to":"Thriller Bark","minute":30,"amount":15400,"trips":1,"trip":450,"merchants":4},{"from":"Shandora","to":"Zou","minute":30,"amount":13700,"trips":1,"trip":541,"merchants":4},{"from":"Shandora","to":"Skypiea","minute":30,"amount":13000,"trips":1,"trip":750,"merchants":4},{"from":"Shandora","to":"Lulusia","minute":30,"amount":11800,"trips":1,"trip":150,"merchants":3},{"from":"Shandora","to":"Water 7","minute":0,"amount":9700,"trips":1,"trip":300,"merchants":3},{"from":"Shandora","to":"Sabody","minute":30,"amount":9500,"trips":1,"trip":335,"merchants":3},{"from":"Shandora","to":"Ohara","minute":0,"amount":3600,"trips":1,"trip":300,"merchants":1},{"from":"Shandora","to":"Punk Hazard","minute":0,"amount":1300,"trips":1,"trip":212,"merchants":1}],"homePeak":18,"coverage":60,"capOut":135000,"homeRate":131900,"capRetained":4434,"capNet":139434,"floor":450000,"fleet":20,"cart":4275,"hubMarket":"https://ts12.x1.europe.travian.com/building?id=17&t=3&newdid=96435","capMarket":"https://ts12.x1.europe.travian.com/building?id=17&t=3&newdid=71066"},"margin":"Even 20 min late: troops in by 10:39:10 UTC · 47 min spare","snapshot":"19 Dec · 276,052 Phalanxes + 39,405 Druids = 354,862 defence. One Phalanx counts as 1, one Druid as 2."}</script>
+<script id="brief-data" type="application/json">{"sealed":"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","iv":"kSkFKIrMStzg1ah/"}</script>
 <script>'use strict';
 (() => {
   const SERVER = 'https://ts12.x1.europe.travian.com';
@@ -1334,13 +1347,40 @@ td b{font-weight:600}
   const num = n => n.toLocaleString('en-US');
   const day = ms => formatDay(ms).slice(0,6);
   const clock = ms => formatClock(ms).slice(0,5);
-  const range = batch => `${clock(batch.start)}\u2013${clock(batch.end)}`;
-  const plan = JSON.parse($('brief-data').textContent);
-  const lead = plan.spare;
-  const storageKey = 'defence-brief:'+plan.id;
+  const range = batch => batch.exact ? formatClock(batch.start)+' exact' : `${clock(batch.start)}\u2013${clock(batch.end)}`;
+  let plan,lead,storageKey;
   let batches = [], nextRow;
   let running = false, frame, lastSecond, voice, speaking, previous, audio, alerts = false;
   const done = new Set(), announced = new Set();
+
+  async function readBrief() {
+    const data = JSON.parse($('brief-data').textContent);
+    if (!data.sealed) return data;
+    const token = location.hash ? location.hash.slice(1) : history.state?.team;
+    // Consume the link fragment before the analytics module loads.
+    if (location.hash) history.replaceState(null,'',location.pathname);
+    if (!/^[a-f0-9]{64}$/.test(token || '')) throw new Error('Open the full team link.');
+    if (!crypto.subtle) throw new Error('Open the HTTPS team link in a current browser.');
+    const decode = value => Uint8Array.from(atob(value),ch => ch.charCodeAt(0));
+    const key = await crypto.subtle.importKey('raw',Uint8Array.from(token.match(/../g),s=>parseInt(s,16)),'AES-GCM',false,['decrypt']);
+    let bytes;
+    try {
+      bytes = await crypto.subtle.decrypt({name:'AES-GCM',iv:decode(data.iv)},key,decode(data.sealed));
+    } catch (error) {
+      throw new Error('This link does not match the current orders. Use the latest team link.');
+    }
+    history.replaceState({team:token},'',location.pathname);
+    $('share').hidden = false;
+    $('share').onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(location.origin+location.pathname+'#'+token);
+        $('share').textContent = 'Link copied';
+      } catch (error) {
+        $('error').textContent = 'Copy failed. Forward the original team link.';
+      }
+    };
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }
 
   function add(parent,tag,text,cls) {
     const el = document.createElement(tag);
@@ -1394,7 +1434,8 @@ td b{font-weight:600}
     $('hub-market').href = r.hubMarket;
     $('cap-market').href = r.capMarket;
     $('route-count').textContent = `${r.homes.length+1} hourly routes · crop only`;
-    $('timing').textContent = `Shandora · Check every 30 min. Below ${num(r.floor)}, use NPC.`;
+    $('timing').textContent = `ST = UTC · 19 Dec roster. Check live counts and ETAs. Check crop every 30 min. Shandora below ${num(r.floor)}: NPC.`;
+    $('reserve').textContent = plan.dietNote;
     const switches = plan.timeline.flatMap(b => b.steps).filter(s => s.kind === 'Routes on');
     $('cap-switch').textContent = switches.find(s => s.link === r.capMarket).detail;
     $('hub-switch').textContent = switches.find(s => s.link === r.hubMarket).detail;
@@ -1406,9 +1447,12 @@ td b{font-weight:600}
       for (const row of rows) routeRow(group,row);
     }
     $('capital-plan').textContent = `${num(r.capOut)} of ${num(r.capNet)} crop/h · Keep ${num(r.capRetained)}/h. Stop 07:15–07:45 before defence.`;
-    $('home-plan').textContent = `About ${r.coverage}% of each village’s crop deficit · ${num(r.homeRate)}/h · ${r.homePeak}/${r.fleet} merchants. NPC the rest.`;
+    $('home-plan').textContent = `Existing preset · ${num(r.homeRate)}/h · ${r.homePeak}/${r.fleet} merchants. Check live crop after partial recalls.`;
   }
-  function openBrief() {
+  async function openBrief() {
+    plan = await readBrief();
+    lead = plan.spare;
+    storageKey = 'defence-brief:'+plan.id;
     try {
       const saved = JSON.parse(localStorage.getItem(storageKey) || '[]');
       if (!Array.isArray(saved)) throw new Error('Invalid saved checklist.');
@@ -1417,18 +1461,23 @@ td b{font-weight:600}
       $('storage').textContent = `Cannot restore checks: ${error.message}`;
     }
     $('server').textContent = plan.server;
-    $('example').hidden = !plan.example;
     $('date').textContent = formatDay(plan.hit);
     $('hit').textContent = formatClock(plan.hit);
     $('margin').textContent = plan.margin;
+    $('summary').textContent = plan.summary;
+    const exact = plan.timeline.filter(b=>b.exact);
+    add($('cuts'),'b','Exact sends: ');
+    $('cuts').append(exact.map(b=>`${formatClock(b.start)} ${b.steps[0].title} → ${b.steps[0].to}`).join(' · '));
+    add($('cuts'),'small','Land in the first hit’s second, behind the already-sent waves. One second later misses the next wave.');
     for (const row of plan.targets) {
-      const box = add($('totals'),'div');
+      const box = add($('totals'),'div',null,row.mode==='Intercept' ? 'exact' : row.mode==='Before' ? 'support' : '');
       add(box,'span',row.name);
       add(box,'b',num(row.size));
       if (row.hero) add(box,'em','+ hero');
+      add(box,'small',`${row.mode} · ${formatClock(row.at)} ST`);
     }
-    table('holds',['Target','Phalanxes','Druids','Defence','Stay / verify'],plan.targets.map(t =>
-      [`${t.name} ${t.coords}`,num(t.p),num(t.d),num(t.size),t.stay]));
+    table('holds',['Target','Order','First hit / deadline','Phalanxes','Druids','Defence'],plan.targets.map(t =>
+      [`${t.name} ${t.coords}`,t.mode,formatClock(t.at),num(t.p),num(t.d),num(t.size)]));
     $('facts').textContent = plan.snapshot;
     renderRoutes();
     batches = plan.timeline.map(renderBatch);
@@ -1447,6 +1496,7 @@ td b{font-weight:600}
   }
   function renderBatch(batch) {
     const body = $('queue').createTBody();
+    body.classList.toggle('exact',batch.exact);
     const key = String(batch.start);
     const recorded = batch.completedAt != null;
     const date = day(batch.completedAt ?? batch.start);
@@ -1462,7 +1512,7 @@ td b{font-weight:600}
     const progress = add(header,'small');
     const steps = batch.steps.map((s,index) => {
       const row = body.insertRow();
-      const id = `${key}:${s.kind === 'Routes on' ? 'enable:'+s.title : (batch.firstIndex ?? 0)+index}`;
+      const id = `${key}:${index}`;
       row.dataset.kind = s.kind;
       const label = add(row.insertCell(),'label',null,'tick'), box = add(label,'input');
       box.type = 'checkbox';
@@ -1483,14 +1533,14 @@ td b{font-weight:600}
         wait = add(waitCell,'span');
         remaining = add(waitCell,'small');
         const arrival = add(row,'td',null,'eta');
-        arrival.dataset.label = s.kind === 'Recall' ? 'Home by' : 'Arrive by';
+        arrival.dataset.label = batch.exact ? 'Land exactly' : s.kind === 'Recall' ? 'Home by' : 'Arrive by';
         eta = add(arrival,'span',formatClock(s.eta));
-        add(arrival,'small',`Trip ${durationText(s.travel)}`);
+        if (s.travel) add(arrival,'small',`Trip ${durationText(s.travel)}`);
         if (day(s.eta) !== date) add(arrival,'small',day(s.eta));
       } else order.colSpan = 3;
       const prepare = add(row,'td',null,'prepare');
       if (!recorded && s.link) {
-        const label = s.kind === 'Reinforce' ? 'Prefill' : s.kind === 'Recall' ? 'Rally point' : 'Routes';
+        const label = s.to ? 'Prefill' : s.kind === 'Recall' ? 'Rally point' : 'Routes';
         link = add(prepare,'a',label,s.to ? 'prefill' : '');
         link.href = s.link;
         link.target = '_blank';
@@ -1502,6 +1552,12 @@ td b{font-weight:600}
           update(Date.now());
           if (!link.hasAttribute('href')) event.preventDefault();
         });
+        if (s.clock) {
+          const precise = add(prepare,'a','Clock');
+          precise.href = s.clock;
+          precise.target = '_blank';
+          precise.rel = 'noopener noreferrer';
+        }
       }
       return {row,id,wait,remaining,eta,link,order:s};
     });
@@ -1592,15 +1648,15 @@ td b{font-weight:600}
     }
     if (due.length) speak(`${due[0].title} in fifteen minutes.`,due[0].key);
   }
-  function updateStep(step,complete,past,late,waitText,remaining) {
+  function updateStep(step,complete,past,late,waitText,remaining,grace) {
     step.row.classList.toggle('done',complete);
     if (!step.wait) return;
-    const status = complete ? 'Done' : past ? 'Passed' : waitText;
+    const status = complete ? 'Done' : past ? step.order.clock ? 'Missed' : 'Passed' : waitText;
     if (step.wait.textContent !== status) step.wait.textContent = status;
     if (!step.link) return;
     const note = complete ? '' : remaining;
     if (step.remaining.textContent !== note) step.remaining.textContent = note;
-    const arrival = formatClock(step.order.eta+(late || past ? plan.late : 0));
+    const arrival = formatClock(step.order.eta+(late || past ? grace : 0));
     if (step.eta.textContent !== arrival) step.eta.textContent = arrival;
     const disabled = complete || past;
     if (disabled === step.link.hasAttribute('href')) {
@@ -1615,15 +1671,15 @@ td b{font-weight:600}
     let next, missed = 0, checked = 0, total = 0;
     const finished = new Set();
     for (const batch of batches) {
-      const past = now >= batch.end+plan.late;
+      const past = now >= batch.end+batch.grace;
       const late = !past && now >= batch.end;
       const open = now >= batch.start && now < batch.end;
       const waitText = open ? 'Now' : late ? 'Late' : countdownDisplay(batch.start,now,false).text;
-      const remaining = open || late ? `${countdownDisplay(batch.end+(late ? plan.late : 0),now,false).text.slice(3)} left` : '';
+      const remaining = batch.exact ? 'Exact' : open || late ? `${countdownDisplay(batch.end+(late ? batch.grace : 0),now,false).text.slice(3)} left` : '';
       let count = 0;
       for (const step of batch.steps) {
         const complete = batch.recorded || done.has(step.id);
-        updateStep(step,complete,past,late,waitText,remaining);
+        updateStep(step,complete,past,late,waitText,remaining,batch.grace);
         if (complete) count++;
       }
       checked += count;
@@ -1641,15 +1697,15 @@ td b{font-weight:600}
     if (finished.has(speaking?.key)) cancelSpeech();
     $('progress').textContent = `${checked}/${total} · this device`;
     $('review').textContent = missed ? `${missed} earlier ${missed === 1 ? 'step' : 'steps'} unchecked. Check the game before acting.` : '';
-    const impactNext = now < plan.hit && (!next || next.start > plan.hit);
+    const impactNext = plan.targets.find(t=>now < t.at && (!next || next.start>t.at));
     const open = next && now >= next.start;
     const late = next && now >= next.end;
-    const when = impactNext ? plan.hit : late ? next.end+plan.late : open ? next.end : next?.start;
+    const when = impactNext ? impactNext.at : late ? next.end+next.grace : open ? next.end : next?.start;
     for (const batch of batches) batch.body.classList.toggle('current',!impactNext && batch === next);
     nextRow = impactNext ? null : next?.heading;
-    $('next-time').textContent = impactNext ? `${day(plan.hit)} · ${formatClock(plan.hit)} UTC` :
-      next ? `${late ? 'Late' : open ? 'Open' : 'Next'} · ${day(next.start)} · ${range(next)} UTC` : 'Checklist';
-    $('next').textContent = impactNext ? 'Impact' : next ? next.title :
+    $('next-time').textContent = impactNext ? `${day(impactNext.at)} · ${formatClock(impactNext.at)} ST` :
+      next ? `${late ? 'Late' : open ? 'Open' : 'Next'} · ${day(next.start)} · ${range(next)} ST` : 'Checklist';
+    $('next').textContent = impactNext ? `${impactNext.name} · ${impactNext.mode === 'Before' ? 'deadline' : 'impact'}` : next ? next.title :
       checked === total ? 'All steps checked' : 'No upcoming steps';
     $('jump').disabled = !nextRow;
     $('clock-toggle').disabled = !when;
@@ -1657,8 +1713,8 @@ td b{font-weight:600}
     if (!when) { if (running) stopClock(); return; }
     if (!running) return;
     const countdown = countdownDisplay(when,now,false);
-    $('phase').textContent = impactNext ? 'Impact in' : late ? 'Grace left' : open ? 'Time left' : 'Opens in';
-    $('countdown').textContent = countdown.text;
+    $('phase').textContent = impactNext ? 'In' : next.exact ? 'Exact send' : late ? 'Grace left' : open ? 'Time left' : 'Opens in';
+    $('countdown').textContent = open && next.exact ? 'Now' : countdown.text;
     $('countdown').dataset.state = late ? 'late' : countdown.state;
     if (alerts) notify(now,finished,next);
   }
@@ -1704,7 +1760,7 @@ td b{font-weight:600}
         if (audio !== context) return;
       }
       if (!voice && audio?.state !== 'running') { alertsOff('No local audio available.'); return; }
-      $('voice-note').textContent = '15 min before each group. Late alerts at 0 and 10 min if unchecked. Keep this tab visible.';
+      $('voice-note').textContent = '15 min before each group. Keep this tab visible. No late window for intercepts.';
       speak('Alerts on.');
       update(Date.now());
     } catch (error) {
@@ -1718,8 +1774,7 @@ td b{font-weight:600}
     if (document.hidden) cancelSpeech();
     else update(Date.now());
   });
-  try { openBrief(); }
-  catch (error) { $('error').textContent = `Cannot open brief: ${error.message}`; }
+  openBrief().catch(error => { $('error').textContent = `Cannot open brief: ${error.message}`; });
 })();
 </script>
 <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"340927ebc211466b92ab0a2bde9e1496"}'></script>

@@ -1819,7 +1819,6 @@ td b{font-weight:600}
     if (!step.link) return;
     const note = complete ? '' : remaining;
     if (step.remaining.textContent !== note) step.remaining.textContent = note;
-    const early = !batch.exact && step.order.kind==='Reinforce' && now<batch.start;
     const projecting = !batch.exact && !complete && now>=batch.start && !past;
     const arrivalMs = projecting ? Math.floor(now/1000)*1000+step.order.travel :
       step.order.eta+(late || past ? batch.grace : 0);
@@ -1829,7 +1828,7 @@ td b{font-weight:600}
       step.etaDay.hidden = day(arrivalMs)===day(batch.start);
       step.etaDay.textContent = day(arrivalMs);
     }
-    const disabled = complete || past || early;
+    const disabled = complete || past;
     if (disabled === step.link.hasAttribute('href')) {
       if (disabled) step.link.removeAttribute('href');
       else step.link.href = step.order.link;

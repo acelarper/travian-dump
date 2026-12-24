@@ -18,7 +18,7 @@
       const owner = report.players[village.uid];
       if (!owner || village.uid === origin.uid || village.population <= population) continue;
       if (excluded.has(tagKey(village.alliance))) continue;
-      if (days === '1-2' ? owner.days > 2 : owner.days !== Number(days)) continue;
+      if (!days.includes(owner.days)) continue;
       if (flat && owner.changes.slice(0, owner.days).some(change => change !== 0)) continue;
       rows.push({ village, owner, distance: core.distance(origin, village) });
     }
@@ -40,7 +40,8 @@
   const fmt = new Intl.NumberFormat('en-US').format;
   const mapTime = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' });
   const snapshot = i => `${mapTime.format(Date.parse(report.timestamps[i]))} UTC`;
-  const comparison = (newer, older) => `Comparing ${snapshot(newer)} with ${snapshot(older)}`;
+  const list = new Intl.ListFormat('en-GB');
+  const comparison = (newer, ...older) => `Comparing ${snapshot(newer)} with ${list.format(older.map(snapshot))}`;
   const element = (tag, text, className) => {
     const node = document.createElement(tag);
     if (text !== undefined) node.textContent = text;
@@ -322,20 +323,26 @@
     lastPicked = -1;
     updateSelection();
     $('message').hidden = $('list').hidden = $('overview').hidden = true;
-    const population = $('population').valueAsNumber, days = $('days').value;
-    const span = days === '1-2' ? 2 : Number(days);
-    $('comparison').hidden = report.dates.length <= span;
-    if (!$('comparison').hidden) {
-      const range = days === '1-2' ? `${comparison(0, 1)} and ${snapshot(2)}` : comparison(0, span);
-      $('comparison').textContent = span === 1 ? range : `${range}. Each day is checked separately.`;
+    const population = $('population').valueAsNumber;
+    const selected = [...$('days').querySelectorAll('button[aria-pressed=true]')].map(button => Number(button.value));
+    // A streak also needs the map before its last gain.
+    const days = selected.filter(day => day + 2 <= report.dates.length);
+    $('comparison').hidden = !days.length;
+    if (!selected.length) {
+      message('No days selected', 'Select one or more numbers under Days inactive.');
+      return;
+    }
+    if (!days.length) {
+      message('Not enough consecutive maps', `This filter needs ${selected[0] + 2} daily maps, including the day before growth stopped. Only ${report.dates.length} are available.`, true);
+      return;
+    }
+    const range = comparison(0, ...days);
+    $('comparison').textContent = days.at(-1) === 1 ? range : `${range}. Each day is checked separately.`;
+    if (days.length < selected.length) {
+      $('comparison').textContent += ` Only streaks up to ${count(report.dates.length - 2, 'day')} can be verified.`;
     }
     if (!$('population').validity.valid || !Number.isSafeInteger(population)) {
       message('Check village population', 'Enter a whole number of zero or more.', true);
-      return;
-    }
-    const needed = span + 2;
-    if (report.dates.length < needed) {
-      message('Not enough consecutive maps', `This filter needs ${needed} daily maps, including the day before growth stopped. Only ${report.dates.length} are available.`, true);
       return;
     }
     if (!origin) {
@@ -419,7 +426,13 @@
   });
 
   $('population').addEventListener('input', render);
-  for (const id of ['days', 'sort', 'flat']) $(id).addEventListener('change', render);
+  for (const id of ['sort', 'flat']) $(id).addEventListener('change', render);
+  for (const button of $('days').querySelectorAll('button')) {
+    button.addEventListener('click', () => {
+      button.setAttribute('aria-pressed', String(button.getAttribute('aria-pressed') !== 'true'));
+      render();
+    });
+  }
   window.addEventListener('scroll', hideTip, { passive: true });
   window.addEventListener('resize', hideTip);
   $('results').addEventListener('pointerdown', event => {

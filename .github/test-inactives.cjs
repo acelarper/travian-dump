@@ -41,7 +41,7 @@ function sql(i, rows = villages) {
 }
 const report = buildReport(dates.map((day, sha) => ({ day, sha })), sql);
 const origin = report.villages[0];
-const find = filter => nearby(report, origin, { days: '2', population: 400, sort: 'distance', excluded: new Set(), ...filter });
+const find = filter => nearby(report, origin, { days: [2], population: 400, sort: 'distance', excluded: new Set(), ...filter });
 
 test('sum by ID across every village before filtering, even after a rename', () => {
   assert.equal(report.players[60], undefined, 'growth in a small village still counts');
@@ -101,7 +101,7 @@ test('default alliance exclusions use whole confederations and exact tags, not p
   const tags = ['kaAS', 'Kaaas', 'RUS', 'RUS M', 'HORDE', 'HORD2', 'HORD3', 'l!', 'L#', 'L^', 'L*', 'Kaas.', ''];
   const data = buildReport(dates.map((day, sha) => ({ day, sha })), i =>
     sql(i, tags.map((tag, j) => [j, j + 100, [501, 501, 500, 490, 490], tag])));
-  const filter = { days: '1', population: 400, sort: 'distance' };
+  const filter = { days: [1], population: 400, sort: 'distance' };
   assert.deepEqual(nearby(data, origin, filter).map(r => r.village.alliance).sort(), ['', 'Kaas.', 'L*']);
   assert.equal(nearby(data, origin, { ...filter, excluded: new Set() }).length, tags.length);
   assert.deepEqual(nearby(data, origin, { ...filter, excluded: new Set(tags.map(t => t.toLowerCase())) }), []);
@@ -136,7 +136,12 @@ test('mark lost villages on the right day without counting their populations as 
 test('strict cutoff, self and Natar exclusion, exact streak and nearest wrapped village', () => {
   assert.deepEqual(find().map(r => [r.village.x, r.distance]), [[-200, 1], [198, 2]]);
   assert.deepEqual(find({ flat: true }).map(r => r.village.uid), [20]);
-  assert.deepEqual(find({ days: '1-2' }).map(r => r.village.uid), [20, 30, 40]);
+  assert.deepEqual(find({ days: [1, 2] }).map(r => r.village.uid), [20, 30, 40]);
   assert.deepEqual(find({ population: 399, sort: 'village' }).map(r => r.village.population), [600, 401, 400]);
   assert.deepEqual(find({ population: 399, sort: 'player' }).map(r => r.village.uid), [20, 20, 30]);
+});
+
+test('inactive days match only the chosen streaks, not the days between them', () => {
+  assert.deepEqual(find({ days: [1, 3] }).map(r => r.village.uid), [40, 50]);
+  assert.deepEqual(find({ days: [] }), []);
 });

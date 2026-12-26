@@ -285,8 +285,8 @@
       </div>
       <div class="sync-metrics">
         <span title="Change from the previous API calibration; never compared with device time">API correction <strong id="sync-offset">--</strong></span>
-        <span title="Network estimate plus assumed holdover drift, not a guaranteed UTC error bound">Uncertainty <strong id="sync-uncertainty">unknown</strong></span>
-        <span>Best round trip <strong id="sync-rtt">--</strong></span>
+        <span title="Estimated network uncertainty plus assumed holdover drift. Precision timing requires +/-100 ms or less; this is not a guaranteed UTC error bound.">Uncertainty <strong id="sync-uncertainty">unknown</strong></span>
+        <span title="HTTPS round trip to TimeAPI.io, including service processing. This is not your ping to Travian or Google.">Time API round trip <strong id="sync-rtt">--</strong></span>
       </div>
       <div class="sync-detail" id="sync-detail">Live timing requires the time API. Device time is never used.</div>
     </section>
@@ -294,7 +294,7 @@
     <footer>
       <p class="footer-warning">Travian resolves arrivals to whole seconds. Browser, network, and game delays mean precise arrival cannot be guaranteed. Nothing is sent to the game.</p>
       <!-- Update this fixed timestamp when revising the file. -->
-      <p class="build-info" title="File version timestamp, not the current time or last clock synchronization">Last updated: <time id="last-updated" datetime="2026-12-17T22:32:08Z">2026-12-17 22:32:08 UTC</time></p>
+      <p class="build-info" title="File version timestamp, not the current time or last clock synchronization">Last updated: <time id="last-updated" datetime="2026-12-26T10:20:08Z">2026-12-26 10:20:08 UTC</time></p>
     </footer>
   </main>
 
@@ -302,7 +302,7 @@
   <script>
     "use strict";
 
-    const { SAMPLE_COUNT, REQUEST_TIMEOUT } = globalThis.TravianTime;
+    const { SAMPLE_COUNT, REQUEST_TIMEOUT, MAX_SYNC_UNCERTAINTY = 100 } = globalThis.TravianTime;
     const SYNC_INTERVAL = 5 * 60 * 1000;
     const RETRY_INTERVAL = 60 * 1000;
     const STALE_SYNC_AGE = 2 * SYNC_INTERVAL;
@@ -532,6 +532,7 @@
     const defaultTitle = document.title;
     let reference = null;
     let calibration = null;
+    let rejectedCalibration = null;
     let clockContinuityUncertain = false;
     let target = null;
     let defenceRoute = null;
@@ -557,8 +558,14 @@
       if (element.textContent !== text) element.textContent = text;
     }
 
+    function clockUncertainty(mono = performance.now()) {
+      return calibration ? calibration.uncertainty + Math.max(0, mono - calibration.mono) * ASSUMED_DRIFT : Infinity;
+    }
+
     function clockNow(mono = performance.now()) {
-      return reference === null ? null : reference.epoch + mono - reference.mono;
+      const uncertainty = clockUncertainty(mono);
+      if (reference === null || !Number.isFinite(uncertainty) || uncertainty > MAX_SYNC_UNCERTAINTY) return null;
+      return reference.epoch + mono - reference.mono;
     }
 
     function cancelAudioCues() {
@@ -597,8 +604,9 @@
     function scheduleAudioCues() {
       cancelAudioCues();
       if (!soundEnabled || !audioContext || audioContext.state !== "running" || target === null) return;
-      const now = clockNow();
+      const mono = performance.now(), now = clockNow(mono);
       if (now === null) return;
+      const precisionTimeLeft = (MAX_SYNC_UNCERTAINTY - clockUncertainty(mono)) / ASSUMED_DRIFT;
       const leads = [...new Set([...selectedReminderLeads(), 3000, 2000, 1000, 0])].sort((a, b) => b - a);
       for (const lead of leads) {
         const key = `${target}:${lead}`;
@@ -608,6 +616,7 @@
           playedCues.add(key);
           continue;
         }
+        if (remaining > precisionTimeLeft) continue;
         const start = audioContext.currentTime + Math.max(0, remaining) / 1000;
         const length = lead === 0 ? .28 : lead >= 60000 ? .18 : .075;
         const oscillator = audioContext.createOscillator();
@@ -634,12 +643,13 @@
 
     function updateAudioStatus(error = "") {
       const running = soundEnabled && audioContext && audioContext.state === "running";
+      const timingAvailable = clockNow() !== null;
       const reminders = selectedReminderLeads().map(lead => `${lead / 60000}m`).join(", ");
       ui.sound.setAttribute("aria-pressed", String(Boolean(running)));
-      setText(ui.sound, running ? reference === null ? "Sound paused" : "Sound on" : soundEnabled ? "Resume sound" : "Enable sound");
-      ui.audioNote.dataset.error = String(Boolean(error) || (soundEnabled && (!running || reference === null)));
+      setText(ui.sound, running ? timingAvailable ? "Sound on" : "Sound paused" : soundEnabled ? "Resume sound" : "Enable sound");
+      ui.audioNote.dataset.error = String(Boolean(error) || (soundEnabled && (!running || !timingAvailable)));
       setText(ui.audioNote, error || (running
-        ? reference === null ? "Sound is paused until verified API time is available."
+        ? !timingAvailable ? "Sound is paused until a sufficiently precise API sync is available."
           : `${reminders ? reminders + " + " : ""}3s, 2s, 1s + send tone. Browser/audio delays still apply.`
         : soundEnabled ? "Audio was paused by the browser. Click Resume sound to reactivate it."
           : "Sound is off. Select reminders, then enable sound."));
@@ -889,14 +899,16 @@
 
     function renderClock(now) {
       setText(ui.clockZone, zone === "UTC" ? "LIVE UTC" : "LIVE EUROPE/LONDON");
-      ui.clockDate.dataset.error = String(now === null && Boolean(syncFailure));
+      const imprecise = Boolean(calibration || rejectedCalibration);
+      ui.clockDate.dataset.error = String(now === null && Boolean(syncFailure || imprecise));
       if (now === null) {
         clockSecond = null;
         setText(ui.clockSeconds, "--:--:--");
         setText(ui.clockMillis, ".---");
-        setText(ui.clockDate, syncFailure
-          ? "Time API unavailable right now. Live timing is paused."
-          : "Waiting for verified time from TimeAPI.io...");
+        setText(ui.clockDate, imprecise
+          ? "Precision unavailable. Do not use this clock to time attacks until a better sync succeeds."
+          : syncFailure ? "Time API unavailable right now. Live timing is paused."
+            : "Waiting for verified time from TimeAPI.io...");
         ui.clock.removeAttribute("datetime");
         return;
       }
@@ -930,8 +942,11 @@
       ui.targetState.dataset.passed = "false";
       if (now === null) {
         phase = "unavailable";
-        cue = syncFailure ? "TIME API UNAVAILABLE" : "WAITING FOR TIME API";
-        note = "Countdown and sound are paused. Device time is never used.";
+        const imprecise = Boolean(calibration || rejectedCalibration);
+        cue = imprecise ? "PRECISION UNAVAILABLE" : syncFailure ? "TIME API UNAVAILABLE" : "WAITING FOR TIME API";
+        note = imprecise
+          ? `Countdown and sound are paused: estimated timing uncertainty must be within +/-${MAX_SYNC_UNCERTAINTY} ms.`
+          : "Countdown and sound are paused. Device time is never used.";
         setText(ui.targetState, target === null ? "" : "Time unavailable");
       } else if (target !== null) {
         const remaining = target - now;
@@ -969,9 +984,10 @@
       return globalThis.TravianTime.measureTime(parentSignal);
     }
 
-    function recordSyncIssue(reason) {
+    function recordSyncIssue(reason, rejected = null) {
       syncFailure = reason;
-      if (calibration) return;
+      if (rejected) rejectedCalibration = rejected;
+      if (clockNow() !== null) return;
       clockSecond = null;
       cancelAudioCues();
       updateAudioStatus();
@@ -1025,8 +1041,14 @@
         const estimate = estimateCalibration(samples);
         const mono = performance.now();
         const previousTime = clockNow(mono);
+        if (previousTime !== null && !clockContinuityUncertain && estimate.uncertainty > clockUncertainty(mono)) {
+          recordSyncIssue(`New estimate +/-${Math.ceil(estimate.uncertainty)} ms is less precise; keeping the previous API sync.`, estimate);
+          nextSyncAt = mono + RETRY_INTERVAL;
+          return;
+        }
         reference = { epoch: estimate.base + mono, mono };
         calibration = { ...estimate, mono, correction: previousTime === null ? null : reference.epoch - previousTime };
+        rejectedCalibration = null;
         clockContinuityUncertain = false;
         syncFailure = "";
         clockSecond = null;
@@ -1038,7 +1060,7 @@
         renderCountdown(clockNow());
       } catch (error) {
         if (generation !== syncGeneration) return;
-        recordSyncIssue(`${error.message}${lastFailure && lastFailure !== error.message ? ` ${lastFailure}` : ""}`);
+        recordSyncIssue(`${error.message}${lastFailure && lastFailure !== error.message ? ` ${lastFailure}` : ""}`, error.estimate);
         nextSyncAt = performance.now() + RETRY_INTERVAL;
       } finally {
         if (generation === syncGeneration) {
@@ -1053,31 +1075,42 @@
       const mono = performance.now();
       const age = calibration ? Math.max(0, mono - calibration.mono) : 0;
       const old = Boolean(calibration && age >= STALE_SYNC_AGE);
-      ui.syncPanel.dataset.synced = String(Boolean(calibration));
+      const usable = clockNow(mono) !== null;
+      if (!usable) {
+        cancelAudioCues();
+        if (soundEnabled) updateAudioStatus();
+      }
+      ui.syncPanel.dataset.synced = String(usable);
       ui.syncPanel.dataset.stale = String(old);
-      ui.syncPanel.dataset.warning = String(Boolean(calibration && (old || syncFailure || clockContinuityUncertain)));
+      ui.syncPanel.dataset.warning = String(Boolean(rejectedCalibration || calibration && (!usable || old || syncFailure || clockContinuityUncertain)));
       ui.syncButton.disabled = syncing;
       setText(ui.syncButton, syncing ? "Measuring..." : "Sync now");
       const retry = syncing
         ? `Refreshing (${syncProgress}/${SAMPLE_COUNT}).`
         : `Retry in ${Math.max(0, Math.ceil((nextSyncAt - mono) / 1000))}s or press Sync now.`;
       if (calibration) {
-        setText(ui.syncStatus, old
-          ? "SYNC OLD (10m+) / using previous sync"
-          : clockContinuityUncertain ? "Using previous sync / refresh recommended"
-            : syncFailure ? "Synchronized / using previous sync"
-              : syncing ? "Refreshing / previous API sync active" : "Synchronized / TimeAPI.io");
+        setText(ui.syncStatus, !usable ? "PRECISION UNAVAILABLE / previous sync too uncertain"
+          : old ? "SYNC OLD (10m+) / using previous sync"
+            : clockContinuityUncertain ? "Using previous sync / refresh recommended"
+              : syncFailure ? "Synchronized / using previous sync"
+                : syncing ? "Refreshing / previous API sync active" : "Synchronized / TimeAPI.io");
         const correction = calibration.correction === null ? null : Math.round(calibration.correction);
-        const uncertainty = Math.ceil(calibration.uncertainty + age * ASSUMED_DRIFT);
+        const uncertainty = Math.ceil(clockUncertainty(mono));
         setText(ui.syncOffset, correction === null ? "--" : `${correction >= 0 ? "+" : ""}${correction} ms`);
         setText(ui.syncUncertainty, clockContinuityUncertain ? "unknown after pause" : `est. +/-${uncertainty} ms`);
         setText(ui.syncRtt, `${Math.round(calibration.rtt)} ms`);
         const ageText = `${Math.floor(age / 60000)}m ${Math.floor(age / 1000) % 60}s`;
-        const detail = clockContinuityUncertain
-          ? "Browser may have slept; timing uncertainty is unknown."
-          : "Network estimate; source clock error unknown.";
+        const detail = !usable ? `Estimated uncertainty exceeds +/-${MAX_SYNC_UNCERTAINTY} ms; timing paused.`
+          : clockContinuityUncertain ? "Browser may have slept; timing uncertainty is unknown."
+            : `Network limit +/-${MAX_SYNC_UNCERTAINTY} ms; source clock error unknown.`;
         setText(ui.syncDetail, `${calibration.samples}/${SAMPLE_COUNT} samples / synced ${ageText} ago / ${detail}` +
-          (syncFailure ? ` ${syncFailure} ${retry}` : old ? ` ${retry}` : ""));
+          (syncFailure ? ` ${syncFailure} ${retry}` : old || !usable ? ` ${retry}` : ""));
+      } else if (rejectedCalibration) {
+        setText(ui.syncStatus, "PRECISION UNAVAILABLE / slow or uncertain time API");
+        setText(ui.syncOffset, "--");
+        setText(ui.syncUncertainty, `rejected +/-${Math.ceil(rejectedCalibration.uncertainty)} ms`);
+        setText(ui.syncRtt, `${Math.round(rejectedCalibration.rtt)} ms`);
+        setText(ui.syncDetail, `${syncFailure} ${retry} Device time is never used.`);
       } else {
         setText(ui.syncStatus, syncFailure ? "TIME API UNAVAILABLE / timing paused" : `Waiting for API time / ${syncProgress}/${SAMPLE_COUNT}`);
         setText(ui.syncOffset, "--");
@@ -1101,6 +1134,10 @@
 
     function frame() {
       const now = clockNow();
+      if (now === null && audioCues.size) {
+        cancelAudioCues();
+        updateAudioStatus();
+      }
       renderClock(now);
       renderCountdown(now);
       requestAnimationFrame(frame);

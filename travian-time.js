@@ -2,6 +2,7 @@
 (() => {
   const TIME_URL = 'https://timeapi.io/api/time/current/zone?timeZone=UTC';
   const SAMPLE_COUNT = 5, MIN_SAMPLES = 3, REQUEST_TIMEOUT = 10000;
+  const MAX_SYNC_UNCERTAINTY = 100;
   let requestNonce = null, requestSequence = 0;
 
   function parseServiceTimestamp(data) {
@@ -25,10 +26,18 @@
     const lower = Math.max(...fastest.map(sample => sample.base-sample.rtt/2-1));
     const upper = Math.min(...fastest.map(sample => sample.base+sample.rtt/2+1));
     if (lower > upper) throw new Error('Time samples disagree; a cached or unstable response cannot be trusted.');
-    return {
+    const estimate = {
       base, uncertainty:Math.max(...fastest.map(sample => sample.rtt/2+Math.abs(sample.base-base)))+1,
       rtt:fastest[0].rtt, samples:samples.length
     };
+    // A single server timestamp cannot distinguish network latency from time spent processing the request.
+    if (!Number.isFinite(estimate.base) || !Number.isFinite(estimate.uncertainty) || estimate.uncertainty > MAX_SYNC_UNCERTAINTY) {
+      const error = new Error(`Time API response is too uncertain: estimated +/-${Math.ceil(estimate.uncertainty)} ms exceeds the +/-${MAX_SYNC_UNCERTAINTY} ms limit. Sync rejected.`);
+      error.code = 'TIME_PRECISION';
+      error.estimate = estimate;
+      throw error;
+    }
+    return estimate;
   }
 
   async function measureTime(parentSignal) {
@@ -61,5 +70,5 @@
     }
   }
 
-  globalThis.TravianTime = Object.freeze({SAMPLE_COUNT,MIN_SAMPLES,REQUEST_TIMEOUT,parseServiceTimestamp,estimateCalibration,measureTime});
+  globalThis.TravianTime = Object.freeze({SAMPLE_COUNT,MIN_SAMPLES,REQUEST_TIMEOUT,MAX_SYNC_UNCERTAINTY,parseServiceTimestamp,estimateCalibration,measureTime});
 })();

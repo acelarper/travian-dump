@@ -98,11 +98,12 @@ test('the breakdown retains the growth-day village even after it is lost', () =>
 });
 
 test('default alliance exclusions use whole confederations and exact tags, not prefixes', () => {
-  const tags = ['kaAS', 'Kaaas', 'RUS', 'RUS M', 'HORDE', 'HORD2', 'HORD3', 'l!', 'L#', 'L^', 'L*', 'Kaas.', ''];
+  const visible = ['', 'Aegis', 'B0B', 'HunP', 'Kaas.', 'L*', 'LA', 'LA*', 'Them'];
+  const tags = ['kaAS', 'Kaaas', 'RUS', 'RUS M', 'HORDE', 'HORD2', 'HORD3', 'l!', 'L#', 'L^', 'BOB', 'THEY', ...visible];
   const data = buildReport(dates.map((day, sha) => ({ day, sha })), i =>
     sql(i, tags.map((tag, j) => [j, j + 100, [501, 501, 500, 490, 490], tag])));
   const filter = { days: [1], population: 400, sort: 'distance' };
-  assert.deepEqual(nearby(data, origin, filter).map(r => r.village.alliance).sort(), ['', 'Kaas.', 'L*']);
+  assert.deepEqual(nearby(data, origin, filter).map(r => r.village.alliance).sort(), visible);
   assert.equal(nearby(data, origin, { ...filter, excluded: new Set() }).length, tags.length);
   assert.deepEqual(nearby(data, origin, { ...filter, excluded: new Set(tags.map(t => t.toLowerCase())) }), []);
 });

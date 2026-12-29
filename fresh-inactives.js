@@ -2,7 +2,7 @@
 (() => {
   const core = globalThis.TravianDefence;
   const hiddenGroups = ['KAAS', 'RUS + HORDE'];
-  const hiddenTags = ['L!', 'L#', 'L^'];
+  const hiddenTags = ['L!', 'L#', 'L^', 'BOB', 'They'];
   const tagKey = tag => tag.trim().normalize('NFC').toLowerCase();
   const villageUrl = tileId => `${core.SERVER}/karte.php?d=${tileId}`;
   const profileUrl = uid => `${core.SERVER}/profile/${uid}`;

@@ -1,0 +1,801 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://static.cloudflareinsights.com/beacon.min.js; worker-src blob:; style-src 'unsafe-inline'; connect-src https://cloudflareinsights.com/cdn-cgi/rum; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<title>PvE village finder</title>
+<style>
+:root{color-scheme:dark;--bg:#0e141b;--panel:#17212c;--field:#101922;--line:#344352;--text:#edf3f8;--dim:#a8bacb;--accent:#9cddc5;--bad:#ffb0a8;--clay:#eda275;--iron:#82baff;--wood:#56b995;--crop:#e4cf7b}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.55 "Segoe UI",system-ui,sans-serif}
+main{max-width:1240px;margin:auto;padding:32px 22px 56px}h1,h2,h3,p{margin:0}h1{font-size:30px;letter-spacing:-.6px}h2{font-size:19px}h3{font-size:16px}
+.intro{margin:6px 0 22px;color:var(--dim);max-width:850px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:18px;min-width:0}
+.columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:18px}.columns .panel{margin-bottom:0}
+fieldset{border:0;padding:0;margin:0;min-width:0}fieldset:disabled{opacity:.65}legend{font-size:19px;font-weight:600;margin-bottom:14px;padding:0}
+label{display:block;font-size:13px;color:var(--dim)}input,select,textarea,button{font:inherit}input,select,textarea{display:block;border:1px solid var(--line);border-radius:6px;padding:8px 10px;color:var(--text);background:var(--field);width:100%;margin-top:4px;min-width:0}
+input[type=file]{padding:7px;font-size:12px}textarea{resize:vertical;min-height:110px;font-family:Consolas,monospace;font-size:12px}
+button{cursor:pointer;border:1px solid transparent;border-radius:7px;padding:8px 13px;background:var(--accent);color:#11271f;font-weight:600}
+button.secondary{background:var(--field);border-color:var(--line);color:var(--text)}button:disabled{opacity:.45;cursor:default}.text-button{padding:3px 5px;background:transparent;color:var(--accent);font-size:12px}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.wide{grid-column:1/-1}.weights{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+.actions,.heading{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.actions{margin-top:12px}.heading{justify-content:space-between;margin-bottom:10px}
+.muted,small{color:var(--dim)}small{font-size:12px;display:block}.note{margin-top:10px;font-size:12px;color:var(--dim)}.error{color:var(--bad)}.status{margin:14px 0;min-height:22px}
+summary{cursor:pointer;color:var(--accent);font-weight:550}details{margin-top:14px}details>p,details>.scroll{margin-top:10px}
+.scroll{max-width:100%;overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left}
+th{font-size:12px;font-weight:500;color:var(--dim)}td{font-size:13px}td.numeric{white-space:nowrap}#ranking td:nth-child(2){white-space:nowrap}
+#ranking tr.selected{background:#203a3b}.pill{display:inline-block;padding:3px 8px;border-radius:5px;background:#20323d;font-size:12px;color:var(--dim);margin:4px 6px 0 0}
+.summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0}.stat{border:1px solid var(--line);border-radius:8px;padding:12px}.stat strong{font-size:24px;display:block;font-weight:600}
+.coverage-layout,.evidence-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;margin-top:14px}
+canvas{width:100%;max-width:430px;aspect-ratio:1;image-rendering:pixelated;border:1px solid var(--line);display:block}
+.map svg{width:100%;max-height:440px;display:block;background:var(--field);border-radius:8px}.legend{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:12px;margin-top:10px;color:var(--dim)}
+.legend span:before{content:"";display:inline-block;width:9px;height:9px;margin-right:5px;background:var(--dot);border-radius:50%}
+.clay{color:var(--clay)}.iron{color:var(--iron)}.wood{color:var(--wood)}.crop{color:var(--crop)}#evidenceRows td:first-child{white-space:nowrap}
+#evidenceScroll{max-height:520px;overflow:auto}#evidenceScroll thead{position:sticky;top:0;background:var(--panel)}.explanation{max-width:880px}.empty{padding:14px 0;color:var(--dim)}
+code{font-size:12px;overflow-wrap:anywhere}.audit-list{padding-left:18px;color:var(--dim)}.audit-list li{margin:7px 0}#sourceList{font-size:12px;max-height:170px;overflow:auto}
+.footer{margin-top:18px;font-size:12px;color:var(--dim)}#busy{display:flex;align-items:center;gap:12px;margin:14px 0}.calculate{margin:18px 0 0}
+@media(max-width:900px){.columns{grid-template-columns:minmax(0,1fr)}.summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.coverage-layout,.evidence-layout{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){
+main{padding:22px 12px}.panel{padding:15px}.fields{gap:10px}h1{font-size:26px}.weights{grid-template-columns:minmax(0,1fr)}.stat strong{font-size:21px}
+#ranking,#ranking tbody{display:block}#ranking thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#ranking tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:12px 5px;border-bottom:1px solid var(--line)}
+#ranking td{padding:0;border:0;min-width:0;font-size:12px}#ranking td:before{content:attr(data-label);display:block;font-size:10px;color:var(--dim)}
+#ranking td:nth-child(2){grid-column:span 2;font-size:16px}#ranking td:last-child{grid-column:1/-1}
+}
+@media print{body{background:white;color:black}.columns,.calculate,#busy,#status,#error,#export,#more,.footer{display:none!important}.panel{break-inside:avoid;border-color:#aaa}.scroll{overflow:visible}#evidenceScroll{max-height:none}.muted,small,th{color:#555}}
+</style>
+</head>
+<body>
+<main>
+<h1>PvE village finder</h1>
+<p class="intro">Find empty village tiles with the best free oases nearby. Any village layout. Add your map dump, adjust the rules, then calculate.</p>
+<div class="columns">
+  <section class="panel">
+    <fieldset id="importFields">
+      <legend>1. Your map dump</legend>
+      <label for="files">JSON files<input id="files" type="file" accept=".json,application/json,text/plain" multiple></label>
+      <div class="actions"><button id="addFiles" type="button">Add selected files</button><button id="clear" class="secondary" type="button" disabled>Clear scan</button></div>
+      <details id="pasteDetails"><summary>Or paste JSON</summary>
+        <label for="paste" class="note">Complete position-response JSON</label>
+        <textarea id="paste" rows="5" spellcheck="false" placeholder='[{"tiles":[...]}]'></textarea>
+        <div class="actions"><button id="addPaste" type="button">Add pasted JSON</button></div>
+      </details>
+      <p class="note">Imports append by coordinate. The last observation / import wins; files are applied in selection order. Do not mix servers. Clear the scan before switching servers.</p>
+      <p id="datasetSummary" class="note">No dump loaded.</p>
+      <details id="sources" hidden><summary>Imported sources</summary><ul id="sourceList"></ul></details>
+    </fieldset>
+  </section>
+  <section class="panel">
+    <fieldset id="settingsFields">
+      <legend>2. Search rules</legend>
+      <div class="fields">
+        <label class="wide" for="server">Server URL <small>Optional; enables clickable village and oasis coordinates.</small><input id="server" type="url" placeholder="https://ts7.x1.international.travian.com/" autocomplete="off" spellcheck="false"></label>
+        <label for="radius">Oasis radius (fields)<select id="radius"><option value="10">10</option><option value="15">15</option><option value="20" selected>20</option></select></label>
+        <label for="quietRadius">No villages within (fields)<input id="quietRadius" type="number" min="0" max="50" step="1" value="10"></label>
+        <label for="quadrant">Village quadrant<select id="quadrant"><option value="all">All quadrants + axes</option><option value="++">++</option><option value="+-">+-</option><option value="-+">-+</option><option value="--">--</option></select></label>
+        <label for="mode">Ranking<select id="mode"><option value="weighted">Resource value + distance</option><option value="equal">All oases equal (count-only)</option></select></label>
+      </div>
+      <div class="weights" id="weightFields">
+        <label for="clayIron">Clay / iron value (%)<input id="clayIron" type="number" min="0" max="1000" step="any" value="100"></label>
+        <label for="wood">Wood value (%)<input id="wood" type="number" min="0" max="1000" step="any" value="100"></label>
+        <label for="crop">Crop value (%)<input id="crop" type="number" min="0" max="1000" step="any" value="100"></label>
+      </div>
+      <small id="weightHint">100% preserves the previous resource curve. 200% doubles that family's points; 0% ignores it.</small>
+      <details><summary>Distance, spacing and world size</summary>
+        <div class="fields" style="margin-top:12px">
+          <label for="distanceStrength">Distance strength<input id="distanceStrength" type="number" min="0" max="10" step="any" value="2"></label>
+          <label for="separation">Separate suggestions by (fields)<input id="separation" type="number" min="0" max="100" step="1" value="20"></label>
+          <label class="wide" for="half">World coordinates<select id="half"><option value="200">-200..200 (401 x 401)</option><option value="400">-400..400 (801 x 801)</option></select></label>
+        </div>
+        <p class="note">Higher distance strength favors closer oases. Strength 0 removes the extra decay, but keeps the base resource curve. Spacing 0 shows every qualifying village instead of distinct areas.</p>
+      </details>
+      <p class="note">Every occupied village counts as an enemy, including at the exact boundary. Both the exclusion circle and the full oasis circle must be scanned. Distances wrap across the world edge.</p>
+    </fieldset>
+  </section>
+</div>
+<div class="actions calculate"><button id="calculate" type="button" disabled>Calculate best villages</button><button id="defaults" type="button" class="secondary">Reset scoring defaults</button></div>
+<div id="busy" hidden><span id="progress" role="status" aria-live="polite"></span><button id="cancel" type="button" class="secondary">Cancel</button></div>
+<p id="status" class="status muted" role="status" aria-live="polite"></p>
+<p id="error" class="status error" role="alert" hidden></p>
+
+<section id="results" class="panel" hidden>
+  <div class="heading"><h2>Best village areas</h2><button id="export" class="secondary" type="button" disabled>Export all qualifying sites (CSV)</button></div>
+  <p id="resultRules" class="muted"></p>
+  <div id="stats" class="summary-grid"></div>
+  <p id="empty" class="empty" hidden></p>
+  <div class="scroll"><table id="ranking" aria-label="Ranked village locations">
+    <thead><tr><th>Area</th><th>Village</th><th>Score</th><th>Oases &le;5</th><th>Oases &le;10</th><th>Clay/iron &le;10</th><th id="totalHeading">All &le;20</th><th id="mixHeading">Clay / iron / wood / crop</th><th>Details</th></tr></thead><tbody id="rows"></tbody>
+  </table></div>
+  <div class="actions"><button id="more" class="secondary" type="button" hidden>Show 100 more</button><span id="rowCount" class="muted"></span></div>
+</section>
+
+<section id="evidence" class="panel" hidden aria-labelledby="evidenceTitle">
+  <div class="heading"><h2 id="evidenceTitle" tabindex="-1">Oasis details</h2><span id="villageDistance" class="muted"></span></div>
+  <p id="evidenceSummary" class="muted"></p>
+  <div class="evidence-layout">
+    <div><div id="localMap" class="map"></div><div class="legend">
+      <span style="--dot:var(--clay)">Clay</span><span style="--dot:var(--iron)">Iron</span><span style="--dot:var(--wood)">Wood</span><span style="--dot:var(--crop)">Crop</span><span style="--dot:#ff8098">Village</span>
+    </div><p class="note">The circle is the selected farming radius; the centre is the suggested village. Hybrid oases count once under their non-crop resource.</p></div>
+    <div id="evidenceScroll" class="scroll"><table aria-label="Every counted oasis"><thead><tr><th>Oasis</th><th>Type</th><th>Fields</th><th>Points</th></tr></thead><tbody id="evidenceRows"></tbody></table></div>
+  </div>
+</section>
+
+<section id="coverage" class="panel" hidden>
+  <h2>Scan coverage &amp; exclusions</h2><p id="coverageSummary" class="note"></p>
+  <div class="coverage-layout">
+    <div><canvas id="coverageMap" width="401" height="401" role="img" aria-label="Recorded map tiles, with unscanned cells shown dark"></canvas><div class="legend">
+      <span style="--dot:#10202b">Unscanned</span><span style="--dot:#51677b">Recorded land</span><span style="--dot:#9cddc5">Free oasis</span><span style="--dot:#ff8098">Village</span>
+    </div><small id="coverageAxes"></small></div>
+    <div><ul id="audit" class="audit-list"></ul><p class="note">Missing tiles are not assumed empty. No result is a promise that an area is unfarmed: this reflects only the snapshots you imported. Import adjacent scans to fill gaps, then calculate again.</p></div>
+  </div>
+</section>
+
+<details class="panel explanation"><summary>How the scoring works</summary>
+  <p>Weighted mode uses the same smooth base priorities as the TS7 report:</p>
+  <div class="scroll"><table><thead><tr><th>Distance</th><th>Clay / iron</th><th>Wood</th><th>Crop-only</th></tr></thead><tbody>
+    <tr><td>1 field</td><td>3</td><td>1.5</td><td>1</td></tr><tr><td>5 fields</td><td>2</td><td>1.5</td><td>1</td></tr>
+    <tr><td>10 fields</td><td>1</td><td>1</td><td>1</td></tr><tr><td>15+ fields</td><td>1</td><td>2</td><td>2</td></tr>
+  </tbody></table></div>
+  <p><code>points = interpolated base priority * (resource value / 100) * exp(-distance strength * max(distance - 1, 0) / 10)</code></p>
+  <p>With the default strength of 2, the extra distance factor drops to 36.79% for each further five fields. Closer always scores better for the same resource at these defaults. Count-only mode ignores all resource values and distance weights: one free oasis is one point.</p>
+  <p>Clay/crop and iron/crop count as clay and iron; wood/crop counts as wood. Crop-only 25% and 50% each count once. Owned oases are excluded. Animals, troop losses, actual loot and production are not part of this score. All radii are Euclidean circles, not squares.</p>
+  <p>Sites are filtered before ranking and area separation. Weighted ties favor more oases within 10 fields, then clay/iron within 10, then the selected-radius total. Count-only ties favor more within 10, then 5. Coordinates break remaining ties.</p>
+</details>
+<p class="footer">Calculations use your imported dump in this browser. No built-in map data. Map links open only when clicked. Check the current game state before settling.</p>
+</main>
+<script id="pve-core">'use strict';
+
+((root) => {
+  const GROUPS = Object.freeze(['clay', 'iron', 'wood', 'crop']);
+  const ANCHORS = Object.freeze([1, 5, 10, 15]);
+  const PRIORITIES = Object.freeze({
+    clay: Object.freeze([3, 2, 1, 1]), iron: Object.freeze([3, 2, 1, 1]),
+    wood: Object.freeze([1.5, 1.5, 1, 2]), crop: Object.freeze([1, 1, 1, 2])
+  });
+  const DEFAULTS = Object.freeze({
+    half: 200, quadrant: 'all', radius: 20, quietRadius: 10, separation: 20,
+    mode: 'weighted', clayIron: 1, wood: 1, crop: 1, distanceStrength: 2
+  });
+  const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+  const key = tile => `${tile.x}|${tile.y}`;
+  const coord = tile => `(${tile.x}|${tile.y})`;
+  const wrap = (value, half) => {
+    const size = half * 2 + 1;
+    return ((value + half) % size + size) % size - half;
+  };
+  const distanceSquared = (a, b, half) => wrap(a.x - b.x, half) ** 2 + wrap(a.y - b.y, half) ** 2;
+
+  function options(input = {}) {
+    const result = { ...DEFAULTS, ...input };
+    if (![200, 400].includes(result.half)) throw new Error('Choose a world spanning -200..200 or -400..400.');
+    if (!['all', '++', '+-', '-+', '--'].includes(result.quadrant)) throw new Error('Choose a valid quadrant.');
+    if (![10, 15, 20].includes(result.radius)) throw new Error('Choose an oasis radius of 10, 15 or 20 fields.');
+    if (!['weighted', 'equal'].includes(result.mode)) throw new Error('Choose weighted scoring or count-only.');
+    for (const [name, max, label] of [
+      ['quietRadius', 50, 'Village exclusion'], ['separation', 100, 'Area spacing']
+    ]) {
+      if (!Number.isInteger(result[name]) || result[name] < 0 || result[name] > max) {
+        throw new Error(`${label} must be a whole number from 0 to ${max}.`);
+      }
+    }
+    for (const [name, label] of [
+      ['clayIron', 'Clay / iron multiplier'], ['wood', 'Wood multiplier'],
+      ['crop', 'Crop multiplier'], ['distanceStrength', 'Distance strength']
+    ]) {
+      if (!Number.isFinite(result[name]) || result[name] < 0 || result[name] > 10) {
+        throw new Error(`${label} must be between 0 and 10.`);
+      }
+    }
+    if (result.mode === 'weighted' && result.clayIron + result.wood + result.crop === 0) {
+      throw new Error('Value at least one resource above 0%, or use count-only mode.');
+    }
+    return result;
+  }
+
+  function serverOrigin(value) {
+    const text = value.trim();
+    if (!text) return '';
+    let url;
+    try { url = new URL(text); } catch { throw new Error('Enter an HTTPS Travian server URL, or leave it blank.'); }
+    if (url.protocol !== 'https:' || url.username || url.password || url.port ||
+        /\s|\\/.test(text) || !/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+travian\.com$/i.test(url.hostname)) {
+      throw new Error('Use an HTTPS travian.com server URL without credentials or a custom port.');
+    }
+    return url.origin;
+  }
+
+  function mapUrl(server, tile) {
+    const origin = serverOrigin(server);
+    if (!origin) return '';
+    return `${origin}/karte.php?zoom=2&x=${tile.x}&y=${tile.y}`;
+  }
+
+  function normalizeTile(raw, number) {
+    if (!record(raw) || !record(raw.position)) throw new Error(`Tile ${number} has no position object.`);
+    const { x, y } = raw.position, label = coord({ x, y });
+    if (![x, y].every(n => Number.isInteger(n) && Math.abs(n) <= 400)) {
+      throw new Error(`Tile ${number} needs integer coordinates in -400..400.`);
+    }
+    if (typeof raw.title !== 'string' || typeof raw.text !== 'string') {
+      throw new Error(`Tile ${label} needs a title and tooltip.`);
+    }
+    for (const field of ['uid', 'did']) {
+      if (raw[field] != null && (!Number.isSafeInteger(raw[field]) || raw[field] < -1)) {
+        throw new Error(`Invalid ${field} at ${label}.`);
+      }
+    }
+    const bonuses = {};
+    for (const match of raw.text.matchAll(/\{a:(r[1-4])\}\s*\{a\.\1\}\s*(\d+)%/g)) {
+      const percent = Number(match[2]);
+      if (Object.hasOwn(bonuses, match[1]) || ![25, 50].includes(percent)) {
+        throw new Error(`Unexpected resource bonus at ${label}.`);
+      }
+      bonuses[match[1]] = percent;
+    }
+    const resources = Object.keys(bonuses);
+    if ((raw.text.match(/\{a:r[^}]*\}/g) || []).length !== resources.length) {
+      throw new Error(`Unreadable resource bonus at ${label}.`);
+    }
+    if (resources.filter(resource => resource !== 'r4').length > 1) {
+      throw new Error(`Unexpected oasis resource combination at ${label}.`);
+    }
+    const layout = raw.title.match(/^\{k\.vt\}\s+\{k\.f(1[0-2]|[1-9])\}$/);
+    if (raw.title.startsWith('{k.vt}') && !layout) throw new Error(`Unknown settlement layout at ${label}.`);
+    const oasis = resources.length > 0 || ['{k.fo}', '{k.bt}'].includes(raw.title);
+    const owned = (raw.uid || 0) > 0 || (raw.did || 0) > 0;
+    if (oasis && !resources.length) throw new Error(`Oasis ${label} has no readable resource bonuses.`);
+    if (oasis && (layout || raw.title.startsWith('{k.dt}'))) throw new Error(`Contradictory tile type at ${label}.`);
+    if ((layout || raw.title === '{k.fo}') && owned) throw new Error(`Tile ${label} is labelled free but has an owner.`);
+    const free = oasis && raw.title === '{k.fo}' && (raw.did === undefined || raw.did === -1);
+    const group = Object.hasOwn(bonuses, 'r2') ? 'clay' : Object.hasOwn(bonuses, 'r3') ? 'iron'
+      : Object.hasOwn(bonuses, 'r1') ? 'wood' : oasis ? 'crop' : null;
+    return {
+      x, y, layout: layout ? Number(layout[1]) : null, group, free,
+      kind: oasis ? 'oasis' : layout ? 'empty' : raw.title.startsWith('{k.dt}') || owned ? 'village' : 'terrain'
+    };
+  }
+
+  function parseDump(text, name = 'Pasted JSON') {
+    if (typeof text !== 'string') throw new Error('The dump must contain JSON text.');
+    let data;
+    try { data = JSON.parse(text.replace(/^\uFEFF/, '').trim()); }
+    catch { throw new Error('Invalid JSON. Paste the complete map-position response JSON, without extra text.'); }
+    const responses = Array.isArray(data) ? data : [data];
+    if (!responses.length) throw new Error('The dump contains no map responses.');
+    const tiles = new Map();
+    let observations = 0, changes = 0;
+    for (let index = 0; index < responses.length; index++) {
+      const response = responses[index];
+      const entries = record(response) ? response.tiles ?? response.data?.tiles : null;
+      if (!Array.isArray(entries)) throw new Error(`Response ${index + 1} has no tiles array.`);
+      for (const raw of entries) {
+        const tile = normalizeTile(raw, ++observations), id = key(tile);
+        if (tiles.has(id) && JSON.stringify(tiles.get(id)) !== JSON.stringify(tile)) changes++;
+        tiles.set(id, tile);
+      }
+    }
+    if (!tiles.size) throw new Error('The dump contains no map tiles.');
+    return { name, tiles: [...tiles.values()], observations, changes, duplicates: observations - tiles.size };
+  }
+
+  function emptyDataset() {
+    return { tiles: [], sources: [], observations: 0 };
+  }
+
+  function mergeDumps(dataset, captures) {
+    const tiles = new Map(dataset.tiles.map(tile => [key(tile), tile]));
+    const sources = [...dataset.sources];
+    let observations = dataset.observations;
+    for (const capture of captures) {
+      let added = 0, updated = capture.changes;
+      for (const tile of capture.tiles) {
+        const id = key(tile);
+        if (!tiles.has(id)) added++;
+        else if (JSON.stringify(tiles.get(id)) !== JSON.stringify(tile)) updated++;
+        tiles.set(id, tile);
+      }
+      observations += capture.observations;
+      sources.push({ name: capture.name, observations: capture.observations, added, updated, overlaps: capture.observations - added });
+    }
+    return { tiles: [...tiles.values()], sources, observations };
+  }
+
+  function priority(group, distance) {
+    const values = PRIORITIES[group];
+    if (!values || !Number.isFinite(distance) || distance < 0) throw new Error('Invalid oasis type or distance.');
+    if (distance <= 1) return values[0];
+    for (let i = 1; i < ANCHORS.length; i++) {
+      if (distance <= ANCHORS[i]) {
+        const fraction = (distance - ANCHORS[i - 1]) / (ANCHORS[i] - ANCHORS[i - 1]);
+        return values[i - 1] + (values[i] - values[i - 1]) * fraction;
+      }
+    }
+    return values[3];
+  }
+
+  function points(group, distance, settings) {
+    if (settings.mode === 'equal') return 1;
+    const multiplier = group === 'clay' || group === 'iron' ? settings.clayIron : settings[group];
+    return priority(group, distance) * multiplier * Math.exp(-settings.distanceStrength * Math.max(distance - 1, 0) / 10);
+  }
+
+  function inQuadrant(tile, quadrant) {
+    if (quadrant === 'all') return true;
+    return (quadrant[0] === '+' ? tile.x > 0 : tile.x < 0) && (quadrant[1] === '+' ? tile.y > 0 : tile.y < 0);
+  }
+
+  function circleSpans(radius) {
+    const spans = [];
+    for (let dy = -radius; dy <= radius; dy++) spans.push([dy, Math.floor(Math.sqrt(radius * radius - dy * dy))]);
+    return spans;
+  }
+
+  function circleCount(prefix, x, y, spans, size, stopAtOne = false) {
+    let count = 0;
+    for (const [dy, reach] of spans) {
+      const start = ((y + dy + size) % size) * (size + 1);
+      const left = x - reach, right = x + reach;
+      if (left < 0) count += prefix[start + size] - prefix[start + size + left] + prefix[start + right + 1];
+      else if (right >= size) count += prefix[start + size] - prefix[start + left] + prefix[start + right - size + 1];
+      else count += prefix[start + right + 1] - prefix[start + left];
+      if (stopAtOne && count) return count;
+    }
+    return count;
+  }
+
+  function separate(rows, separation, half) {
+    if (!separation) return rows.map((_, index) => index);
+    const size = half * 2 + 1, bins = Math.max(1, Math.floor(size / separation)), width = size / bins;
+    const buckets = new Map(), selected = [];
+    rows.forEach((tile, index) => {
+      const bx = Math.min(bins - 1, Math.floor((tile.x + half) / width));
+      const by = Math.min(bins - 1, Math.floor((tile.y + half) / width));
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const bucket = buckets.get(((by + dy + bins) % bins) * bins + (bx + dx + bins) % bins) || [];
+        if (bucket.some(other => distanceSquared(tile, other, half) < separation * separation)) return;
+      }
+      const id = by * bins + bx;
+      if (!buckets.has(id)) buckets.set(id, []);
+      buckets.get(id).push(tile);
+      selected.push(index);
+    });
+    return selected;
+  }
+
+  function analyze(tiles, input = {}, progress = () => {}) {
+    const settings = options(input), { half, radius, quietRadius } = settings, size = half * 2 + 1;
+    if (!tiles.length) throw new Error('Add a map dump first.');
+    progress('Indexing observed tiles');
+    const kinds = new Uint8Array(size * size), targets = [], candidates = [];
+    const summary = {
+      known: tiles.length, worldCells: size * size, villages: 0, free: 0, owned: 0,
+      families: [0, 0, 0, 0], quadrants: { '++': 0, '+-': 0, '-+': 0, '--': 0, axes: 0 },
+      observedCandidates: 0, excludedVillages: 0, unknownQuiet: 0, incompleteFarm: 0, eligible: 0, noValue: 0
+    };
+    for (const tile of tiles) {
+      if (Math.abs(tile.x) > half || Math.abs(tile.y) > half) {
+        throw new Error(`Tile ${coord(tile)} lies outside this world. Choose the correct world size before calculating.`);
+      }
+      const index = (tile.y + half) * size + tile.x + half;
+      if (kinds[index]) throw new Error(`Duplicate coordinate ${coord(tile)} must be merged before ranking.`);
+      const group = GROUPS.indexOf(tile.group);
+      kinds[index] = tile.free ? 4 + group : tile.kind === 'empty' ? 2 : tile.kind === 'village' ? 3 : 1;
+      if (tile.free) {
+        if (group < 0) throw new Error(`Unknown free oasis type at ${coord(tile)}.`);
+        targets.push({ x: tile.x + half, y: tile.y + half, group });
+        summary.free++; summary.families[group]++;
+      } else if (tile.kind === 'oasis') summary.owned++;
+      if (tile.kind === 'village') summary.villages++;
+      if (tile.kind === 'empty' && inQuadrant(tile, settings.quadrant)) candidates.push(tile);
+      const quadrant = !tile.x || !tile.y ? 'axes' : `${tile.x > 0 ? '+' : '-'}${tile.y > 0 ? '+' : '-'}`;
+      summary.quadrants[quadrant]++;
+    }
+    summary.observedCandidates = candidates.length;
+    const knownPrefix = new Uint32Array(size * (size + 1)), villagePrefix = new Uint32Array(knownPrefix.length);
+    for (let y = 0; y < size; y++) {
+      const start = y * (size + 1);
+      for (let x = 0; x < size; x++) {
+        const kind = kinds[y * size + x];
+        knownPrefix[start + x + 1] = knownPrefix[start + x] + (kind ? 1 : 0);
+        villagePrefix[start + x + 1] = villagePrefix[start + x] + (kind === 3 ? 1 : 0);
+      }
+    }
+    const quietSpans = circleSpans(quietRadius), farmSpans = circleSpans(radius);
+    const requiredQuiet = quietSpans.reduce((sum, [, reach]) => sum + 2 * reach + 1, 0);
+    const requiredFarm = farmSpans.reduce((sum, [, reach]) => sum + 2 * reach + 1, 0);
+    const rows = [], eligibleIndex = new Uint32Array(size * size);
+    progress('Checking village exclusion and complete circular coverage');
+    for (const tile of candidates) {
+      const x = tile.x + half, y = tile.y + half;
+      if (circleCount(villagePrefix, x, y, quietSpans, size, true)) { summary.excludedVillages++; continue; }
+      if (circleCount(knownPrefix, x, y, quietSpans, size) !== requiredQuiet) { summary.unknownQuiet++; continue; }
+      if (radius > quietRadius && circleCount(knownPrefix, x, y, farmSpans, size) !== requiredFarm) {
+        summary.incompleteFarm++; continue;
+      }
+      rows.push({ x: tile.x, y: tile.y, layout: tile.layout, score: 0, total: 0, all5: 0, all10: 0, ci10: 0, counts: [0, 0, 0, 0] });
+      eligibleIndex[y * size + x] = rows.length;
+    }
+    summary.eligible = rows.length;
+    progress('Scoring nearby free oases');
+    const offsets = [];
+    for (const [dy, reach] of farmSpans) for (let dx = -reach; dx <= reach; dx++) {
+      const squared = dx * dx + dy * dy, distance = Math.sqrt(squared);
+      offsets.push({ dx, dy, squared, weights: GROUPS.map(group => points(group, distance, settings)) });
+    }
+    if (rows.length) for (const target of targets) {
+      for (const offset of offsets) {
+        let x = target.x + offset.dx, y = target.y + offset.dy;
+        if (x < 0) x += size; else if (x >= size) x -= size;
+        if (y < 0) y += size; else if (y >= size) y -= size;
+        const index = eligibleIndex[y * size + x];
+        if (!index) continue;
+        const row = rows[index - 1];
+        row.score += offset.weights[target.group];
+        row.total++; row.counts[target.group]++;
+        if (offset.squared <= 25) row.all5++;
+        if (offset.squared <= 100) { row.all10++; if (target.group < 2) row.ci10++; }
+      }
+    }
+    const ranked = rows.filter(row => row.score > 0);
+    summary.noValue = rows.length - ranked.length;
+    for (const row of ranked) row.sortScore = Math.round(row.score * 1e8) / 1e8;
+    ranked.sort(settings.mode === 'weighted'
+      ? (a, b) => b.sortScore - a.sortScore || b.all10 - a.all10 || b.ci10 - a.ci10 || b.total - a.total || a.x - b.x || a.y - b.y
+      : (a, b) => b.total - a.total || b.all10 - a.all10 || b.all5 - a.all5 || a.x - b.x || a.y - b.y);
+    progress('Separating distinct village areas');
+    const areas = separate(ranked, settings.separation, half);
+    ranked.forEach((row, index) => { row.rank = index + 1; row.areaRank = null; delete row.sortScore; });
+    areas.forEach((index, rank) => { ranked[index].areaRank = rank + 1; });
+    return { settings, summary, rows: ranked, areas, requiredQuiet, requiredFarm };
+  }
+
+  function evidence(tiles, site, settings) {
+    const targets = [];
+    let nearestVillageSquared = Infinity;
+    for (const tile of tiles) {
+      const squared = distanceSquared(site, tile, settings.half);
+      if (tile.kind === 'village') nearestVillageSquared = Math.min(nearestVillageSquared, squared);
+      if (!tile.free || squared > settings.radius * settings.radius) continue;
+      const distance = Math.sqrt(squared);
+      targets.push({ ...tile, distance, base: priority(tile.group, distance), points: points(tile.group, distance, settings) });
+    }
+    targets.sort((a, b) => a.distance - b.distance || a.x - b.x || a.y - b.y);
+    return { targets, nearestVillage: Number.isFinite(nearestVillageSquared) ? Math.sqrt(nearestVillageSquared) : null };
+  }
+
+  function csv(result) {
+    const header = 'rank,distinct_area_rank,x,y,layout,score,oases_r5,oases_r10,clay_iron_r10,oases_selected,clay,iron,wood,crop,oasis_radius,village_exclusion_radius,area_spacing,quadrant,mode,distance_strength,clay_iron_multiplier,wood_multiplier,crop_multiplier,world_half';
+    const s = result.settings;
+    return [header, ...result.rows.map(row => [
+      row.rank, row.areaRank ?? '', row.x, row.y, row.layout, row.score.toFixed(8), row.all5, row.all10, row.ci10, row.total,
+      ...row.counts, s.radius, s.quietRadius, s.separation, s.quadrant, s.mode, s.distanceStrength, s.clayIron, s.wood, s.crop, s.half
+    ].join(','))].join('\r\n') + '\r\n';
+  }
+
+  const api = { GROUPS, ANCHORS, PRIORITIES, DEFAULTS, options, serverOrigin, mapUrl, normalizeTile, parseDump,
+    emptyDataset, mergeDumps, priority, points, wrap, distanceSquared, inQuadrant, analyze, separate, evidence, csv };
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  root.TravianPveVillage = api;
+})(globalThis);
+</script>
+<script id="pve-worker" type="text/plain">'use strict';
+
+self.onmessage = async event => {
+  const { task, dataset, inputs, settings } = event.data;
+  const api = self.TravianPveVillage;
+  try {
+    let value;
+    if (task === 'import') {
+      const captures = [];
+      for (const input of inputs) {
+        self.postMessage({ type: 'progress', message: `Reading ${input.name}` });
+        const text = input.file ? await input.file.text() : input.text;
+        captures.push(api.parseDump(text, input.name));
+      }
+      value = api.mergeDumps(dataset, captures);
+    } else if (task === 'calculate') {
+      value = api.analyze(dataset.tiles, settings, message => self.postMessage({ type: 'progress', message }));
+    } else {
+      throw new Error('Unknown calculation request.');
+    }
+    self.postMessage({ type: 'complete', value });
+  } catch (error) {
+    self.postMessage({ type: 'error', message: error.message || 'The dump could not be processed.' });
+  }
+};
+</script>
+<script id="pve-ui">'use strict';
+
+(() => {
+  const api = globalThis.TravianPveVillage, $ = id => document.getElementById(id);
+  const number = value => value.toLocaleString('en-US');
+  const node = (tag, text, className) => {
+    const element = document.createElement(tag);
+    if (text !== undefined) element.textContent = text;
+    if (className) element.className = className;
+    return element;
+  };
+  const COLORS = { clay: '#eda275', iron: '#82baff', wood: '#56b995', crop: '#e4cf7b', village: '#ff8098' };
+  let dataset = api.emptyDataset(), result = null, worker = null, workerUrl = '', shown = 0, server = '';
+
+  function error(message = '') {
+    $('error').textContent = message; $('error').hidden = !message;
+  }
+
+  function controls(busy) {
+    $('importFields').disabled = busy; $('settingsFields').disabled = busy;
+    $('defaults').disabled = busy; $('calculate').disabled = busy || !dataset.tiles.length;
+    $('clear').disabled = busy || !dataset.tiles.length;
+    $('export').disabled = busy || !result?.rows.length;
+    $('busy').hidden = !busy;
+  }
+
+  function stopWorker() {
+    if (worker) worker.terminate();
+    if (workerUrl) URL.revokeObjectURL(workerUrl);
+    worker = null; workerUrl = '';
+    controls(false);
+  }
+
+  function invalidate(message = '') {
+    result = null;
+    for (const id of ['results', 'evidence', 'coverage']) $(id).hidden = true;
+    $('export').disabled = true;
+    $('status').textContent = message;
+  }
+
+  function loadSummary() {
+    $('datasetSummary').textContent = dataset.tiles.length
+      ? `${number(dataset.tiles.length)} unique tiles from ${number(dataset.observations)} observations in ${number(dataset.sources.length)} import(s).`
+      : 'No dump loaded.';
+    $('sources').hidden = !dataset.sources.length;
+    $('sourceList').replaceChildren(...dataset.sources.map(source => node('li',
+      `${source.name}: ${number(source.added)} added, ${number(source.overlaps)} overlapping observations, ${number(source.updated)} map changes.`)));
+    controls(false);
+  }
+
+  function run(task, payload) {
+    if (worker) return;
+    error(); controls(true); $('status').textContent = '';
+    $('progress').textContent = task === 'import' ? 'Reading dump...' : 'Calculating...';
+    try {
+      workerUrl = URL.createObjectURL(new Blob([
+        $('pve-core').textContent, '\n', $('pve-worker').textContent
+      ], { type: 'text/javascript' }));
+      worker = new Worker(workerUrl);
+      worker.onmessage = event => {
+        const message = event.data;
+        if (message.type === 'progress') { $('progress').textContent = message.message; return; }
+        stopWorker();
+        if (message.type === 'error') { error(message.message); return; }
+        if (task === 'import') {
+          dataset = message.value;
+          $('paste').value = ''; $('files').value = '';
+          invalidate('Scan updated. Click Calculate best villages to rank it.');
+          loadSummary();
+        } else {
+          result = message.value;
+          renderResults(); controls(false);
+        }
+      };
+      worker.onerror = event => {
+        event.preventDefault(); stopWorker();
+        error(event.message || 'The worker could not process this dump. Try a smaller batch.');
+      };
+      worker.postMessage({ task, dataset, ...payload });
+    } catch (failure) { stopWorker(); error(failure.message); }
+  }
+
+  function readSettings() {
+    const mode = $('mode').value;
+    const value = id => {
+      if (!$(id).value.trim()) throw new Error(`Fill in ${$(id).labels[0].firstChild.textContent.trim()}.`);
+      return Number($(id).value);
+    };
+    server = api.serverOrigin($('server').value);
+    return api.options({
+      half: value('half'), quadrant: $('quadrant').value, radius: value('radius'),
+      quietRadius: value('quietRadius'), separation: value('separation'), mode,
+      clayIron: mode === 'equal' ? 1 : value('clayIron') / 100,
+      wood: mode === 'equal' ? 1 : value('wood') / 100,
+      crop: mode === 'equal' ? 1 : value('crop') / 100,
+      distanceStrength: mode === 'equal' ? api.DEFAULTS.distanceStrength : value('distanceStrength')
+    });
+  }
+
+  function coordinate(tile) {
+    const text = `(${tile.x}|${tile.y})`;
+    if (!server) return node('span', text);
+    const link = node('a', text);
+    link.href = api.mapUrl(server, tile); link.target = '_blank'; link.rel = 'noopener noreferrer';
+    link.dataset.x = tile.x; link.dataset.y = tile.y;
+    link.setAttribute('aria-label', `Open Travian map at ${text} in a new tab`);
+    return link;
+  }
+
+  function cell(row, label, value, className) {
+    const td = node('td', undefined, className);
+    td.dataset.label = label;
+    if (value instanceof Node) td.append(value); else td.textContent = String(value);
+    row.append(td);
+    return td;
+  }
+
+  function renderRows() {
+    const end = Math.min(shown + 100, result.areas.length), fragment = document.createDocumentFragment();
+    for (let i = shown; i < end; i++) {
+      const site = result.rows[result.areas[i]], tr = node('tr');
+      tr.dataset.index = result.areas[i];
+      cell(tr, 'Area', i + 1);
+      const location = node('div'); location.append(coordinate(site), node('small', `Empty layout f${site.layout}`));
+      cell(tr, 'Village', location); cell(tr, 'Score', site.score.toFixed(2), 'numeric');
+      cell(tr, 'Oases <=5', site.all5); cell(tr, 'Oases <=10', site.all10); cell(tr, 'Clay/iron <=10', site.ci10);
+      cell(tr, `All <=${result.settings.radius}`, site.total);
+      cell(tr, 'Clay / iron / wood / crop', site.counts.join(' / '));
+      const button = node('button', 'View oases', 'text-button');
+      button.type = 'button';
+      button.addEventListener('click', () => showEvidence(site, true));
+      cell(tr, 'Details', button);
+      fragment.append(tr);
+    }
+    $('rows').append(fragment); shown = end;
+    $('rowCount').textContent = `${number(shown)} / ${number(result.areas.length)} distinct suggestions; ${number(result.rows.length)} qualifying sites in the CSV.`;
+    $('more').hidden = shown >= result.areas.length;
+  }
+
+  function renderResults() {
+    const { summary: s, settings: rules } = result;
+    $('results').hidden = false;
+    $('resultRules').textContent = `${rules.mode === 'equal' ? 'Count-only' : 'Distance-weighted'} ranking | oasis radius ${rules.radius} | no occupied village within ${rules.quietRadius} | ${rules.separation}-field spacing | ${rules.quadrant === 'all' ? 'all quadrants and axes' : rules.quadrant}. ${server ? `Links: ${server}` : 'Add a server URL and recalculate to enable map links.'}`;
+    $('stats').replaceChildren(...[
+      [result.areas.length, 'distinct areas'], [s.eligible, 'fully scanned, clear sites'],
+      [s.free, 'recorded free oases'], [s.villages, 'recorded villages']
+    ].map(([value, label]) => {
+      const element = node('div', undefined, 'stat');
+      element.append(node('strong', number(value)), node('small', label));
+      return element;
+    }));
+    $('empty').hidden = !!result.areas.length;
+    $('empty').textContent = s.eligible
+      ? 'No qualifying site has any positive-value oasis in range. Adjust the resource values or add more scans.'
+      : `No site passes these rules. ${number(s.excludedVillages)} are too close to a recorded village; ${number(s.unknownQuiet + s.incompleteFarm)} lack required scan coverage. Add adjacent dumps or explicitly adjust the radii.`;
+    if (!s.observedCandidates) $('empty').textContent = 'No observed empty village tile is in the selected quadrant. Choose another quadrant or import more scans.';
+    $('rows').replaceChildren(); shown = 0;
+    $('totalHeading').textContent = `All <=${rules.radius}`;
+    $('mixHeading').textContent = `Clay / iron / wood / crop <=${rules.radius}`;
+    renderRows(); renderCoverage();
+    if (result.areas.length) showEvidence(result.rows[result.areas[0]], false);
+    else $('evidence').hidden = true;
+    $('status').textContent = 'Calculation complete. Results use only the imported observations.';
+  }
+
+  function svgElement(tag, attributes = {}) {
+    const element = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
+    return element;
+  }
+
+  function localMap(site, targets) {
+    const { radius, half } = result.settings, scale = 210 / radius;
+    const svg = svgElement('svg', { viewBox: '0 0 460 460', role: 'img', 'aria-label': `Oases around (${site.x}|${site.y})` });
+    svg.append(svgElement('circle', { cx: 230, cy: 230, r: 210, fill: 'none', stroke: '#51677b', 'stroke-width': 1 }));
+    svg.append(svgElement('path', { d: 'M230 14V446 M14 230H446', stroke: '#283949', 'stroke-width': 1 }));
+    const villages = dataset.tiles.filter(tile => tile.kind === 'village' && api.distanceSquared(tile, site, half) <= radius * radius);
+    for (const tile of [...targets, ...villages]) {
+      const x = 230 + api.wrap(tile.x - site.x, half) * scale;
+      const y = 230 - api.wrap(tile.y - site.y, half) * scale;
+      const marker = svgElement('circle', { cx: x, cy: y, r: 4, fill: COLORS[tile.kind === 'village' ? 'village' : tile.group] });
+      const title = svgElement('title');
+      title.textContent = `${tile.kind === 'village' ? 'Village' : tile.group} (${tile.x}|${tile.y})`;
+      marker.append(title);
+      if (server) {
+        const link = svgElement('a', { href: api.mapUrl(server, tile), target: '_blank', rel: 'noopener noreferrer' });
+        link.append(marker); svg.append(link);
+      } else svg.append(marker);
+    }
+    svg.append(svgElement('path', { d: 'M224 230H236 M230 224V236', stroke: '#ffffff', 'stroke-width': 3 }));
+    $('localMap').replaceChildren(svg);
+  }
+
+  function showEvidence(site, focus) {
+    const detail = api.evidence(dataset.tiles, site, result.settings);
+    $('evidence').hidden = false;
+    $('evidenceTitle').replaceChildren(node('span', `Area ${site.areaRank}: `), coordinate(site));
+    $('evidenceSummary').textContent = `${site.total} free oases within ${result.settings.radius} fields; ${site.score.toFixed(4)} points. Fully scanned and village-free through ${result.settings.quietRadius} fields.`;
+    $('villageDistance').textContent = detail.nearestVillage === null
+      ? 'No occupied village recorded in the dump.'
+      : `Nearest recorded village: ${detail.nearestVillage.toFixed(2)} fields`;
+    const fragment = document.createDocumentFragment();
+    for (const target of detail.targets) {
+      const tr = node('tr');
+      cell(tr, 'Oasis', coordinate(target)); cell(tr, 'Type', target.group, target.group);
+      cell(tr, 'Fields', target.distance.toFixed(2)); cell(tr, 'Points', target.points.toFixed(4));
+      fragment.append(tr);
+    }
+    $('evidenceRows').replaceChildren(fragment); $('evidenceScroll').scrollTop = 0;
+    localMap(site, detail.targets);
+    for (const row of $('rows').children) row.classList.toggle('selected', result.rows[Number(row.dataset.index)] === site);
+    if (focus) $('evidenceTitle').focus();
+  }
+
+  function renderCoverage() {
+    const { summary: s, settings: rules } = result;
+    $('coverage').hidden = false;
+    $('coverageSummary').textContent = `${number(s.known)} / ${number(s.worldCells)} world tiles recorded (${(s.known / s.worldCells * 100).toFixed(2)}%). ${number(s.owned)} owned oases are not farm targets. Each accepted site has all ${number(result.requiredFarm)} farming-circle cells and all ${number(result.requiredQuiet)} exclusion-circle cells recorded.`;
+    const lines = [
+      `${number(s.observedCandidates)} observed empty sites in this quadrant selection.`,
+      `${number(s.excludedVillages)} excluded: an occupied village is ${rules.quietRadius} fields away or closer.`,
+      `${number(s.unknownQuiet)} excluded: no village seen inside the exclusion circle, but some of that circle is unscanned.`,
+      `${number(s.incompleteFarm)} excluded: the exclusion circle is clear and fully scanned, but the outer oasis circle has gaps.`,
+      `${number(s.eligible)} pass both coverage and village checks; ${number(s.noValue)} of these have no positive-value oasis in range.`,
+      ...['++', '+-', '-+', '--'].map(q => `${q}: ${number(s.quadrants[q])} / ${number(rules.half ** 2)} tiles scanned.`)
+    ];
+    $('audit').replaceChildren(...lines.map(text => node('li', text)));
+    const canvas = $('coverageMap'), size = rules.half * 2 + 1;
+    canvas.width = canvas.height = size;
+    const context = canvas.getContext('2d'), image = context.createImageData(size, size);
+    for (let i = 0; i < image.data.length; i += 4) {
+      image.data[i] = 16; image.data[i + 1] = 32; image.data[i + 2] = 43; image.data[i + 3] = 255;
+    }
+    for (const tile of dataset.tiles) {
+      const index = ((rules.half - tile.y) * size + tile.x + rules.half) * 4;
+      const color = tile.kind === 'village' ? [255, 128, 152] : tile.free ? [156, 221, 197] : [81, 103, 123];
+      image.data.set(color, index);
+    }
+    context.putImageData(image, 0, 0);
+    $('coverageAxes').textContent = `X: -${rules.half} (left) to +${rules.half} (right). Y: +${rules.half} (top) to -${rules.half} (bottom).`;
+  }
+
+  function modeControls() {
+    const equal = $('mode').value === 'equal';
+    for (const id of ['clayIron', 'wood', 'crop', 'distanceStrength']) $(id).disabled = equal;
+    $('weightHint').textContent = equal
+      ? 'Count-only mode ignores these values and the distance strength. Every free oasis is worth one point.'
+      : "100% preserves the previous resource curve. 200% doubles that family's points; 0% ignores it.";
+  }
+
+  $('addFiles').addEventListener('click', () => {
+    const inputs = [...$('files').files].map(file => ({ name: file.name, file }));
+    if (!inputs.length) { error('Select one or more JSON dump files first.'); return; }
+    run('import', { inputs });
+  });
+  $('addPaste').addEventListener('click', () => {
+    if (!$('paste').value.trim()) { error('Paste the complete map JSON first.'); return; }
+    run('import', { inputs: [{ name: `Pasted JSON ${dataset.sources.length + 1}`, text: $('paste').value }] });
+  });
+  $('calculate').addEventListener('click', () => {
+    error();
+    try {
+      const settings = readSettings();
+      invalidate(); run('calculate', { settings });
+    } catch (failure) { error(failure.message); }
+  });
+  $('cancel').addEventListener('click', () => { stopWorker(); $('status').textContent = 'Cancelled. Your previously imported data is unchanged.'; });
+  $('clear').addEventListener('click', () => {
+    dataset = api.emptyDataset(); error(); invalidate('Scan cleared.'); loadSummary();
+  });
+  $('settingsFields').addEventListener('input', () => {
+    error(); modeControls();
+    invalidate(dataset.tiles.length ? 'Settings changed. Click Calculate best villages to apply them.' : '');
+  });
+  $('settingsFields').addEventListener('change', modeControls);
+  $('defaults').addEventListener('click', () => {
+    for (const id of ['radius', 'quietRadius', 'quadrant', 'mode', 'separation', 'distanceStrength']) $(id).value = api.DEFAULTS[id];
+    for (const id of ['clayIron', 'wood', 'crop']) $(id).value = 100;
+    modeControls(); error(); invalidate(dataset.tiles.length ? 'Scoring defaults restored. Click Calculate best villages.' : '');
+  });
+  $('more').addEventListener('click', renderRows);
+  $('export').addEventListener('click', () => {
+    if (!result) return;
+    const url = URL.createObjectURL(new Blob([api.csv(result)], { type: 'text/csv;charset=utf-8' }));
+    const link = node('a');
+    link.href = url; link.download = 'travian-pve-villages.csv';
+    document.body.append(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+  });
+  addEventListener('pagehide', stopWorker);
+  modeControls(); loadSummary();
+})();
+</script>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"340927ebc211466b92ab0a2bde9e1496"}'></script>
+</body>
+</html>

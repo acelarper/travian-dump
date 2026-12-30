@@ -38,24 +38,17 @@ input[type=checkbox]{accent-color:var(--green);width:18px;height:18px;margin:0}
 #now{font:600 27px/1.2 var(--mono);color:var(--green)}
 #device small{margin:0}
 #margin{color:var(--gold);font-size:14px}
-#totals{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px 0;border-block:1px solid var(--line);margin:18px 0 12px;padding:14px 0}
+#totals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 0;border-block:1px solid var(--line);margin:18px 0 12px;padding:14px 0}
 #totals div{padding:0 15px;border-left:1px solid var(--line);min-width:0}
-#totals div:first-child{padding-left:0;border:0}
+#totals div:nth-child(4n+1){padding-left:0;border:0}
 #totals span{display:block;color:var(--dim);font-size:13px;overflow-wrap:anywhere}
 #totals b{font-size:22px;font-weight:600;letter-spacing:-.4px}
 #totals em{margin-left:6px;color:var(--green);font-style:normal;font-size:12px}
 #totals .exact small,#queue .exact .range,#queue .exact .kind,#queue .exact .eta{color:var(--gold)}
 #totals .support b{color:var(--green)}
-#summary,#reserve{margin:9px 0;font-size:14px}
+#summary{margin:9px 0;font-size:14px}
 #summary>div{margin-top:5px}
 #summary b{color:var(--green)}
-#risk{color:var(--gold)}
-#hero-form{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin-top:10px}
-#trip{font:16px var(--mono);width:94px;padding:6px;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:4px}
-#hero-form label{display:flex;gap:6px;align-items:center;font-size:13px}
-#hero-message{font-size:13px}
-#cuts{color:var(--gold);font-size:14px;margin-top:10px}
-#cuts b{font-family:var(--mono)}
 #priority{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 16px;width:100%;text-align:left;margin-top:9px;color:var(--gold);border-color:#685334}
 #priority b{font:600 18px var(--mono)}
 #priority.urgent{background:#311d24;border-color:#b25d64;color:var(--bad)}
@@ -121,19 +114,10 @@ td b{font-weight:600}
 #queue .done .order b{text-decoration:line-through}
 #queue tr{scroll-margin-top:22px}
 #positions,#routes{margin-top:20px}
-#routes .bar{margin:22px 0 6px}
-#routes h2{font-size:18px}
-#routes p{margin:5px 0}
-#home-routes{display:grid;grid-template-columns:1fr 1fr;gap:10px 38px;margin:15px 0}
-#home-routes h3{font-size:16px;margin:0 0 6px;color:var(--green)}
-.route-row{display:flex;gap:12px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
-.route-row .mono{font-size:18px;color:var(--green)}
-.route-row b{font-size:16px;flex:1}
-.route-row .amount{min-width:88px}
-.amount{font:600 15px var(--mono);color:var(--green);padding:4px 9px;min-height:31px}
-.amount:focus-visible{outline-offset:0}
-#copy-status{font-size:13px;color:var(--green)}
-#copy-status.error{color:var(--bad)}
+#routes p,#positions p{margin:6px 0 14px}
+.route-row{display:flex;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.route-row b{font:600 16px var(--mono);color:var(--green)}
+.route-row a{min-width:142px}
 @media(max-width:880px){
   main{padding:20px 15px 48px}
   #totals{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 10px}
@@ -172,10 +156,8 @@ td b{font-weight:600}
   #queue .eta{grid-column:3;grid-row:3;padding:0}
   #queue td.wait,#queue td.eta{font-size:15px}
   #queue .wait::before,#queue .eta::before{content:attr(data-label);display:block;color:var(--dim);font:12px "Segoe UI",sans-serif}
-  #home-routes{grid-template-columns:1fr}
-  .route-row{gap:8px}
-  #cap-routes .route-row{display:grid;grid-template-columns:auto 1fr auto}
-  #cap-routes .trips{grid-column:3;text-align:right;font-size:12px}
+  .route-row{flex-wrap:wrap;gap:6px 14px}
+  .route-row span{flex-basis:100%}
 }
 @media(max-width:390px){
   .window .range{font-size:13px}
@@ -208,14 +190,14 @@ td b{font-weight:600}
   <section id="report" hidden>
     <header class="bar">
       <div id="identity"><h1>Defence</h1><span id="server" class="muted"></span></div>
-      <div id="impact">Oni &nbsp;<span id="date"></span> <b id="hit"></b> ST<small id="margin"></small></div>
+      <div id="impact"><span id="date"></span> · First hit <b id="hit"></b> ST<small id="margin"></small></div>
       <div id="device"><small>Server time · device UTC</small><span id="now" role="timer" aria-live="off"></span></div>
     </header>
-    <div id="totals" aria-label="Phalanxes by target, assuming no losses"></div>
+    <div id="totals" aria-label="Assigned defence and first hit by village"></div>
     <div class="bar">
       <nav aria-label="Brief sections">
         <button data-tab="schedule" aria-pressed="true">Orders</button>
-        <button data-tab="routes" aria-pressed="false" hidden>Set up routes</button>
+        <button data-tab="routes" aria-pressed="false">Routes</button>
         <button data-tab="positions" aria-pressed="false">All villages</button>
       </nav>
       <span class="muted" id="progress"></span>
@@ -232,42 +214,30 @@ td b{font-weight:600}
     <p id="review"></p>
     <div id="summary"></div>
     <section id="schedule">
-      <p id="cuts"></p>
-      <div id="hero-form">
-        <label>Solo hero trip <input id="trip" maxlength="8" placeholder="MM:SS" autocomplete="off"></label>
-        <button id="apply-trip">Set trip</button>
-        <span id="hero-message" role="status"></span>
-      </div>
       <p id="timing" class="muted"></p>
       <table id="queue">
         <thead><tr><th>Done</th><th>Action</th><th>Order</th><th class="wait">Send in</th><th class="eta">Arrival ST</th><th class="prepare">Open</th></tr></thead>
       </table>
     </section>
     <section id="routes" hidden>
-      <h2 id="route-count"></h2>
-      <p>One route per destination. Use <b>Send at</b> (UTC). Tap an amount to copy.</p>
-      <p id="reserve"></p>
-      <p id="copy-status" role="status"></p>
-      <div class="bar"><h2>Marineford &rarr; Shandora</h2><a id="cap-market" target="_blank" rel="noopener noreferrer">Marineford routes</a></div>
-      <p id="cap-switch"></p>
-      <div id="cap-routes"></div>
-      <p id="capital-plan" class="muted"></p>
-      <div class="bar"><h2>Shandora &rarr; all non-TT anvils</h2><a id="hub-market" target="_blank" rel="noopener noreferrer">Shandora routes</a></div>
-      <p id="hub-switch"></p>
-      <div id="home-routes"></div>
-      <p id="home-plan" class="muted"></p>
+      <h2>Crop routes · ST</h2>
+      <p>Keep the Diet fed until everyone leaves. Check actual stock and the next dispatch in game.</p>
+      <div id="route-list"></div>
+      <p class="muted">Every 30 min: allow 100k crop at Shandora and up to 132k at peak in Alabasta, before production. NPC any shortfall. These are switch times, not merchant departures.</p>
     </section>
     <section id="positions" hidden>
       <h2 id="lineup-date"></h2>
-      <div class="scroll" id="origins"></div>
-      <h2>Wave groups · ST</h2>
       <div class="scroll" id="holds"></div>
+      <h2>First placement and reuse</h2>
+      <div class="scroll" id="origins"></div>
+      <h2>Alternative last sends · native Phalanxes only</h2>
+      <div class="scroll" id="limits"></div>
       <p id="facts" class="muted"></p>
     </section>
     <p id="storage" class="error" role="status"></p>
   </section>
 </main>
-<script id="brief-data" type="application/json">{"version":6,"id":"eu12-20261222-impact","server":"TS12","hit":1797934580000,"spare":900000,"hero":{"from":{"label":"Onigashima","x":-12,"y":195},"to":{"label":"Egghead","x":-16,"y":195},"travel":285000,"arrival":1797935224000,"earliest":1797934582000,"link":"https://ts12.x1.europe.travian.com/build.php?newdid=74127&gid=16&tt=2&eventType=2&targetMapId=2190&x=-16&y=195&troop%5Bt11%5D=1","clock":"https://acelarper.github.io/travian-dump/travian-clock.html"},"total":299153,"incoming":[{"p":35425,"eta":1797931755000},{"p":2000,"eta":1797931777000}],"dawnSent":37425,"timeline":[{"start":1797930000000,"end":1797930900000,"title":"Before sending","quick":false,"exact":false,"grace":0,"steps":[{"kind":"Check","title":"Elbaf + Alabasta","detail":"Verify both now. Keep 15,000 at Elbaf. If Alabasta is hit by 09:36:03, move its cover earlier."},{"kind":"Check","title":"Onigashima · hero defending","detail":"Full health, mounted, Phalanx weapon, no evasion. Check crop at Oni and Shandora."},{"kind":"Check","title":"Rehearse the hero move without sending","detail":"Oni → Egghead. Hero alone. Tick Change home village and verify 04:45 in Rally Point. Ready Tablets of Law."}]},{"start":1797930900000,"end":1797931800000,"title":"Alabasta · keep these 35k in place","quick":false,"exact":false,"grace":0,"steps":[{"kind":"Reinforce","title":"Thriller Bark","to":"Alabasta","p":22643,"eta":1797931264000,"travel":364000,"second":false,"detail":"22,643 Phalanxes","note":"","link":"https://ts12.x1.europe.travian.com/build.php?newdid=97786&gid=16&tt=2&eventType=2&targetMapId=2195&x=-11&y=195&troop%5Bt1%5D=22643"},{"kind":"Reinforce","title":"God Valley","to":"Alabasta","p":10311,"eta":1797931157000,"travel":257000,"second":false,"detail":"10,311 Phalanxes","note":"","link":"https://ts12.x1.europe.travian.com/build.php?newdid=98941&gid=16&tt=2&eventType=2&targetMapId=2195&x=-11&y=195&troop%5Bt1%5D=10311"},{"kind":"Reinforce","title":"Ohara","to":"Alabasta","p":2046,"eta":1797931157000,"travel":257000,"second":false,"detail":"2,046 Phalanxes","note":"","link":"https://ts12.x1.europe.travian.com/build.php?newdid=100227&gid=16&tt=2&eventType=2&targetMapId=2195&x=-11&y=195&troop%5Bt1%5D=2046"}]},{"start":1797931980000,"end":1797932920000,"title":"Oni · long marches","quick":false,"exact":false,"grace":0,"steps":[{"kind":"Reinforce","title":"Elbaf","to":"Onigashima","p":3677,"eta":1797933040000,"travel":1060000,"second":false,"detail":"3,677 Phalanxes","note":"Leave 15,000 at Elbaf.","link":"https://ts12.x1.europe.travian.com/build.php?newdid=91548&gid=16&tt=2&eventType=2&targetMapId=2194&x=-12&y=195&troop%5Bt1%5D=3677"},{"kind":"Reinforce","title":"Skypiea","to":"Onigashima","p":24187,"eta":1797933040000,"travel":1060000,"second":false,"detail":"24,187 Phalanxes","note":"","link":"https://ts12.x1.europe.travian.com/build.php?newdid=76987&gid=16&tt=2&eventType=2&targetMapId=2194&x=-12&y=195&troop%5Bt1%5D=24187"},{"kind":"Reinforce","title":"Zou","to":"Onigashima","p":21250,"eta":1797933040000,"travel":1060000,"second":false,"detail":"21,250 Phalanxes","note":"","link":"https://ts12.x1.europe.travian.com/build.php?newdid=88637&gid=16&tt=2&eventType=2&targetMapId=2194&x=-12&y=195&troop%5Bt1%5D=21250"},{"kind":"Reinforce","title":"Egghead","to":"Onigashima","p":9346,"eta":1797933009000,"travel":1029000,"second":false,"detail":"9,346 Phalanxes","note":"","link":"https://ts12.x1.europe.travian.com/build.php?newdid=89665&gid=16&tt=2&eventType=2&targetMapId=2194&x=-12&y=195&troop%5Bt1%5D=9346"},{"kind":"Reinforce","title":"Sabody","to":"Onigashima","p":20097,"eta":1797932907000,"travel":927000,"second":false,"detail":"20,097 Phalanxes","note":"","link":"https://ts12.x1.europe.travian.com/build.php?newdid=87003&gid=16&tt=2&eventType=2&targetMapId=2194&x=-12&y=195&troop%5Bt1%5D=20097"},{"kind":"Reinforce","title":"Water 7","to":"Onigashima","p":2058,"eta":1797932793000,"travel":813000,"second":false,"detail":"2,058 Phalanxes","note":"Keep 18,453 for Shandora.","link":"https://ts12.x1.europe.travian.com/build.php?newdid=85490&gid=16&tt=2&eventType=2&targetMapId=2194&x=-12&y=195&troop%5Bt1%5D=2058"}]},{"start":1797932940000,"end":1797933406000,"title":"Oni · short marches","quick":false,"exact":false,"grace":0,"steps":[{"kind":"Reinforce","title":"Lulusia","to":"Onigashima","p":18316,"eta":1797933515000,"travel":575000,"second":false,"detail":"18,316 Phalanxes","note":"","link":"https://ts12.x1.europe.travian.com/build.php?newdid=98518&gid=16&tt=2&eventType=2&targetMapId=2194&x=-12&y=195&troop%5Bt1%5D=18316"},{"kind":"Reinforce","title":"Punk Hazard","to":"Onigashima","p":5204,"eta":1797933454000,"travel":514000,"second":false,"detail":"5,204 Phalanxes","note":"Keep 793 for Marineford.","link":"https://ts12.x1.europe.travian.com/build.php?newdid=100801&gid=16&tt=2&eventType=2&targetMapId=2194&x=-12&y=195&troop%5Bt1%5D=5204"},{"kind":"Reinforce","title":"Ohara","to":"Onigashima","p":7929,"eta":1797933304000,"travel":364000,"second":false,"detail":"7,929 Phalanxes","note":"","link":"https://ts12.x1.europe.travian.com/build.php?newdid=100227&gid=16&tt=2&eventType=2&targetMapId=2194&x=-12&y=195&troop%5Bt1%5D=7929"},{"kind":"Reinforce","title":"Impel Down","to":"Onigashima","p":25176,"eta":1797933197000,"travel":257000,"second":false,"detail":"25,176 Phalanxes","note":"Recall first after Oni.","link":"https://ts12.x1.europe.travian.com/build.php?newdid=97085&gid=16&tt=2&eventType=2&targetMapId=2194&x=-12&y=195&troop%5Bt1%5D=25176"},{"kind":"Reinforce","title":"Alabasta","to":"Onigashima","p":9207,"eta":1797933197000,"travel":257000,"second":false,"detail":"9,207 Phalanxes","note":"Only once the 35k is in place.","link":"https://ts12.x1.europe.travian.com/build.php?newdid=90544&gid=16&tt=2&eventType=2&targetMapId=2194&x=-12&y=195&troop%5Bt1%5D=9207"}]},{"start":1797933420000,"end":1797933899000,"title":"Shandora + Marineford · first cover","quick":false,"exact":false,"grace":0,"steps":[{"kind":"Reinforce","title":"Punk Hazard","to":"Marineford","p":793,"eta":1797934191000,"travel":771000,"second":false,"detail":"793 Phalanxes","note":"","link":"https://ts12.x1.europe.travian.com/build.php?newdid=100801&gid=16&tt=2&eventType=2&targetMapId=1793&x=-12&y=196&troop%5Bt1%5D=793"},{"kind":"Reinforce","title":"Water 7","to":"Shandora","p":18453,"eta":1797933934000,"travel":514000,"second":false,"detail":"18,453 Phalanxes","note":"","link":"https://ts12.x1.europe.travian.com/build.php?newdid=85490&gid=16&tt=2&eventType=2&targetMapId=2594&x=-13&y=194&troop%5Bt1%5D=18453"}]},{"start":1797933900000,"end":1797934560000,"title":"Prepare the second defence","quick":false,"exact":false,"grace":0,"steps":[{"kind":"Check","title":"Prepare the second defence","detail":"Open the two recall tabs, both re-sends and the solo hero tab in order. Refresh recalls after Oni. Use actual survivors."}],"notice":true},{"start":1797934570000,"end":1797934590000,"title":"Oni · hero stays through all 10 waves","quick":true,"exact":false,"grace":0,"steps":[{"kind":"Check","title":"Oni · hero stays through all 10 waves","detail":"First groups 10:16:20 and :21. Wait for the last wave to clear. Never pull early."}],"notice":true},{"start":1797934590000,"end":1797934605000,"title":"Recall Impel Down from Oni","quick":true,"exact":false,"grace":0,"steps":[{"kind":"Recall","title":"Impel Down","station":"Onigashima","p":25176,"travel":257000,"eta":1797934847000,"detail":"Recall up to 25,176 Phalanxes from Oni.","note":"Return home first, then send to Shandora.","link":"https://ts12.x1.europe.travian.com/building?id=16&tt=1&filter=4&newdid=97085"}]},{"start":1797934605000,"end":1797934625000,"title":"Recall Alabasta from Oni","quick":true,"exact":false,"grace":0,"steps":[{"kind":"Recall","title":"Alabasta","station":"Onigashima","p":9207,"travel":257000,"eta":1797934862000,"detail":"Recall up to 9,207 Phalanxes from Oni.","note":"Return home first, then send to Marineford.","link":"https://ts12.x1.europe.travian.com/building?id=16&tt=1&filter=4&newdid=90544"}]},{"start":1797934635000,"end":1797934785000,"title":"Onigashima → Shandora","quick":true,"exact":false,"grace":0,"steps":[{"kind":"Reinforce","title":"Onigashima","to":"Shandora","p":41371,"eta":1797934999000,"travel":364000,"second":true,"detail":"41,371 Phalanxes","note":"Oni’s own survivors only. Leave the hero at Oni. Do not recall Dawn.","link":"https://ts12.x1.europe.travian.com/build.php?newdid=74127&gid=16&tt=2&eventType=2&targetMapId=2594&x=-13&y=194&troop%5Bt1%5D=41371"}]},{"start":1797934868000,"end":1797934888000,"title":"Impel Down → Shandora","quick":true,"exact":false,"grace":0,"steps":[{"kind":"Reinforce","title":"Impel Down","to":"Shandora","p":25176,"eta":1797935125000,"travel":257000,"second":true,"detail":"25,176 Phalanxes","note":"Returned survivors only. Absolute last send 10:21:31. Alabasta next.","link":"https://ts12.x1.europe.travian.com/build.php?newdid=97085&gid=16&tt=2&eventType=2&targetMapId=2594&x=-13&y=194&troop%5Bt1%5D=25176"}]},{"start":1797934888000,"end":1797934905000,"title":"Alabasta → Marineford","quick":true,"exact":false,"grace":0,"steps":[{"kind":"Reinforce","title":"Alabasta","to":"Marineford","p":9207,"eta":1797935252000,"travel":364000,"second":true,"detail":"9,207 Phalanxes","note":"Returned survivors only. Leave the 35k garrison. Switch to the hero tab next.","link":"https://ts12.x1.europe.travian.com/build.php?newdid=90544&gid=16&tt=2&eventType=2&targetMapId=1793&x=-12&y=196&troop%5Bt1%5D=9207"}]},{"start":1797934939000,"end":1797934940000,"grace":0,"exact":true,"quick":true,"title":"Hero to Egghead","steps":[{"kind":"Hero","title":"Onigashima","to":"Egghead","hero":true,"eta":1797935224000,"travel":285000,"detail":"Hero only","link":"https://ts12.x1.europe.travian.com/build.php?newdid=74127&gid=16&tt=2&eventType=2&targetMapId=2190&x=-16&y=195&troop%5Bt11%5D=1","note":"Reinforce · tick Change home village. Verify the exact arrival in game."}]},{"start":1797934955000,"end":1797935131000,"title":"Egghead · prepare inventory and exit tabs","quick":true,"exact":false,"grace":0,"steps":[{"kind":"Check","title":"Egghead · prepare inventory and exit tabs","detail":"Check waves at :02, :03 and :11. Ready the tablets and a hero-only exit to Zou. The village must still be yours."}],"notice":true},{"start":1797935224000,"end":1797935229000,"title":"Egghead · use Tablets of Law now","quick":true,"exact":false,"grace":0,"steps":[{"kind":"Check","title":"Egghead · use Tablets of Law now","detail":"Only if still yours and the hero is home. +1 loyalty per tablet, cap 125%. Finish before :09."}],"notice":true},{"start":1797935229000,"end":1797935231000,"title":"Move the hero out of Egghead","quick":true,"exact":false,"grace":0,"steps":[{"kind":"Check","title":"Move the hero out of Egghead","detail":"After tablets, reinforce Zou with hero alone before :11 if possible. The hero cannot reach Marineford by :49."}],"notice":true},{"start":1797935269000,"end":1797935291000,"title":"Marineford · hold through the last wave","quick":true,"exact":false,"grace":0,"steps":[{"kind":"Check","title":"Marineford · hold through the last wave","detail":"Groups at :49, :50, 10:28:01 and :02. Verify the last wave before returning troops."}],"notice":true}],"targets":[{"name":"Onigashima","coords":"(-12|195)","at":1797934580000,"seconds":["10:16:20","10:16:21"],"waves":10,"requested":200000,"base":225243,"reused":0,"projected":225243},{"name":"Dawn Island","coords":"(-28|31)","at":1797935131000,"seconds":["10:25:31"],"waves":6,"requested":0,"base":4664,"reused":0,"projected":4664},{"name":"Shandora","coords":"(-13|194)","at":1797935149000,"seconds":["10:25:49","10:25:50"],"waves":4,"requested":85000,"base":18453,"reused":66547,"projected":85000},{"name":"Egghead","coords":"(-16|195)","at":1797935222000,"seconds":["10:27:02","10:27:03","10:27:11"],"waves":6,"requested":0,"base":0,"reused":0,"projected":0},{"name":"Marineford","coords":"(-12|196)","at":1797935269000,"seconds":["10:27:49","10:27:50","10:28:01","10:28:02"],"waves":20,"requested":10000,"base":793,"reused":9207,"projected":10000},{"name":"Elbaf","coords":"(-8|196)","at":null,"seconds":[],"waves":0,"requested":15000,"base":15000,"reused":0,"projected":15000},{"name":"Alabasta","coords":"(-11|195)","at":null,"seconds":[],"waves":0,"requested":35000,"base":35000,"reused":0,"projected":35000}],"stacks":[{"from":"Onigashima","to":"Onigashima","p":41371,"second":"Shandora"},{"from":"Dawn Island","to":"Onigashima","p":37425},{"from":"Dawn Island","to":"Dawn Island","p":4664},{"from":"Elbaf","to":"Elbaf","p":15000},{"from":"Thriller Bark","to":"Alabasta","p":22643},{"from":"God Valley","to":"Alabasta","p":10311},{"from":"Ohara","to":"Alabasta","p":2046},{"from":"Elbaf","to":"Onigashima","p":3677},{"from":"Skypiea","to":"Onigashima","p":24187},{"from":"Zou","to":"Onigashima","p":21250},{"from":"Egghead","to":"Onigashima","p":9346},{"from":"Sabody","to":"Onigashima","p":20097},{"from":"Water 7","to":"Onigashima","p":2058},{"from":"Lulusia","to":"Onigashima","p":18316},{"from":"Punk Hazard","to":"Onigashima","p":5204},{"from":"Ohara","to":"Onigashima","p":7929},{"from":"Impel Down","to":"Onigashima","p":25176,"ready":1797934861000,"second":"Shandora"},{"from":"Alabasta","to":"Onigashima","p":9207,"ready":1797934881000,"second":"Marineford"},{"from":"Punk Hazard","to":"Marineford","p":793},{"from":"Water 7","to":"Shandora","p":18453}],"speedArtefact":2}</script>
+<script id="brief-data" type="application/json">{"version":7,"id":"eu12-20261231-defence","server":"TS12","hit":1798698879000,"spare":900000,"total":503415,"extra":133415,"assigned":243415,"dawnSend":43375,"bootsDeadline":1798698600000,"bootsLatest":1798698267000,"timeline":[{"start":1798677000000,"end":1798677900000,"title":"Recall Dawn Island","quick":false,"exact":false,"grace":0,"steps":[{"kind":"Recall","title":"Dawn Island","station":"(-18|171)","p":48375,"d":0,"h":0,"travel":11871000,"eta":1798688871000,"detail":"48,375 Phalanxes","note":"From Diet · TS 18","link":"https://ts12.x1.europe.travian.com/building?id=16&tt=1&filter=4&newdid=18228"},{"kind":"Check","title":"Diet feed stays on","detail":"Keep the relay running until the final withdrawals. NPC crop at Dawn."}]},{"start":1798687800000,"end":1798689000000,"title":"Feed Shandora","quick":false,"exact":false,"grace":0,"steps":[{"kind":"Routes on","title":"Marineford","detail":"Enable Marineford → Shandora. Pause competing exports. Check stock and the next dispatch. Top up manually if needed.","link":"https://ts12.x1.europe.travian.com/building?id=17&t=3&newdid=71066"},{"kind":"Routes on","title":"Baratie","detail":"Keep anvil deliveries on. Enable any paused supplies for the seven Boots sources. NPC at recall.","link":"https://ts12.x1.europe.travian.com/building?id=17&t=3&newdid=79250"}]},{"start":1798689000000,"end":1798689901000,"title":"Recall the seven Boots stacks","quick":false,"exact":false,"grace":0,"steps":[{"kind":"Recall","title":"Zou","station":"(-18|171)","p":27543,"d":0,"h":0,"travel":5551000,"eta":1798694551000,"detail":"27,543 Phalanxes","note":"From Diet · TS 11","link":"https://ts12.x1.europe.travian.com/building?id=16&tt=1&filter=4&newdid=88637"},{"kind":"Recall","title":"Thriller Bark","station":"(-18|171)","p":28941,"d":5443,"h":0,"travel":5651000,"eta":1798694651000,"detail":"28,941 Phalanxes + 5,443 Druids","note":"From Diet · TS 6","link":"https://ts12.x1.europe.travian.com/building?id=16&tt=1&filter=4&newdid=97786"},{"kind":"Recall","title":"Sabody","station":"(-18|171)","p":26390,"d":0,"h":0,"travel":5400000,"eta":1798694400000,"detail":"26,390 Phalanxes","note":"From Diet · TS 6","link":"https://ts12.x1.europe.travian.com/building?id=16&tt=1&filter=4&newdid=87003"},{"kind":"Recall","title":"Water 7","station":"(-18|171)","p":26803,"d":0,"h":0,"travel":5516000,"eta":1798694516000,"detail":"26,803 Phalanxes","note":"From Diet · TS 6","link":"https://ts12.x1.europe.travian.com/building?id=16&tt=1&filter=4&newdid=85490"},{"kind":"Recall","title":"Punk Hazard","station":"(-18|171)","p":12289,"d":0,"h":0,"travel":5864000,"eta":1798694864000,"detail":"12,289 Phalanxes","note":"From Diet · TS 0","link":"https://ts12.x1.europe.travian.com/building?id=16&tt=1&filter=4&newdid=100801"},{"kind":"Recall","title":"Lulusia","station":"(-18|171)","p":24608,"d":5213,"h":0,"travel":5534000,"eta":1798694534000,"detail":"24,608 Phalanxes + 5,213 Druids","note":"From Diet · TS 6","link":"https://ts12.x1.europe.travian.com/building?id=16&tt=1&filter=4&newdid=98518"},{"kind":"Recall","title":"Impel Down","station":"(-18|171)","p":31459,"d":5494,"h":0,"travel":5749000,"eta":1798694749000,"detail":"31,459 Phalanxes + 5,494 Druids","note":"From Diet · TS 3","link":"https://ts12.x1.europe.travian.com/building?id=16&tt=1&filter=4&newdid=97085"},{"kind":"NPC","title":"Seven returning villages","detail":"NPC resources into crop for the return and onward march."}]},{"start":1798690500000,"end":1798690759000,"title":"Dawn Island → Alabasta","quick":false,"exact":false,"grace":0,"steps":[{"kind":"Reinforce","title":"Dawn Island","to":"Alabasta","p":43375,"d":0,"h":0,"eta":1798703742000,"travel":13242000,"detail":"43,375 Phalanxes","note":"Aim for 04:15–04:17. Leave 5,000 at Dawn. Phalanxes only.","link":"https://ts12.x1.europe.travian.com/build.php?newdid=18228&gid=16&tt=2&eventType=2&targetMapId=2195&x=-11&y=195&troop%5Bt1%5D=43375"}]},{"start":1798695600000,"end":1798696500000,"title":"Keep crop at Shandora","quick":false,"exact":false,"grace":0,"steps":[{"kind":"Routes off","title":"Shandora","detail":"Pause local exports. Keep Cacao Island on until the Diet is clear.","link":"https://ts12.x1.europe.travian.com/building?id=17&t=3&newdid=96435"},{"kind":"Check","title":"Boots crop","detail":"Verify inbound crop. Allow 100k per 30 minutes before production. Top up now and open the seven prefills."}]},{"start":1798696860000,"end":1798697341000,"title":"Shandora · send longest first","quick":false,"exact":false,"grace":0,"steps":[{"kind":"Reinforce","title":"Zou","to":"Shandora","p":27543,"d":0,"h":0,"eta":1798697787000,"travel":927000,"detail":"27,543 Phalanxes","link":"https://ts12.x1.europe.travian.com/build.php?newdid=88637&gid=16&tt=2&eventType=2&targetMapId=2594&x=-13&y=194&troop%5Bt1%5D=27543"},{"kind":"Reinforce","title":"Thriller Bark","to":"Shandora","p":28941,"d":5443,"h":0,"eta":1798697631000,"travel":771000,"detail":"28,941 Phalanxes + 5,443 Druids","link":"https://ts12.x1.europe.travian.com/build.php?newdid=97786&gid=16&tt=2&eventType=2&targetMapId=2594&x=-13&y=194&troop%5Bt1%5D=28941&troop%5Bt5%5D=5443"},{"kind":"Reinforce","title":"Sabody","to":"Shandora","p":26390,"d":0,"h":0,"eta":1798697435000,"travel":575000,"detail":"26,390 Phalanxes","link":"https://ts12.x1.europe.travian.com/build.php?newdid=87003&gid=16&tt=2&eventType=2&targetMapId=2594&x=-13&y=194&troop%5Bt1%5D=26390"},{"kind":"Reinforce","title":"Water 7","to":"Shandora","p":26803,"d":0,"h":0,"eta":1798697374000,"travel":514000,"detail":"26,803 Phalanxes","link":"https://ts12.x1.europe.travian.com/build.php?newdid=85490&gid=16&tt=2&eventType=2&targetMapId=2594&x=-13&y=194&troop%5Bt1%5D=26803"},{"kind":"Reinforce","title":"Punk Hazard","to":"Shandora","p":1956,"d":0,"h":0,"eta":1798697224000,"travel":364000,"detail":"1,956 Phalanxes","note":"Part only. Reserve the rest for Marineford and Alabasta.","link":"https://ts12.x1.europe.travian.com/build.php?newdid=100801&gid=16&tt=2&eventType=2&targetMapId=2594&x=-13&y=194&troop%5Bt1%5D=1956"},{"kind":"Reinforce","title":"Lulusia","to":"Shandora","p":24608,"d":5213,"h":0,"eta":1798697117000,"travel":257000,"detail":"24,608 Phalanxes + 5,213 Druids","link":"https://ts12.x1.europe.travian.com/build.php?newdid=98518&gid=16&tt=2&eventType=2&targetMapId=2594&x=-13&y=194&troop%5Bt1%5D=24608&troop%5Bt5%5D=5213"},{"kind":"Reinforce","title":"Impel Down","to":"Shandora","p":31459,"d":5494,"h":0,"eta":1798697117000,"travel":257000,"detail":"31,459 Phalanxes + 5,494 Druids","link":"https://ts12.x1.europe.travian.com/build.php?newdid=97085&gid=16&tt=2&eventType=2&targetMapId=2594&x=-13&y=194&troop%5Bt1%5D=31459&troop%5Bt5%5D=5494"}],"priority":true},{"start":1798697400000,"end":1798697701000,"title":"Recall all remaining defence · Ohara first","quick":false,"exact":false,"grace":0,"steps":[{"kind":"Recall","title":"Ohara","station":"(-18|171)","p":16267,"d":0,"h":0,"travel":6182000,"eta":1798703582000,"detail":"16,267 Phalanxes","note":"From Diet · TS 0","link":"https://ts12.x1.europe.travian.com/building?id=16&tt=1&filter=4&newdid=100227"},{"kind":"Recall","title":"Skypiea","station":"(-18|171)","p":30479,"d":4354,"h":0,"travel":5551000,"eta":1798702951000,"detail":"30,479 Phalanxes + 4,354 Druids","note":"From Diet · TS 11","link":"https://ts12.x1.europe.travian.com/building?id=16&tt=1&filter=4&newdid=76987"},{"kind":"Recall","title":"Elbaf","station":"(-18|171)","p":26983,"d":0,"h":0,"travel":5530000,"eta":1798702930000,"detail":"26,983 Phalanxes","note":"From Diet · TS 18","link":"https://ts12.x1.europe.travian.com/building?id=16&tt=1&filter=4&newdid=91548"},{"kind":"Recall","title":"Alabasta","station":"(-18|171)","p":15453,"d":17366,"h":34,"travel":5464000,"eta":1798702864000,"detail":"15,453 Phalanxes + 17,366 Druids + 34 Haeduans","note":"From Diet · TS 15","link":"https://ts12.x1.europe.travian.com/building?id=16&tt=1&filter=4&newdid=90544"},{"kind":"Recall","title":"God Valley","station":"(-18|171)","p":16589,"d":0,"h":0,"travel":5439000,"eta":1798702839000,"detail":"16,589 Phalanxes","note":"From Diet · TS 18","link":"https://ts12.x1.europe.travian.com/building?id=16&tt=1&filter=4&newdid=98941"},{"kind":"Recall","title":"Onigashima","station":"(-18|171)","p":48013,"d":127,"h":3,"travel":5408000,"eta":1798702808000,"detail":"48,013 Phalanxes + 127 Druids + 3 Haeduans","note":"From Diet · TS 18","link":"https://ts12.x1.europe.travian.com/building?id=16&tt=1&filter=4&newdid=74127"},{"kind":"Recall","title":"Egghead","station":"(-18|171)","p":15632,"d":15722,"h":14,"travel":5371000,"eta":1798702771000,"detail":"15,632 Phalanxes + 15,722 Druids + 14 Haeduans","note":"From Diet · TS 18","link":"https://ts12.x1.europe.travian.com/building?id=16&tt=1&filter=4&newdid=89665"}]},{"start":1798697760000,"end":1798698300000,"title":"Stop Diet feed only once clear","quick":true,"exact":false,"grace":0,"steps":[{"kind":"Routes off","title":"Shandora","detail":"Once the Diet is clear, disable Shandora → Cacao Island. Keep Marineford → Shandora ON.","link":"https://ts12.x1.europe.travian.com/building?id=17&t=3&newdid=96435"},{"kind":"Routes off","title":"Karai Bari Island","detail":"Disable the route to the Diet only when no feed is still needed there.","link":"https://ts12.x1.europe.travian.com/building?id=17&t=3&newdid=102219"},{"kind":"NPC","title":"Remaining anvils","detail":"NPC resources into crop. Check troops on the road."}]},{"start":1798698300000,"end":1798698600000,"title":"Verify 200,000 DEF in Shandora","quick":true,"exact":false,"grace":0,"steps":[{"kind":"Check","title":"Verify 200,000 DEF in Shandora","detail":"Before 06:30. First hit 06:34:39. Check losses and refill after each hit. Hold through 10:25:50."}],"notice":true},{"start":1798701300000,"end":1798702200000,"title":"Feed Alabasta","quick":false,"exact":false,"grace":0,"steps":[{"kind":"Routes on","title":"Baratie","detail":"Prioritize Alabasta. Check delivery contents. Send crop manually or NPC if short. Do not drain Shandora.","link":"https://ts12.x1.europe.travian.com/building?id=17&t=3&newdid=79250"}]},{"start":1798704000000,"end":1798704900000,"title":"Check arrivals and crop","quick":false,"exact":false,"grace":0,"steps":[{"kind":"Check","title":"Check arrivals and crop","detail":"Check Dawn’s transfer and remaining returns. If needed, reinforce Oni with the hero and tick Change home village. Ready Tablets of Law."}],"notice":true},{"start":1798708500000,"end":1798709400000,"title":"Check Boots again","quick":false,"exact":false,"grace":0,"steps":[{"kind":"Check","title":"Check Boots again","detail":"Shandora: 09:31:46 and 10:25:49–50. Replace any losses. Check Alabasta crop before the main sends."}],"notice":true},{"start":1798710000000,"end":1798710420000,"title":"Elbaf cover + Egghead surplus","quick":false,"exact":false,"grace":0,"steps":[{"kind":"Reinforce","title":"Alabasta","to":"Elbaf","p":0,"d":7500,"h":0,"eta":1798710356000,"travel":356000,"detail":"7,500 Druids","note":"Druids alone. Recall them after Elbaf clears.","link":"https://ts12.x1.europe.travian.com/build.php?newdid=90544&gid=16&tt=2&eventType=2&targetMapId=1797&x=-8&y=196&troop%5Bt5%5D=7500"},{"kind":"Reinforce","title":"Egghead","to":"Alabasta","p":632,"d":15722,"h":14,"eta":1798711286000,"travel":1286000,"detail":"632 Phalanxes + 15,722 Druids + 14 Haeduans","note":"Leave 15,000 Phalanxes at Egghead.","link":"https://ts12.x1.europe.travian.com/build.php?newdid=89665&gid=16&tt=2&eventType=2&targetMapId=2195&x=-11&y=195&troop%5Bt1%5D=632&troop%5Bt5%5D=15722&troop%5Bt6%5D=14"}]},{"start":1798710840000,"end":1798711441000,"title":"Marineford + Alabasta","quick":false,"exact":false,"grace":0,"steps":[{"kind":"Reinforce","title":"Elbaf","to":"Alabasta","p":26983,"d":0,"h":0,"eta":1798711653000,"travel":813000,"detail":"26,983 Phalanxes","note":"Only after the 7,500 Druids arrive. Otherwise keep 15,000 Phalanxes.","link":"https://ts12.x1.europe.travian.com/build.php?newdid=91548&gid=16&tt=2&eventType=2&targetMapId=2195&x=-11&y=195&troop%5Bt1%5D=26983"},{"kind":"Reinforce","title":"Skypiea","to":"Alabasta","p":30479,"d":4354,"h":0,"eta":1798711653000,"travel":813000,"detail":"30,479 Phalanxes + 4,354 Druids","link":"https://ts12.x1.europe.travian.com/build.php?newdid=76987&gid=16&tt=2&eventType=2&targetMapId=2195&x=-11&y=195&troop%5Bt1%5D=30479&troop%5Bt5%5D=4354"},{"kind":"Reinforce","title":"Punk Hazard","to":"Marineford","p":5000,"d":0,"h":0,"eta":1798711611000,"travel":771000,"detail":"5,000 Phalanxes","link":"https://ts12.x1.europe.travian.com/build.php?newdid=100801&gid=16&tt=2&eventType=2&targetMapId=1793&x=-12&y=196&troop%5Bt1%5D=5000"},{"kind":"Reinforce","title":"Punk Hazard","to":"Alabasta","p":5333,"d":0,"h":0,"eta":1798711415000,"travel":575000,"detail":"5,333 Phalanxes","link":"https://ts12.x1.europe.travian.com/build.php?newdid=100801&gid=16&tt=2&eventType=2&targetMapId=2195&x=-11&y=195&troop%5Bt1%5D=5333"},{"kind":"Reinforce","title":"Ohara","to":"Alabasta","p":16267,"d":0,"h":0,"eta":1798711097000,"travel":257000,"detail":"16,267 Phalanxes","link":"https://ts12.x1.europe.travian.com/build.php?newdid=100227&gid=16&tt=2&eventType=2&targetMapId=2195&x=-11&y=195&troop%5Bt1%5D=16267"},{"kind":"Reinforce","title":"God Valley","to":"Alabasta","p":11589,"d":0,"h":0,"eta":1798711097000,"travel":257000,"detail":"11,589 Phalanxes","note":"Keep 5,000 for the God Valley hit.","link":"https://ts12.x1.europe.travian.com/build.php?newdid=98941&gid=16&tt=2&eventType=2&targetMapId=2195&x=-11&y=195&troop%5Bt1%5D=11589"}]},{"start":1798711500000,"end":1798712100000,"title":"Oni · hero and Tablets of Law","quick":false,"exact":false,"grace":0,"steps":[{"kind":"Check","title":"Oni · hero and Tablets of Law","detail":"Oni must be the hero’s home. Raise loyalty up to 125% before 10:16:19. Recheck after :20. Keep the hero and 15k through 10:30."}],"notice":true},{"start":1798712120000,"end":1798712170000,"title":"After all six Elbaf waves","quick":true,"exact":false,"grace":0,"steps":[{"kind":"Recall","title":"Alabasta","station":"Elbaf","p":0,"d":7500,"h":0,"travel":356000,"eta":1798712476000,"detail":"Recall up to 7,500 Druids from Elbaf.","note":"Only after the last wave. They defend again at home.","link":"https://ts12.x1.europe.travian.com/building?id=16&tt=1&filter=4&newdid=90544"}]},{"start":1798712181000,"end":1798712220000,"title":"Oni · check loyalty","quick":true,"exact":false,"grace":0,"steps":[{"kind":"Check","title":"Oni · check loyalty","detail":"After the first waves clear, use Tablets if needed. Keep the hero and 15k for 10:30."}],"notice":true},{"start":1798712220000,"end":1798712295000,"title":"Onigashima → Alabasta · survivors","quick":true,"exact":false,"grace":0,"steps":[{"kind":"Reinforce","title":"Onigashima","to":"Alabasta","p":33013,"d":127,"h":3,"eta":1798712477000,"travel":257000,"detail":"33,013 Phalanxes + 127 Druids + 3 Haeduans","note":"After the 10:16 waves. Leave 15,000 Phalanxes + hero for 10:30. Reduce the send for losses.","link":"https://ts12.x1.europe.travian.com/build.php?newdid=74127&gid=16&tt=2&eventType=2&targetMapId=2195&x=-11&y=195&troop%5Bt1%5D=33013&troop%5Bt5%5D=127&troop%5Bt6%5D=3"}]},{"start":1798712310000,"end":1798712580000,"title":"God Valley → Alabasta · survivors","quick":true,"exact":false,"grace":0,"steps":[{"kind":"Reinforce","title":"God Valley","to":"Alabasta","p":5000,"d":0,"h":0,"eta":1798712567000,"travel":257000,"detail":"5,000 Phalanxes","note":"Only after all six waves clear. Send survivors.","link":"https://ts12.x1.europe.travian.com/build.php?newdid=98941&gid=16&tt=2&eventType=2&targetMapId=2195&x=-11&y=195&troop%5Bt1%5D=5000"}]},{"start":1798712580000,"end":1798712749000,"title":"Hold Shandora through 10:25:50","quick":true,"exact":false,"grace":0,"steps":[{"kind":"Check","title":"Hold Shandora through 10:25:50","detail":"Keep feeding Shandora and Alabasta. Check the last incoming wave in game before releasing any troops."}],"notice":true},{"start":1798712870000,"end":1798712886000,"title":"Optional · extra Oni cover","quick":true,"exact":false,"grace":0,"steps":[{"kind":"Reinforce","title":"Alabasta","to":"Onigashima","p":0,"d":17366,"h":0,"eta":1798712983000,"travel":113000,"detail":"17,366 Druids","note":"Only if Alabasta is clear after :41. Its own surviving Druids only. Skip if ETA is 10:30 or later.","link":"https://ts12.x1.europe.travian.com/build.php?newdid=90544&gid=16&tt=2&eventType=2&targetMapId=2194&x=-12&y=195&troop%5Bt5%5D=17366"}]},{"start":1798713300000,"end":1798714201000,"title":"After all-clear only","quick":false,"exact":false,"grace":0,"steps":[{"kind":"Check","title":"Check reports, crop and later waves","detail":"Keep each hold fed until its troops leave. Do not start the return without clearance."},{"kind":"Routes on","title":"Shandora","detail":"After the hold clears, restore normal local routes. Enable Cacao Island only if returning to Diet.","link":"https://ts12.x1.europe.travian.com/building?id=17&t=3&newdid=96435"},{"kind":"Routes on","title":"Karai Bari Island","detail":"If returning to Diet, restart its route once stocked. Confirm crop at Diet before sending troops back.","link":"https://ts12.x1.europe.travian.com/building?id=17&t=3&newdid=102219"},{"kind":"Routes on","title":"Baratie","detail":"Restore normal anvil deliveries once Alabasta is clear and fed.","link":"https://ts12.x1.europe.travian.com/building?id=17&t=3&newdid=79250"},{"kind":"Routes on","title":"Marineford","detail":"Restore normal exports only after Shandora is clear and fed.","link":"https://ts12.x1.europe.travian.com/building?id=17&t=3&newdid=71066"}]}],"targets":[{"name":"Shandora","coords":"(-13|194)","at":1798698879000,"seconds":["06:34:39","09:31:46","10:25:49–50"],"attacks":5,"waves":7,"requested":200000,"base":200000,"reused":0,"projected":200000,"assigned":200000,"hero":false},{"name":"Elbaf","coords":"(-8|196)","at":1798712105000,"seconds":["10:15:05"],"attacks":3,"waves":6,"requested":15000,"base":15000,"reused":0,"projected":15000,"assigned":15000,"hero":false},{"name":"Onigashima","coords":"(-12|195)","at":1798712179000,"seconds":["10:16:19–20","10:30:00"],"attacks":3,"waves":6,"requested":15000,"base":48276,"reused":0,"projected":48276,"assigned":15000,"hero":true},{"name":"God Valley","coords":"(-10|195)","at":1798712230000,"seconds":["10:17:10–11"],"attacks":3,"waves":6,"requested":5000,"base":5000,"reused":0,"projected":5000,"assigned":5000,"hero":false},{"name":"Dawn Island","coords":"(-28|31)","at":1798712729000,"seconds":["10:25:29–31"],"attacks":2,"waves":4,"requested":5000,"base":5000,"reused":0,"projected":5000,"assigned":5000,"hero":false},{"name":"Egghead","coords":"(-16|195)","at":1798712823000,"seconds":["10:27:03–08"],"attacks":2,"waves":4,"requested":15000,"base":15000,"reused":0,"projected":15000,"assigned":15000,"hero":false},{"name":"Alabasta","coords":"(-11|195)","at":1798712860000,"seconds":["10:27:40–41"],"attacks":3,"waves":6,"requested":110000,"base":210139,"reused":53276,"projected":263415,"assigned":243415,"hero":false},{"name":"Marineford","coords":"(-12|196)","at":1798712869000,"seconds":["10:27:49–50"],"attacks":4,"waves":12,"requested":5000,"base":5000,"reused":0,"projected":5000,"assigned":5000,"hero":false}],"stacks":[{"from":"Dawn Island","to":"Dawn Island","p":5000,"d":0,"h":0},{"from":"Dawn Island","to":"Alabasta","p":43375,"d":0,"h":0},{"from":"Zou","to":"Shandora","p":27543,"d":0,"h":0},{"from":"Thriller Bark","to":"Shandora","p":28941,"d":5443,"h":0},{"from":"Sabody","to":"Shandora","p":26390,"d":0,"h":0},{"from":"Water 7","to":"Shandora","p":26803,"d":0,"h":0},{"from":"Punk Hazard","to":"Shandora","p":1956,"d":0,"h":0},{"from":"Lulusia","to":"Shandora","p":24608,"d":5213,"h":0},{"from":"Impel Down","to":"Shandora","p":31459,"d":5494,"h":0},{"from":"Egghead","to":"Egghead","p":15000,"d":0,"h":0},{"from":"Onigashima","to":"Onigashima","p":15000,"d":0,"h":0},{"from":"Onigashima","to":"Onigashima","p":33013,"d":127,"h":3,"second":"Alabasta"},{"from":"God Valley","to":"God Valley","p":5000,"d":0,"h":0,"second":"Alabasta"},{"from":"Alabasta","to":"Elbaf","p":0,"d":7500,"h":0,"second":"Alabasta"},{"from":"Egghead","to":"Alabasta","p":632,"d":15722,"h":14},{"from":"Alabasta","to":"Alabasta","p":15453,"d":9866,"h":34},{"from":"Elbaf","to":"Alabasta","p":26983,"d":0,"h":0},{"from":"Skypiea","to":"Alabasta","p":30479,"d":4354,"h":0},{"from":"Punk Hazard","to":"Marineford","p":5000,"d":0,"h":0},{"from":"Punk Hazard","to":"Alabasta","p":5333,"d":0,"h":0},{"from":"Ohara","to":"Alabasta","p":16267,"d":0,"h":0},{"from":"God Valley","to":"Alabasta","p":11589,"d":0,"h":0}],"landings":[{"name":"Shandora","at":1798698879000,"group":"06:34:39"},{"name":"Shandora","at":1798709506000,"group":"09:31:46"},{"name":"Elbaf","at":1798712105000,"group":"10:15:05"},{"name":"Onigashima","at":1798712179000,"group":"10:16:19–20"},{"name":"God Valley","at":1798712230000,"group":"10:17:10–11"},{"name":"Dawn Island","at":1798712729000,"group":"10:25:29–31"},{"name":"Shandora","at":1798712749000,"group":"10:25:49–50"},{"name":"Egghead","at":1798712823000,"group":"10:27:03–08"},{"name":"Alabasta","at":1798712860000,"group":"10:27:40–41"},{"name":"Marineford","at":1798712869000,"group":"10:27:49–50"},{"name":"Onigashima","at":1798713000000,"group":"10:30:00"}],"speedArtefact":2,"alternatives":[{"from":"Elbaf","after":"10:15:05","limits":["–","–","–"]},{"from":"Onigashima","after":"10:16:20","limits":["10:19:44","10:23:22","10:23:31"]},{"from":"God Valley","after":"10:17:11","limits":["–","10:23:22","10:18:13"]}],"diet":"(-18|171)","boots":"Shandora","main":"Alabasta","oniSpare":33276}</script>
 <script>'use strict';
 (() => {
   const SERVER = 'https://ts12.x1.europe.travian.com';
@@ -505,6 +475,10 @@ td b{font-weight:600}
   function parseTravcoVillageOverview(input) {
     if (typeof input !== 'string' || input.length > 1024*1024) throw new Error('Village overview must be text smaller than 1 MB.');
     const lines = input.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').replace(/\u2212/g,'-').split('\n');
+    const tokens = lines.join('\n').split(/[\t\n]+/).map(value => value.trim()).filter(Boolean);
+    const tableAt = tokens.findIndex((token,index) => token.toLowerCase() === 'village'
+      && tokens.slice(index+10,index+16).join('|').toLowerCase() === 'off|def|scouts|ts|troops of|actions');
+    if (tableAt >= 0) return parseTravcoOverviewTable(tokens,tableAt);
     const start = lines.findIndex(line => /^\s*Village overview\s+\d+\s*$/i.test(line));
     if (start < 0) throw new Error('Paste the Village overview heading, village rows and Total troops row.');
     const reportedCount = integer(Number(lines[start].match(/\d+\s*$/)[0]),1,1000,'Overview village count');
@@ -548,6 +522,48 @@ td b{font-weight:600}
     const accountHint = userAt < 0 ? '' : lines.slice(userAt+1,start).find(line => line.trim())?.trim() || '';
     return {rows,reportedCount,accountHint};
   }
+  function parseTravcoOverviewTable(tokens,tableAt) {
+    const unitNames = tokens.slice(tableAt+1,tableAt+10).map(value => value.toLowerCase());
+    const tribe = Number(Object.keys(TRIBES).find(id => TRIBES[id].units.slice(0,9).every((unit,index) => unit.name.toLowerCase() === unitNames[index])));
+    if (!tribe) throw new Error('The overview unit headings do not match a supported tribe. Keep all troop columns in their original order.');
+    const totalAt = tokens.findIndex((token,index) => index > tableAt && /^All \d+ villages?$/i.test(token));
+    if (totalAt < 0) throw new Error('The All villages totals row is missing. Copy the complete Village overview.');
+    const reportedCount = integer(Number(tokens[totalAt].match(/\d+/)[0]),1,1000,'Overview village count');
+    const number = (raw,name) => {
+      const value = callTroops((raw || '').replace(/^[\u2013\u2014](?=0$)/,'')).troopsNeeded;
+      if (value === null) throw new Error(`${name} is missing.`);
+      return integer(value,0,1e12,name);
+    };
+    const rows = [], seen = new Set();
+    for (let index=tableAt+16;index<totalAt;) {
+      const name = tokens[index++], point = parseCoordinates(tokens[index++] || '');
+      if (!name || name.length > 200) throw new Error('Invalid overview village name.');
+      const key = coordText(point);
+      if (seen.has(key)) throw new Error(`Duplicate overview village ${key}.`);
+      seen.add(key);
+      if (index+14 > totalAt) throw new Error(`${name}: incomplete troop, TS or update-date columns.`);
+      const values = tokens.slice(index,index+13).map((raw,column) => number(raw,`${name}, column ${column+1}`));
+      index += 13;
+      const updated = tokens[index++];
+      if (!/^(?:\d{1,2}\.\d{1,2}\.(?:\d{4}\.?)?|[-\u2013\u2014])$/.test(updated)) throw new Error(`${name}: invalid Troops of date. Keep all table columns.`);
+      rows.push({row:rows.length+1,name,...point,ts:integer(values[12],0,20,`${name} TS`),
+        counts:Object.fromEntries(values.slice(0,9).map((count,slot) => [slot+1,count])),totals:values.slice(9,12)});
+      if (rows.length > reportedCount) throw new Error('Village rows do not match the overview total.');
+    }
+    if (!rows.length) throw new Error('No village rows found in the overview.');
+    const totals = tokens.slice(totalAt+1,totalAt+13);
+    if (totals.length !== 12) throw new Error('The All villages totals row is incomplete.');
+    for (const [column,raw] of totals.entries()) {
+      const expected = number(raw,`All villages, column ${column+1}`);
+      const actual = rows.reduce((sum,row) => sum+(column < 9 ? row.counts[column+1] : row.totals[column-9]),0);
+      if (actual > expected || rows.length === reportedCount && actual !== expected) {
+        throw new Error('Village counts disagree with All villages totals. Copy one complete, current overview.');
+      }
+    }
+    const clockAt = tokens.findIndex((token,index) => index < tableAt && /^\d{1,2}:\d{2}(?::\d{2})?\s+(?:GMT|UTC)$/i.test(token));
+    const accountHint = clockAt >= 0 && /^-{3,}$/.test(tokens[clockAt+3] || '') ? tokens[clockAt+1] : '';
+    return {rows,reportedCount,accountHint,tribe};
+  }
   function restoreVillageOverview(input,villages,previousProfiles = []) {
     if (!villages.length) throw new Error('Load the current map.sql before importing troops.');
     const overview = parseTravcoVillageOverview(input), byPoint = new Map(villages.map(village => [`${village.x}|${village.y}`,village])), warnings = [];
@@ -570,7 +586,10 @@ td b{font-weight:600}
       return false;
     });
     if (!matched.length) throw new Error('None of the listed villages belong to the overview account in map.sql. Verify the account and map.');
-    for (const {row,village} of matched) if (!Object.hasOwn(TRIBES,village.tribe)) throw new Error(`${row.name}: tribe ${village.tribe} is not supported.`);
+    for (const {row,village} of matched) {
+      if (!Object.hasOwn(TRIBES,village.tribe)) throw new Error(`${row.name}: tribe ${village.tribe} is not supported.`);
+      if (overview.tribe && overview.tribe !== village.tribe) throw new Error(`${row.name}: overview troop headings disagree with the map tribe. Verify the overview and map.`);
+    }
     const previous = previousProfiles.find(profile => profile.playerId === playerId), profile = makeProfile(player);
     if (previous) {
       profile.villages = profile.villages.map(config => {
@@ -747,6 +766,76 @@ td b{font-weight:600}
     calls.set(call.key,{...previous,troopsNeeded,troopsMissing,filled});
   }
   const compareDefenceCalls = (a,b) => Number(a.filled)-Number(b.filled) || a.deadlineMs-b.deadlineMs || a.key.localeCompare(b.key);
+  function parseTravcoActiveCalls(text,referenceMs,header) {
+    integer(referenceMs,0,253402300799999,'Current UTC time');
+    const before = text.slice(0,header.index), rest = text.slice(header.index+header[0].length);
+    const footer = /^[ \t]*Rows per page\b/im.exec(rest), body = footer ? rest.slice(0,footer.index) : rest;
+    const pagination = /(\d+)\s*[-\u2013\u2014]\s*(\d+)\s+of\s+(\d+)\s+calls?\b/i.exec(footer ? rest.slice(footer.index) : '');
+    const count = [...before.matchAll(/^[ \t]*Active calls[ \t]*\n[ \t]*(\d+)[ \t]*$/gim)].at(-1);
+    const reportedCount = pagination || count ? integer(Number(pagination?.[3] ?? count[1]),0,100000,'Reported call count') : null;
+    const expectedRows = pagination ? Number(pagination[2])-Number(pagination[1])+(reportedCount ? 1 : 0) : null;
+    if (pagination && (Number(pagination[1]) > Number(pagination[2]) || Number(pagination[2]) > reportedCount)) throw new Error('Invalid call page range.');
+    let sourceMs = parseTravcoPageClock(before);
+    const clock = /^[ \t]*(\d{1,2}):(\d{2})(?::(\d{2}))?[ \t]+(?:GMT|UTC)[ \t]*$/im.exec(before);
+    if (sourceMs === null && !clock) throw new Error('Include the Travco page clock in GMT or UTC when copying Active calls.');
+    const clockSeconds = clock ? integer(Number(clock[1]),0,23,'Clock hour')*3600
+      +integer(Number(clock[2]),0,59,'Clock minute')*60+integer(Number(clock[3] || 0),0,59,'Clock second') : null;
+    const tokens = body.split(/[\t\n]+/).map(value => value.trim()).filter(Boolean);
+    const stamp = /^(\d{1,2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?)\s*,?\s+(\d{1,2}\.\d{1,2}\.(?:\d{4}\.?)?)$/;
+    const dateOnly = /^\d{1,2}\.\d{1,2}\.(?:\d{4}\.?)?$/;
+    const anchors = [];
+    for (let index=0;index<tokens.length;index++) {
+      let match = stamp.exec(tokens[index]), consumed = 1;
+      if (!match && /^\d{1,2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?$/.test(tokens[index]) && dateOnly.test(tokens[index+1] || '')) {
+        match = stamp.exec(tokens[index]+' '+tokens[index+1]); consumed = 2;
+      }
+      if (match) { anchors.push({index,consumed,time:`${match[1]}, ${match[2]}`}); index += consumed-1; }
+    }
+    if (expectedRows !== null && anchors.length !== expectedRows) throw new Error('The call rows do not match the page range. Copy the complete Active calls table.');
+    if (anchors.length > 1000) throw new Error('At most 1,000 calls can be pasted at once.');
+    if (!anchors.length && reportedCount !== 0) throw new Error('No readable Active calls found. Include complete landing times and village rows.');
+    const calls = new Map();
+    for (const [row,anchor] of anchors.entries()) {
+      try {
+        const countdown = /^(?:(\d+)\s*d(?:ays?)?\s+)?(\d+):([0-5]\d):([0-5]\d)$/i.exec(tokens[anchor.index-1] || '');
+        if (!countdown) throw new Error('The Lands in countdown is missing or invalid.');
+        const remainingMs = integer(((Number(countdown[1] || 0)*24+Number(countdown[2]))*3600+Number(countdown[3])*60+Number(countdown[4]))*1000,0,366*86400000,'Landing countdown');
+        const deadlineMs = parseTravcoTimestamp(anchor.time,sourceMs ?? referenceMs), snapshotMs = deadlineMs-remainingMs;
+        integer(snapshotMs,0,253402300799999,'Travco snapshot time');
+        if (clockSeconds !== null) {
+          const difference = Math.abs(snapshotMs%86400000-clockSeconds*1000);
+          if (Math.min(difference,86400000-difference) > 60000) throw new Error('Landing countdown disagrees with the GMT/UTC page clock.');
+        }
+        if (sourceMs !== null && Math.abs(sourceMs-snapshotMs) > 60000) throw new Error('Landing rows do not describe one snapshot.');
+        sourceMs ??= snapshotMs;
+        const cells = tokens.slice(anchor.index+anchor.consumed,anchors[row+1] ? anchors[row+1].index-1 : tokens.length);
+        const [villageName,coordinates,tribe,player,alliance] = cells;
+        if (!villageName || !player || !alliance || [villageName,player,alliance].some(value => value.length > 200)
+          || !Object.values(TRIBES).some(value => value.name.toLowerCase() === (tribe || '').toLowerCase())) {
+          throw new Error('Village, tribe, player or alliance fields are missing.');
+        }
+        const point = parseCoordinates(coordinates || '');
+        const requirements = [];
+        for (let index=5;index<cells.length;index++) {
+          const state = /^(missing|filled)(?:\s+(.+))?$/i.exec(cells[index]);
+          if (!state) continue;
+          const amount = state[2] ?? cells[index+1], ofAt = index+(state[2] ? 1 : 2);
+          const of = /^of(?:\s+(.+))?$/i.exec(cells[ofAt] || '');
+          if (of) requirements.push({filled:state[1].toLowerCase() === 'filled',amount,total:of[1] ?? cells[ofAt+1]});
+        }
+        if (requirements.length !== 1) throw new Error('Missing or ambiguous DEF requirement.');
+        const requirement = requirements[0], total = callTroops(requirement.total).troopsNeeded, amount = callTroops(requirement.amount).troopsNeeded;
+        if (total === null || amount === null) throw new Error('DEF amounts must be whole numbers.');
+        if (requirement.filled && amount < total) throw new Error('Filled status conflicts with DEF sent below the target.');
+        const missing = requirement.filled ? total-amount : amount;
+        if (!requirement.filled && missing > total) throw new Error('Missing DEF exceeds the target.');
+        const key = `${point.x}|${point.y}@${deadlineMs}`;
+        addDefenceCall(calls,{key,player,alliance,villageName,...point,deadlineMs,requirementUnit:'DEF',
+          ...callTroops(String(total),String(missing))});
+      } catch (error) { throw new Error(`Call row ${row+1}: ${error.message}`); }
+    }
+    return {calls:[...calls.values()].sort(compareDefenceCalls),rows:anchors.length,duplicates:anchors.length-calls.size,reportedCount,sourceMs};
+  }
   function parseDiscordDefenceCalls(text,referenceMs) {
     integer(referenceMs,0,253402300799999,'Current UTC time');
     const clean = text.replace(/\*\*|__|`/g,'').replace(/\u2212/g,'-').replace(/[^\S\n]+/g,' ')
@@ -822,6 +911,8 @@ td b{font-weight:600}
     if (typeof input !== 'string' || input.length > MAP_LIMIT) throw new Error('Travco text must be smaller than 40 MB.');
     const text = input.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').replace(/\u00a0/g,' ')
       .replace(/[\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\uFEFF]/g,'');
+    const activeHeader = /Lands in\s+Village\s+Priority\s+DEF\s+Defend against\s+Senders\s+Your next send\s+Actions\b/i.exec(text);
+    if (activeHeader) return parseTravcoActiveCalls(text,referenceMs,activeHeader);
     const section = /^[ \t]*Defen[sc]e[ \t]+calls(?:[ \t]*\(?(\d+)\)?)?[ \t]*$/im.exec(text);
     const pageHeadings = /Defender\s+alliance\s+Defender\s+village\b/i.test(text);
     if (!pageHeadings && (section?.[1] === undefined || /\bNew\s+defen[sc]e\s+call\b|\bImpact\s+time\b/i.test(text))) {
@@ -1197,11 +1288,13 @@ td b{font-weight:600}
 </script>
 <script>'use strict';
 (() => {
-  const { SERVER, integer, parseCoordinates, parseTravcoPageClock, parseTravcoTimestamp } = globalThis.TravianDefence;
+  const { SERVER, integer, parseCoordinates, parseTravcoPageClock, parseTravcoTimestamp, normalizeClockTime } = globalThis.TravianDefence;
   const INPUT_LIMIT = 2 * 1024 * 1024;
   const fieldPattern = /^(Target|Alliance|Village|Travel duration|Speed|TS|Impact time|Send time|Confirmed impact time)\s*:\s*(.*)$/i;
   const originPattern = /^(.*?)\s*\[\s*([+\-\u2212]?\d+)\s*[/|]\s*([+\-\u2212]?\d+)\s*\]$/;
   const datePattern = /^\d{1,2}\.\d{1,2}\.(?:\d{4}\.?)?\s*(?:UTC|Z)?$/i;
+  const orderHeader = /^[ \t]*Send\s+in\s+Target\s+Attack\s+Travel\s+Landing\s+Your\s+note\s+Actions[ \t]*(?:\n|$)/im;
+  const roundedTravelPattern = /^(?:(\d+)\s*d(?:ays?)?\s*)?(?:(\d+)\s*h(?:ours?)?\s*)?(?:(\d+)\s*(?:min(?:utes?)?|m)\s*)?(?:(\d+)\s*(?:s|sec(?:onds?)?)\s*)?$/i;
 
   function parseTravel(value) {
     const match = /^(\d+):([0-5]\d):([0-5]\d)(?:\.(\d{1,3}))?$/.exec(value);
@@ -1214,6 +1307,18 @@ td b{font-weight:600}
     const text = value.trim();
     if ((!allowEmpty && !text) || text.length > 200 || /[\u0000-\u001f\u007f]/.test(text)) throw new Error(`Invalid ${name}.`);
     return text;
+  }
+
+  function classifyOrders(orders) {
+    if (orders.length > 30 || orders.some(line => line.length > 500)) throw new Error('Attack instructions are too long.');
+    const type = orders[0] || '';
+    const fake = /\bFAKE\b/i.test(type), real = /\bREAL\b/i.test(type);
+    if (fake && real) throw new Error('Attack info contains both FAKE and REAL.');
+    const kind = fake ? 'fake' : real || /^CONQUEST$/i.test(type) ? 'real' : 'unknown';
+    // Preserve stored Sent keys when recognizing a previously unclassified attack type.
+    const previousType = orders.find(line => /\b(?:FAKE|REAL)\b/i.test(line)) || type;
+    const identityKind = /\bFAKE\b/i.test(previousType) ? 'fake' : /\bREAL\b/i.test(previousType) ? 'real' : 'unknown';
+    return {kind,identityKind};
   }
 
   function parseRow(lines,sourceMs,index) {
@@ -1252,26 +1357,150 @@ td b{font-weight:600}
     if (speedText !== undefined && (!/^\d+(?:[.,]\d+)?$/.test(speedText) || !(speed > 0) || speed > 1000)) throw new Error('Invalid troop speed.');
     const tsText = fields.get('ts');
     const ts = tsText === undefined ? null : integer(/^\d+$/.test(tsText) ? Number(tsText) : NaN,0,20,'Tournament Square level');
-    if (orders.length > 30 || orders.some(line => line.length > 500)) throw new Error('Attack instructions are too long.');
-    const type = orders[0] || '';
-    const fake = /\bFAKE\b/i.test(type), real = /\bREAL\b/i.test(type);
-    if (fake && real) throw new Error('Attack info contains both FAKE and REAL.');
-    const kind = fake ? 'fake' : real || /^CONQUEST$/i.test(type) ? 'real' : 'unknown';
-    // Preserve stored Sent keys when recognizing a previously unclassified attack type.
-    const previousType = orders.find(line => /\b(?:FAKE|REAL)\b/i.test(line)) || type;
-    const identityKind = /\bFAKE\b/i.test(previousType) ? 'fake' : /\bREAL\b/i.test(previousType) ? 'real' : 'unknown';
+    const {kind,identityKind} = classifyOrders(orders);
     const confirmedText = fields.get('confirmed impact time');
     const confirmedMs = confirmedText && !/^(?:-|not confirmed)$/i.test(confirmedText)
       ? parseTravcoTimestamp(confirmedText,sourceMs) : null;
     return { index,from,to,player,alliance,travelMs,sendMs,arrivalMs,speed,ts,orders,kind,identityKind,confirmedMs };
   }
 
-  function parseTravcoAttacks(input) {
+  function exactOrderTiming(sendTime,landingTime,landingDate,travel,referenceMs) {
+    const rounded = roundedTravelPattern.exec(travel);
+    if (!rounded || !rounded.slice(1).some(part => part !== undefined)) throw new Error('Missing travel duration, such as 16 h 31 min.');
+    const floorMs = integer(Number(rounded[1] || 0)*86400000+Number(rounded[2] || 0)*3600000+
+      Number(rounded[3] || 0)*60000+Number(rounded[4] || 0)*1000,0,366*86400000,'Travel duration');
+    const resolution = rounded[4] === undefined ? 60000 : 1000;
+    const arrivalMs = parseTravcoTimestamp(`${normalizeClockTime(landingTime)}, ${landingDate}`,referenceMs);
+    const sendClock = normalizeClockTime(sendTime);
+    const timeOfDay = parseTravel(sendClock);
+    const approximateDay = Math.floor((arrivalMs-floorMs)/86400000)*86400000;
+    // Travel is truncated to minutes in Attack orders. Recover its seconds from the two exact clock times.
+    const candidates = [-86400000,0,86400000].map(delta => approximateDay+delta+timeOfDay).filter(sendMs => {
+      const duration = arrivalMs-sendMs;
+      return sendMs >= 0 && duration >= floorMs && duration < floorMs+resolution && duration <= 366*86400000;
+    });
+    if (candidates.length !== 1) throw new Error('Send time and landing time do not match the displayed travel duration.');
+    const sendMs = candidates[0];
+    return {sendMs,arrivalMs,travelMs:arrivalMs-sendMs};
+  }
+
+  function parseOrderRow(lines,from,referenceMs,index) {
+    const send = /^at\s+(\d{1,2}:\d{2}:\d{2}(?:\.\d{1,3})?)$/i.exec(lines[0] || '');
+    if (!send) throw new Error('Missing exact send time, such as at 13:28:08.');
+    if (lines.length < 10) throw new Error('The attack row is incomplete.');
+    const villageName = cleanName(lines[1],'target village');
+    const point = parseCoordinates(lines[2]);
+    const player = cleanName(lines[3],'target player');
+    const wavesIndices = lines.flatMap((line,i) => /^(?:\u00d7|x)\s*\d+\s+waves?$/i.test(line) ? [i] : []);
+    if (wavesIndices.length !== 1 || wavesIndices[0] < 5) throw new Error('Include one attack type and its wave count.');
+    const waveIndex = wavesIndices[0], type = cleanName(lines[waveIndex-1],'attack type');
+    const affiliation = lines.slice(4,waveIndex-1).filter(line => line !== '\u00b7');
+    if (affiliation.length > 1) throw new Error('The target player or alliance fields are ambiguous.');
+    const alliance = cleanName(affiliation[0] || '','target alliance',true);
+    const waves = integer(Number(/\d+/.exec(lines[waveIndex])[0]),1,Number.MAX_SAFE_INTEGER,'Wave count');
+    const travelIndices = lines.flatMap((line,i) => i > waveIndex && roundedTravelPattern.test(line) && /\d/.test(line) ? [i] : []);
+    if (travelIndices.length !== 1) throw new Error('Include one travel duration, such as 16 h 31 min.');
+    const travelIndex = travelIndices[0];
+    let i = travelIndex+1;
+    const speedMatch = /^speed\s+(\d+(?:[.,]\d+)?)$/i.exec(lines[i++] || '');
+    if (!speedMatch) throw new Error('Missing troop speed.');
+    const speed = Number(speedMatch[1].replace(',','.'));
+    if (!(speed > 0) || speed > 1000) throw new Error('Invalid troop speed.');
+    if (lines[i] === '\u00b7') i++;
+    const tsMatch = /^TS\s+(\d+)$/i.exec(lines[i++] || '');
+    if (!tsMatch) throw new Error('Missing Tournament Square level.');
+    const ts = integer(Number(tsMatch[1]),0,20,'Tournament Square level');
+    const landing = /^(\d{1,2}:\d{2}:\d{2}(?:\.\d{1,3})?)(?:\s+(.+))?$/.exec(lines[i++] || '');
+    if (!landing) throw new Error('Missing exact landing time.');
+    const landingDate = landing[2] || lines[i++];
+    if (!datePattern.test(landingDate || '')) throw new Error('Missing landing date, such as 31.12.');
+    const timing = exactOrderTiming(send[1],landing[1],landingDate,lines[travelIndex],referenceMs);
+    const notes = lines.slice(i).filter(line => !/^(?:[-\u2013\u2014]\s*)?(?:no note)?$/i.test(line));
+    const orders = [type,`${waves} waves`,...lines.slice(waveIndex+1,travelIndex),...notes];
+    const to = {...point,label:`${player} / ${villageName}`};
+    return {index,from:{...from},to,player,alliance,villageName,...timing,speed,ts,orders,...classifyOrders(orders),confirmedMs:null};
+  }
+
+  function parseAttackOrders(text,header,referenceMs) {
+    const before = text.slice(0,header.index), headLines = before.split(/[\n\t]+/).map(line => line.trim()).filter(Boolean);
+    const headings = headLines.flatMap((line,i) => /^Attack orders(?:\s+\d+)?$/i.test(line) ? [i] : []);
+    if (!headings.length) throw new Error('Include the Attack orders heading and source village.');
+    const lastHeading = headings.at(-1);
+    const countText = /\d+$/.exec(headLines[lastHeading])?.[0] || (/^\d+$/.test(headLines[lastHeading+1] || '') ? headLines[lastHeading+1] : null);
+    const footerCount = /^\s*\d+\s*[-\u2013]\s*\d+\s+of\s+(\d+)\s+attacks?\s*$/im.exec(text.slice(header.index+header[0].length));
+    const reportedCount = footerCount || countText !== null
+      ? integer(Number(footerCount ? footerCount[1] : countText),0,100000,'Reported attack count') : null;
+    const pageZone = /^\s*\d{1,2}:\d{2}(?::\d{2})?\s+([A-Z][A-Z0-9:+-]*)\s*$/im.exec(before);
+    if (pageZone && !/^(?:GMT|UTC|Z)(?:[+-]0{1,2}(?::00)?)?$/i.test(pageZone[1])) {
+      throw new Error('Copy the Attack orders page with its times set to GMT/UTC.');
+    }
+    const sourceMs = parseTravcoPageClock(before);
+    const dateReferenceMs = sourceMs === null && referenceMs !== null
+      ? integer(referenceMs,0,253402300799999,'Import date reference') : null;
+    const anchor = sourceMs ?? dateReferenceMs;
+    const total = name => headLines.find(line => new RegExp('^'+name+' for fakes\\s*:','i').test(line))?.split(':').slice(1).join(':').trim() || '';
+    const troops = total('Troops'), catapults = total('Catapults');
+    const fakeSummary = [troops ? troops+' troops' : '',catapults ? catapults+' catapults' : ''].filter(Boolean).join(' / ');
+    if (fakeSummary.length > 500) throw new Error('The fake-troop summary is too long.');
+    let body = text.slice(header.index+header[0].length);
+    const footer = /^[ \t]*(?:Rows per page\b|\d+\s*[-\u2013]\s*\d+\s+of\s+\d+\s+attacks?\b|Attack orders\s*\u00b7)/im.exec(body);
+    if (footer) body = body.slice(0,footer.index);
+    const lines = body.split(/[\n\t]+/).map(line => line.trim()).filter(Boolean).flatMap(line => {
+      const combined = /^(-?\d+:[0-5]\d:[0-5]\d)\s+(at\s+.+)$/i.exec(line);
+      return combined ? [combined[1],combined[2]] : [line];
+    });
+    if (!lines.length && reportedCount === 0) return finishPlan([],sourceMs,reportedCount,fakeSummary,{dateReferenceMs,format:'orders'});
+    const origins = headLines.flatMap((line,i) => /^Every send\s*:\s*from\b/i.test(line) ? [i] : []);
+    if (origins.length !== 1) throw new Error('Include exactly one Every send: from source village.');
+    const originIndex = origins[0];
+    const originText = [headLines[originIndex].replace(/^Every send\s*:\s*from\s*/i,''),...headLines.slice(originIndex+1)].filter(Boolean).join(' ');
+    const origin = /^(.*?)\s*(\([+\-\u2212]?\d+\s*\|\s*[+\-\u2212]?\d+\))$/.exec(originText);
+    if (!origin) throw new Error('Include the source village name and coordinates after Every send: from.');
+    const from = {...parseCoordinates(origin[2]),label:cleanName(origin[1],'origin village')};
+    const starts = lines.flatMap((line,i) => /^at\b/i.test(line) ? [i] : []);
+    const countdown = line => /^(?:-?\d+:[0-5]\d:[0-5]\d(?:\.\d{1,3})?|Passed|Send now|Now)$/i.test(line);
+    if (!starts.length || starts[0] > 1 || starts[0] === 1 && !countdown(lines[0])) {
+      throw new Error('Attack rows must include their at HH:MM:SS send times.');
+    }
+    if (starts.length > 1000) throw new Error('At most 1,000 attacks can be imported at once.');
+    const attacks = starts.map((start,index) => {
+      let end = starts[index+1] ?? lines.length;
+      if (index+1 < starts.length && countdown(lines[end-1])) end--;
+      try { return parseOrderRow(lines.slice(start,end),from,anchor,index); }
+      catch (error) { throw new Error(`Attack ${index+1}: ${error.message}`); }
+    });
+    return finishPlan(attacks,sourceMs,reportedCount,fakeSummary,{dateReferenceMs,format:'orders'});
+  }
+
+  function finishPlan(attacks,sourceMs,reportedCount,fakeSummary,extra = {}) {
+    attacks.sort((a,b) => a.sendMs-b.sendMs || a.index-b.index);
+    const occurrences = new Map();
+    for (const attack of attacks) {
+      const identity = JSON.stringify([attack.from,attack.to,attack.alliance,attack.travelMs,attack.sendMs,attack.arrivalMs,attack.identityKind,attack.orders]);
+      const occurrence = occurrences.get(identity) || 0;
+      occurrences.set(identity,occurrence+1);
+      attack.key = identity+':'+occurrence;
+    }
+    const warnings = [];
+    if (reportedCount !== null && reportedCount !== attacks.length) {
+      warnings.push(`Imported ${attacks.length} attacks, but Travco lists ${reportedCount}. Check pagination and copy the full plan.`);
+    }
+    const unknown = attacks.filter(attack => attack.kind === 'unknown').length;
+    if (unknown) warnings.push(`${unknown} attack type${unknown === 1 ? '' : 's'} could not be classified; shown as Unspecified.`);
+    if (attacks.some(attack => attack.confirmedMs !== null && attack.confirmedMs !== attack.arrivalMs)) {
+      warnings.push('Some confirmed impact times differ from the plan. Clock links use the listed send time and travel duration.');
+    }
+    return {attacks,sourceMs,reportedCount,fakeSummary,warnings,...extra};
+  }
+
+  function parseTravcoAttacks(input,referenceMs = null) {
     if (typeof input !== 'string' || input.length > INPUT_LIMIT) throw new Error('Paste a text export smaller than 2 MB.');
     const text = input.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').replace(/[\u00a0\u202f]/g,' ')
       .replace(/[\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\uFEFF]/g,'');
+    const newHeader = orderHeader.exec(text);
+    if (newHeader) return parseAttackOrders(text,newHeader,referenceMs);
     const heading = /^[ \t]*My attacks(?:\s*\(?(\d+)\)?)?[ \t]*$/im.exec(text);
-    if (!heading) throw new Error('Paste the complete Travco My attacks page, including its table and top date.');
+    if (!heading) throw new Error('Paste the complete Travco My attacks or Attack orders page, including its table and source village.');
     const reportedCount = heading[1] === undefined ? null : integer(Number(heading[1]),0,100000,'Reported attack count');
     const sourceMs = parseTravcoPageClock(text.slice(0,heading.index));
     let body = text.slice(heading.index+heading[0].length);
@@ -1289,24 +1518,8 @@ td b{font-weight:600}
     const attacks = starts.map((start,index) => {
       try { return parseRow(lines.slice(start,starts[index+1] ?? lines.length),sourceMs,index); }
       catch (error) { throw new Error(`Attack ${index+1}: ${error.message}`); }
-    }).sort((a,b) => a.sendMs-b.sendMs || a.index-b.index);
-    const occurrences = new Map();
-    for (const attack of attacks) {
-      const identity = JSON.stringify([attack.from,attack.to,attack.alliance,attack.travelMs,attack.sendMs,attack.arrivalMs,attack.identityKind,attack.orders]);
-      const occurrence = occurrences.get(identity) || 0;
-      occurrences.set(identity,occurrence+1);
-      attack.key = identity+':'+occurrence;
-    }
-    const warnings = [];
-    if (reportedCount !== null && reportedCount !== attacks.length) {
-      warnings.push(`Imported ${attacks.length} attacks, but Travco lists ${reportedCount}. Check pagination and copy the full plan.`);
-    }
-    const unknown = attacks.filter(attack => attack.kind === 'unknown').length;
-    if (unknown) warnings.push(`${unknown} attack type${unknown === 1 ? '' : 's'} could not be classified; shown as Unspecified.`);
-    if (attacks.some(attack => attack.confirmedMs !== null && attack.confirmedMs !== attack.arrivalMs)) {
-      warnings.push('Some confirmed impact times differ from the plan. Clock links use the listed send time and travel duration.');
-    }
-    return { attacks,sourceMs,reportedCount,fakeSummary,warnings };
+    });
+    return finishPlan(attacks,sourceMs,reportedCount,fakeSummary);
   }
 
   function clockUrl(attack) {
@@ -1370,7 +1583,7 @@ td b{font-weight:600}
   const range = batch => batch.exact ? formatClock(batch.start)+' exact' :
     `${formatClock(batch.start)}\u2013${formatClock(batch.end-1000)}`;
   const defaultTitle = document.title;
-  let plan,lead,storageKey,heroKey;
+  let plan,lead,storageKey;
   let batches = [], nextRow, priorityRow;
   let lastSecond, titleInterval, voice, speaking, previous, audio, audioOrigin, testAt, alerts = false;
   const done = new Set(), announced = new Set();
@@ -1399,142 +1612,57 @@ td b{font-weight:600}
     }
   }
   function renderRoutes() {
-    const r = plan.setup;
-    const digits = n => String(n).padStart(2,'0');
-    function amount(row) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'amount';
-      button.textContent = num(row.amount);
-      button.setAttribute('aria-label',`Copy ${row.amount} crop for ${row.to}`);
-      button.onclick = async () => {
-        const status = $('copy-status');
-        try {
-          await navigator.clipboard.writeText(String(row.amount));
-          status.className = '';
-          status.textContent = `${row.to} · Copied ${num(row.amount)} crop per trip.`;
-        } catch (error) {
-          status.className = 'error';
-          status.textContent = `Copy unavailable. Enter ${row.amount} manually.`;
-        }
-      };
-      return button;
-    }
-    function routeRow(parent,row) {
-      const line = add(parent,'div',null,'route-row');
-      if (row.trips > 1) add(line,'span',':'+digits(row.minute),'mono');
-      add(line,'b',row.to);
-      line.append(amount(row));
-      if (row.trips > 1) add(line,'span',`${row.trips} deliveries`,'trips');
-    }
-    $('hub-market').href = r.hubMarket;
-    $('cap-market').href = r.capMarket;
-    $('route-count').textContent = `${r.homes.length+1} hourly routes · crop only`;
-    $('reserve').textContent = plan.dietNote;
-    const switches = plan.timeline.flatMap(b => b.steps).filter(s => s.kind === 'Routes on');
-    $('cap-switch').textContent = switches.find(s => s.link === r.capMarket).detail;
-    $('hub-switch').textContent = switches.find(s => s.link === r.hubMarket).detail;
-    routeRow($('cap-routes'),r.outbound);
-    for (const m of new Set(r.homes.map(row => row.minute))) {
-      const group = add($('home-routes'),'section');
-      const rows = r.homes.filter(row => row.minute === m);
-      add(group,'h3',`:${digits(m)} · 1 delivery each`);
-      for (const row of rows) routeRow(group,row);
-    }
-    $('capital-plan').textContent = `${num(r.capOut)} of ${num(r.capNet)} crop/h · Keep ${num(r.capRetained)}/h.`;
-    $('home-plan').textContent = `${num(r.homeRate)}/h · ${r.homePeak}/${r.fleet} merchants. Check crop after recalls.`;
-  }
-  function setHeroTrip(value,save) {
-    const hero = plan.hero, cut = plan.timeline.find(b=>b.exact), order = cut.steps[0];
-    const parts = /^(?:0{1,2}:)?(\d{1,2}):([0-5]\d)$/.exec(value.trim());
-    const travel = parts && (Number(parts[1])*60+Number(parts[2]))*1000;
-    const start = hero.arrival-travel;
-    const message = $('hero-message');
-    if (!travel || start<hero.earliest) {
-      message.className = 'error';
-      message.textContent = 'Not applied. Use the live MM:SS trip. The hero must stay through Oni.';
-      return false;
-    }
-    if (save && (done.has(`${heroKey}:0`) || start<=Date.now())) {
-      message.className = 'error';
-      message.textContent = 'Not applied. Hero already checked or departure has passed.';
-      return false;
-    }
-    cut.start = start;
-    cut.end = start+1000;
-    order.travel = travel;
-    const payload = {version:1,from:hero.from,to:hero.to,arrivalMs:hero.arrival,travelMs:travel};
-    order.clock = hero.clock+'#defence='+encodeURIComponent(JSON.stringify(payload));
-    $('trip').value = durationText(travel).slice(3);
-    $('cuts').textContent = `${formatClock(start)} ST · Oni → Egghead · ${order.detail} · Change home village`;
-    const conflict = plan.timeline.find(b=>b!==cut && b.quick && start>=b.start-5000 && start<b.end+5000);
-    message.className = conflict ? 'error' : 'muted';
-    message.textContent = conflict ? `Clashes with ${conflict.title}. Prepare both tabs and prioritize the hero.` :
-      'Use the duration shown in Rally Point. Confirm arrival 10:27:04.';
-    if (save) {
-      try {
-        localStorage.setItem(storageKey+':'+heroKey,$('trip').value);
-      } catch (error) {
-        $('storage').textContent = `Hero timing not saved: ${error.message}`;
+    for (const batch of plan.timeline) {
+      for (const step of batch.steps.filter(s=>s.kind.startsWith('Routes '))) {
+        const line = add($('route-list'),'div',null,'route-row');
+        add(line,'b',clock(batch.start));
+        const link = add(line,'a',step.title);
+        link.href = step.link;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        add(line,'span',step.detail);
       }
     }
-    return true;
-  }
-  function drawOrders() {
-    for (const batch of batches) cancelCues(batch);
-    for (const body of [...$('queue').tBodies]) body.remove();
-    plan.timeline.sort((a,b)=>a.start-b.start);
-    batches = plan.timeline.map(renderBatch);
-    update(Date.now());
   }
   function openBrief() {
     plan = JSON.parse($('brief-data').textContent);
     lead = plan.spare;
     storageKey = 'defence-brief:'+plan.id;
-    heroKey = 'solo-hero-'+plan.hero.travel;
-    let savedHero;
     try {
-      localStorage.removeItem('defence-brief:eu12-20261222-defence-1');
       const saved = JSON.parse(localStorage.getItem(storageKey) || '[]');
       if (!Array.isArray(saved)) throw new Error('Invalid saved checklist.');
       for (const key of saved) done.add(key);
-      localStorage.removeItem(storageKey+':hero');
-      savedHero = localStorage.getItem(storageKey+':'+heroKey);
     } catch (error) {
       $('storage').textContent = `Cannot restore checks: ${error.message}`;
     }
     $('server').textContent = plan.server;
     $('date').textContent = formatDay(plan.hit);
     $('hit').textContent = formatClock(plan.hit);
-    $('margin').textContent = `Unique Boots ×${plan.speedArtefact} · ${num(plan.total)} Phalanxes · 21 Dec counts`;
-    const incoming = add($('summary'),'div');
-    add(incoming,'b',`Dawn → Oni · ${num(plan.dawnSent)} sent · `);
-    incoming.append(plan.incoming.map(s=>`${num(s.p)} at ${formatClock(s.eta)}`).join(' + '));
-    add($('summary'),'div','Elbaf 15,000 · Alabasta 35,000. Both times missing from the latest list. Check now.');
-    const [boots,capital] = plan.targets.filter(t=>t.reused);
-    add($('summary'),'div',`No loss margin. ${boots.name} needs ${num(boots.reused)} survivors and ${capital.name} needs ${num(capital.reused)}. Arrange backup now.`).id = 'risk';
-    $('timing').textContent = '10:27:04–08 · Tablets at Egghead. Move out :09–10 before :11. The hero cannot reach Marineford.';
-    for (const row of plan.targets.filter(t=>t.at!=null)) {
-      const heroCut = row.name===plan.hero.to.label;
-      const box = add($('totals'),'div',null,heroCut ? 'exact' : row.reused ? 'support' : '');
+    $('margin').textContent = `Unique Boots ×${plan.speedArtefact} · ${num(plan.total)} DEF · 30 Dec roster`;
+    const boots = plan.targets.find(t=>t.name===plan.boots), main = plan.targets.find(t=>t.name===plan.main);
+    const deadline = add($('summary'),'div');
+    add(deadline,'b',`${boots.name} · ${num(boots.assigned)} by ${formatClock(plan.bootsLatest)} ST`);
+    deadline.append(` · Before ${clock(plan.bootsDeadline)} · Hold through ${boots.seconds.at(-1)}.`);
+    add($('summary'),'div',`${main.name} · ${num(main.base)} direct + up to ${num(plan.oniSpare)} from Oni. Up to ${num(main.projected)} with Elbaf and God Valley survivors.`);
+    $('timing').textContent = `ST = UTC · Diet ${plan.diet} · Recall the listed units together per village. No TTs or siege. Check live counts and ETAs.`;
+    for (const row of plan.targets) {
+      const box = add($('totals'),'div',null,row===boots || row===main ? 'support' : '');
       add(box,'span',row.name);
-      add(box,'b',heroCut ? 'Hero :04' : num(row.projected));
-      if (row.name===plan.hero.from.label) add(box,'em','+ hero');
+      add(box,'b',num(row.assigned));
+      if (row.hero) add(box,'em','+ hero');
       add(box,'small',`${row.waves} waves · ${formatClock(row.at)} ST`);
-      if (row.reused) add(box,'small',`${num(row.base)} + ${num(row.reused)} if clear`,'gold');
+      if (row.hero) add(box,'small',`${num(row.base)} first · keep 15k to 10:30`,'gold');
+      if (row===main) add(box,'small',`Includes ${num(plan.extra)} extra`,'gold');
     }
-    $('lineup-date').textContent = `${formatDay(plan.hit)} · ${num(plan.total)} Phalanxes`;
-    table('origins',['Home','Phalanxes','First defence','If clear'],[...plan.stacks].sort((a,b)=>a.from.localeCompare(b.from))
-      .map(s=>[s.from,num(s.p),s.to,s.second || '–']));
-    table('holds',['Village','Waves','Reported seconds','First forces','After reuse'],plan.targets.map(t =>
-      [`${t.name} ${t.coords}`,t.waves || '–',t.seconds.join(' · ') || 'Check Rally Point',num(t.base),num(t.projected)]));
-    $('facts').textContent = 'The first column counts each stack once. Re-use only surviving troops after all waves clear, via their home village.';
-    setHeroTrip(durationText(plan.hero.travel),false);
-    if (savedHero) setHeroTrip(savedHero,false);
-    $('apply-trip').onclick = () => {
-      if (setHeroTrip($('trip').value,true)) drawOrders();
-    };
-    drawOrders();
+    $('lineup-date').textContent = `${formatDay(plan.hit)} · ${plan.targets.reduce((n,t)=>n+t.attacks,0)} attacks · ${plan.targets.reduce((n,t)=>n+t.waves,0)} waves`;
+    table('holds',['Village','Landings ST','Waves','Assigned DEF','Before reuse'],plan.targets.map(t =>
+      [`${t.name} ${t.coords}`,t.seconds.join(' · '),t.waves,num(t.assigned),num(t.base)]));
+    table('origins',['Home','Phalanxes','Druids','Haeduans','First defence','If clear'],[...plan.stacks].sort((a,b)=>a.from.localeCompare(b.from))
+      .map(s=>[s.from,num(s.p),num(s.d),num(s.h),s.to,s.second || '–']));
+    table('limits',['After last wave','Shandora','Alabasta','Marineford'],plan.alternatives.map(r=>[`${r.from} · ${r.after}`,...r.limits]));
+    $('facts').textContent = 'Alternatives, not extra orders. Elbaf’s Phalanxes are too slow; recall Alabasta’s Druids instead. DEF: Phalanx 1, Druid 2, Haeduan 3.';
+    renderRoutes();
+    batches = plan.timeline.map(renderBatch);
     $('report').hidden = false;
     show('schedule');
     lastSecond = Math.floor(Date.now()/1000);
@@ -1553,7 +1681,7 @@ td b{font-weight:600}
   function renderBatch(batch) {
     const body = $('queue').createTBody();
     body.classList.toggle('exact',batch.exact);
-    const key = batch.exact ? heroKey : String(batch.start);
+    const key = String(batch.start);
     const recorded = batch.completedAt != null;
     const date = day(batch.completedAt ?? batch.start);
     const when = recorded ? clock(batch.completedAt)+' UTC' : range(batch);
@@ -1621,7 +1749,7 @@ td b{font-weight:600}
       }
       return {row,id,wait,remaining,eta,etaDay,link,order:s,confirmed};
     });
-    const critical = batch.exact || (batch.quick && !!batch.notice);
+    const critical = !!batch.priority || batch.exact || (batch.quick && !!batch.notice);
     body.classList.toggle('urgent',critical);
     return {...batch,steps,key,body,heading,progress,critical,sendMs:batch.start,until:batch.end+batch.grace,cues:new Map()};
   }
@@ -1729,7 +1857,7 @@ td b{font-weight:600}
   const localVoice = () => window.speechSynthesis?.getVoices().find(v=>v.localService && /^en(?:-|$)/i.test(v.lang));
   function alarmNote() {
     $('voice-note').textContent = audio ?
-      `${voice ? '' : 'Tones only. '}15 min warning for opening groups and hero. Tones for each move. Keep the tab open and device awake.` :
+      `${voice ? '' : 'Tones only. '}15 min warning for main groups. Tones for each move. Keep the tab open and device awake.` :
       'Voice only. Background alarms unavailable; keep this tab visible.';
   }
   window.speechSynthesis?.addEventListener?.('voiceschanged',()=>{
@@ -1787,21 +1915,13 @@ td b{font-weight:600}
     if (due.length && now-(due[0].start-lead)<2000) speak(`In ${lead/60000} minutes: ${due[0].title}.`,due[0].key);
   }
   function updatePriority(now,finished,next) {
-    const priority = batches.find(b=>b.exact && !finished.has(b.key)) ??
-      batches.find(b=>b.notice && b.quick && b!==next && now<b.start && !finished.has(b.key));
+    const priority = batches.find(b=>(b.priority || b.quick && b.notice) && b!==next && now<b.start && !finished.has(b.key));
     priorityRow = priority?.heading;
     $('priority').hidden = !priority;
     if (!priority) return;
     $('priority').classList.toggle('urgent',priority.start-now<=lead);
-    if (priority.notice) {
-      $('priority-label').textContent = `${formatClock(priority.start)} ST · ${priority.title}`;
-      $('priority-time').textContent = countdownDisplay(priority.start,now,false).text;
-      return;
-    }
-    const order = priority.steps[0].order, open = now>=priority.start;
-    const route = `${order.title} → ${order.to}`;
-    $('priority-label').textContent = `Hero · ${formatClock(priority.start)} ST · ${route} · Land ${formatClock(order.eta)}`;
-    $('priority-time').textContent = open ? 'Now' : countdownDisplay(priority.start,now,false).text;
+    $('priority-label').textContent = `${formatClock(priority.start)} ST · ${priority.title}`;
+    $('priority-time').textContent = countdownDisplay(priority.start,now,false).text;
   }
   function updateStep(step,batch,complete,past,late,waitText,remaining,now) {
     step.row.classList.toggle('done',complete);
@@ -1871,15 +1991,15 @@ td b{font-weight:600}
     if (finished.has(speaking?.key)) cancelSpeech();
     $('progress').textContent = `${checked}/${total} · this device`;
     $('review').textContent = missed ? `${missed} earlier ${missed === 1 ? 'step' : 'steps'} unchecked. Check the game before acting.` : '';
-    const impactNext = plan.targets.find(t=>t.at!=null && now<t.at && (!next || next.start>t.at));
+    const impactNext = plan.landings.find(t=>now<t.at && (!next || next.start>t.at));
     const open = next && now >= next.start;
     const late = next && now >= next.end;
     const when = impactNext ? impactNext.at : late ? next.until : open ? next.end : next?.start;
     for (const batch of batches) batch.body.classList.toggle('current',!impactNext && batch === next);
     nextRow = impactNext ? null : next?.heading;
-    $('next-time').textContent = impactNext ? `${day(impactNext.at)} · ${formatClock(impactNext.at)} ST` :
+    $('next-time').textContent = impactNext ? `${day(impactNext.at)} · ${impactNext.group} ST` :
       next ? `${late ? 'Late' : open ? 'Open' : 'Next'} · ${day(next.start)} · ${range(next)} ST` : 'Checklist';
-    $('next').textContent = impactNext ? `${impactNext.name} · ${impactNext.mode === 'Before' ? 'deadline' : 'impact'}` : next ? next.title :
+    $('next').textContent = impactNext ? `${impactNext.name} · impact` : next ? next.title :
       checked === total ? 'All steps checked' : 'No upcoming steps';
     $('jump').disabled = !nextRow;
     if (alerts) notify(now,finished,next);

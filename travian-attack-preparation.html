@@ -84,7 +84,7 @@ tr.sent[data-kind=real]{background:#251b20}
   </div>
   <details id="import-panel" class="panel setup" open>
     <summary>Import Travco attacks</summary>
-    <p class="muted">Copy all from <a href="https://travcotools.com/en/attacks/personal/legends-eu-12-ace/" target="_blank" rel="noopener noreferrer">Attack &rarr; My attacks</a> (Ctrl+A, Ctrl+C) and paste below.</p>
+    <p class="muted">Copy all from <a href="https://travcotools.com/en/attacks/personal/legends-eu-12-ace/" target="_blank" rel="noopener noreferrer">Attack &rarr; Attack orders</a> (Ctrl+A, Ctrl+C) and paste below.</p>
     <label class="visually-hidden" for="attack-paste">Travco attack plan</label>
     <textarea id="attack-paste" placeholder="Paste copied page here" spellcheck="false" autocomplete="off"></textarea>
     <div class="actions">
@@ -181,7 +181,7 @@ tr.sent[data-kind=real]{background:#251b20}
       if (raw === null) return;
       const value = JSON.parse(raw);
       if (value?.version !== 1 || typeof value.text !== 'string') throw new Error('Unrecognized saved attack plan.');
-      saved = {text:value.text,plan:parseTravcoAttacks(value.text)};
+      saved = {text:value.text,plan:parseTravcoAttacks(value.text,value.dateReferenceMs ?? null)};
     } catch (error) {
       status('plan-storage-status',`Saved plan could not be loaded: ${error.message}`,'warn');
       return;
@@ -199,7 +199,8 @@ tr.sent[data-kind=real]{background:#251b20}
   }
   function savePlan(text) {
     try {
-      localStorage.setItem(PLAN_STORAGE_KEY,JSON.stringify({version:1,text}));
+      localStorage.setItem(PLAN_STORAGE_KEY,JSON.stringify({version:1,text,
+        ...(plan.dateReferenceMs === undefined || plan.dateReferenceMs === null ? {} : {dateReferenceMs:plan.dateReferenceMs})}));
       status('plan-storage-status','');
     } catch (error) {
       status('plan-storage-status',`Plan could not be saved: ${error.message} Keep this tab open; refreshing may restore an older plan.`,'warn');
@@ -364,7 +365,10 @@ tr.sent[data-kind=real]{background:#251b20}
     renderedRows.length = 0;
     $('attack-rows').replaceChildren();
     $('plan-panel').hidden = false;
-    $('source-time').textContent = plan.sourceMs === null ? 'Using the dates in the plan.' : `Copied page: ${formatUTC(plan.sourceMs)}`;
+    $('source-time').textContent = plan.sourceMs !== null ? `Copied page: ${formatUTC(plan.sourceMs)}`
+      : plan.dateReferenceMs !== undefined && plan.dateReferenceMs !== null
+        ? `Year inferred using the UTC import date: ${formatDay(plan.dateReferenceMs)}.`
+        : 'Using the dates in the plan.';
     $('fake-summary').textContent = plan.fakeSummary ? 'Troops needed for fakes: '+plan.fakeSummary : '';
     $('fake-summary').hidden = !plan.fakeSummary;
     status('plan-warning',plan.warnings.join(' '),'warn');
@@ -392,6 +396,7 @@ tr.sent[data-kind=real]{background:#251b20}
       const from = element('div','route-line'), to = element('div','route-line');
       from.append(element('strong','',attack.from.label),document.createTextNode(' '),coordinateLink(attack.from));
       to.append(element('strong','',attack.player),document.createTextNode(' '),coordinateLink(attack.to));
+      if (attack.villageName) to.append(element('span','sub',attack.villageName));
       if (attack.alliance) to.append(element('span','sub',attack.alliance));
       route.append(from,element('div','route-arrow','To'),to);
       const orders = cell('orders','Attack / orders');
@@ -440,7 +445,7 @@ tr.sent[data-kind=real]{background:#251b20}
   function buildPlan() {
     try {
       const text = $('attack-paste').value;
-      const next = parseTravcoAttacks(text);
+      const next = parseTravcoAttacks(text,Date.now());
       plan = next;
       $('attack-paste').setAttribute('aria-invalid','false');
       status('import-status','');

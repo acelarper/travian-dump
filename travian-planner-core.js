@@ -235,6 +235,10 @@
   function parseTravcoVillageOverview(input) {
     if (typeof input !== 'string' || input.length > 1024*1024) throw new Error('Village overview must be text smaller than 1 MB.');
     const lines = input.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').replace(/\u2212/g,'-').split('\n');
+    const tokens = lines.join('\n').split(/[\t\n]+/).map(value => value.trim()).filter(Boolean);
+    const tableAt = tokens.findIndex((token,index) => token.toLowerCase() === 'village'
+      && tokens.slice(index+10,index+16).join('|').toLowerCase() === 'off|def|scouts|ts|troops of|actions');
+    if (tableAt >= 0) return parseTravcoOverviewTable(tokens,tableAt);
     const start = lines.findIndex(line => /^\s*Village overview\s+\d+\s*$/i.test(line));
     if (start < 0) throw new Error('Paste the Village overview heading, village rows and Total troops row.');
     const reportedCount = integer(Number(lines[start].match(/\d+\s*$/)[0]),1,1000,'Overview village count');
@@ -278,6 +282,48 @@
     const accountHint = userAt < 0 ? '' : lines.slice(userAt+1,start).find(line => line.trim())?.trim() || '';
     return {rows,reportedCount,accountHint};
   }
+  function parseTravcoOverviewTable(tokens,tableAt) {
+    const unitNames = tokens.slice(tableAt+1,tableAt+10).map(value => value.toLowerCase());
+    const tribe = Number(Object.keys(TRIBES).find(id => TRIBES[id].units.slice(0,9).every((unit,index) => unit.name.toLowerCase() === unitNames[index])));
+    if (!tribe) throw new Error('The overview unit headings do not match a supported tribe. Keep all troop columns in their original order.');
+    const totalAt = tokens.findIndex((token,index) => index > tableAt && /^All \d+ villages?$/i.test(token));
+    if (totalAt < 0) throw new Error('The All villages totals row is missing. Copy the complete Village overview.');
+    const reportedCount = integer(Number(tokens[totalAt].match(/\d+/)[0]),1,1000,'Overview village count');
+    const number = (raw,name) => {
+      const value = callTroops((raw || '').replace(/^[\u2013\u2014](?=0$)/,'')).troopsNeeded;
+      if (value === null) throw new Error(`${name} is missing.`);
+      return integer(value,0,1e12,name);
+    };
+    const rows = [], seen = new Set();
+    for (let index=tableAt+16;index<totalAt;) {
+      const name = tokens[index++], point = parseCoordinates(tokens[index++] || '');
+      if (!name || name.length > 200) throw new Error('Invalid overview village name.');
+      const key = coordText(point);
+      if (seen.has(key)) throw new Error(`Duplicate overview village ${key}.`);
+      seen.add(key);
+      if (index+14 > totalAt) throw new Error(`${name}: incomplete troop, TS or update-date columns.`);
+      const values = tokens.slice(index,index+13).map((raw,column) => number(raw,`${name}, column ${column+1}`));
+      index += 13;
+      const updated = tokens[index++];
+      if (!/^(?:\d{1,2}\.\d{1,2}\.(?:\d{4}\.?)?|[-\u2013\u2014])$/.test(updated)) throw new Error(`${name}: invalid Troops of date. Keep all table columns.`);
+      rows.push({row:rows.length+1,name,...point,ts:integer(values[12],0,20,`${name} TS`),
+        counts:Object.fromEntries(values.slice(0,9).map((count,slot) => [slot+1,count])),totals:values.slice(9,12)});
+      if (rows.length > reportedCount) throw new Error('Village rows do not match the overview total.');
+    }
+    if (!rows.length) throw new Error('No village rows found in the overview.');
+    const totals = tokens.slice(totalAt+1,totalAt+13);
+    if (totals.length !== 12) throw new Error('The All villages totals row is incomplete.');
+    for (const [column,raw] of totals.entries()) {
+      const expected = number(raw,`All villages, column ${column+1}`);
+      const actual = rows.reduce((sum,row) => sum+(column < 9 ? row.counts[column+1] : row.totals[column-9]),0);
+      if (actual > expected || rows.length === reportedCount && actual !== expected) {
+        throw new Error('Village counts disagree with All villages totals. Copy one complete, current overview.');
+      }
+    }
+    const clockAt = tokens.findIndex((token,index) => index < tableAt && /^\d{1,2}:\d{2}(?::\d{2})?\s+(?:GMT|UTC)$/i.test(token));
+    const accountHint = clockAt >= 0 && /^-{3,}$/.test(tokens[clockAt+3] || '') ? tokens[clockAt+1] : '';
+    return {rows,reportedCount,accountHint,tribe};
+  }
   function restoreVillageOverview(input,villages,previousProfiles = []) {
     if (!villages.length) throw new Error('Load the current map.sql before importing troops.');
     const overview = parseTravcoVillageOverview(input), byPoint = new Map(villages.map(village => [`${village.x}|${village.y}`,village])), warnings = [];
@@ -300,7 +346,10 @@
       return false;
     });
     if (!matched.length) throw new Error('None of the listed villages belong to the overview account in map.sql. Verify the account and map.');
-    for (const {row,village} of matched) if (!Object.hasOwn(TRIBES,village.tribe)) throw new Error(`${row.name}: tribe ${village.tribe} is not supported.`);
+    for (const {row,village} of matched) {
+      if (!Object.hasOwn(TRIBES,village.tribe)) throw new Error(`${row.name}: tribe ${village.tribe} is not supported.`);
+      if (overview.tribe && overview.tribe !== village.tribe) throw new Error(`${row.name}: overview troop headings disagree with the map tribe. Verify the overview and map.`);
+    }
     const previous = previousProfiles.find(profile => profile.playerId === playerId), profile = makeProfile(player);
     if (previous) {
       profile.villages = profile.villages.map(config => {
@@ -477,6 +526,76 @@
     calls.set(call.key,{...previous,troopsNeeded,troopsMissing,filled});
   }
   const compareDefenceCalls = (a,b) => Number(a.filled)-Number(b.filled) || a.deadlineMs-b.deadlineMs || a.key.localeCompare(b.key);
+  function parseTravcoActiveCalls(text,referenceMs,header) {
+    integer(referenceMs,0,253402300799999,'Current UTC time');
+    const before = text.slice(0,header.index), rest = text.slice(header.index+header[0].length);
+    const footer = /^[ \t]*Rows per page\b/im.exec(rest), body = footer ? rest.slice(0,footer.index) : rest;
+    const pagination = /(\d+)\s*[-\u2013\u2014]\s*(\d+)\s+of\s+(\d+)\s+calls?\b/i.exec(footer ? rest.slice(footer.index) : '');
+    const count = [...before.matchAll(/^[ \t]*Active calls[ \t]*\n[ \t]*(\d+)[ \t]*$/gim)].at(-1);
+    const reportedCount = pagination || count ? integer(Number(pagination?.[3] ?? count[1]),0,100000,'Reported call count') : null;
+    const expectedRows = pagination ? Number(pagination[2])-Number(pagination[1])+(reportedCount ? 1 : 0) : null;
+    if (pagination && (Number(pagination[1]) > Number(pagination[2]) || Number(pagination[2]) > reportedCount)) throw new Error('Invalid call page range.');
+    let sourceMs = parseTravcoPageClock(before);
+    const clock = /^[ \t]*(\d{1,2}):(\d{2})(?::(\d{2}))?[ \t]+(?:GMT|UTC)[ \t]*$/im.exec(before);
+    if (sourceMs === null && !clock) throw new Error('Include the Travco page clock in GMT or UTC when copying Active calls.');
+    const clockSeconds = clock ? integer(Number(clock[1]),0,23,'Clock hour')*3600
+      +integer(Number(clock[2]),0,59,'Clock minute')*60+integer(Number(clock[3] || 0),0,59,'Clock second') : null;
+    const tokens = body.split(/[\t\n]+/).map(value => value.trim()).filter(Boolean);
+    const stamp = /^(\d{1,2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?)\s*,?\s+(\d{1,2}\.\d{1,2}\.(?:\d{4}\.?)?)$/;
+    const dateOnly = /^\d{1,2}\.\d{1,2}\.(?:\d{4}\.?)?$/;
+    const anchors = [];
+    for (let index=0;index<tokens.length;index++) {
+      let match = stamp.exec(tokens[index]), consumed = 1;
+      if (!match && /^\d{1,2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?$/.test(tokens[index]) && dateOnly.test(tokens[index+1] || '')) {
+        match = stamp.exec(tokens[index]+' '+tokens[index+1]); consumed = 2;
+      }
+      if (match) { anchors.push({index,consumed,time:`${match[1]}, ${match[2]}`}); index += consumed-1; }
+    }
+    if (expectedRows !== null && anchors.length !== expectedRows) throw new Error('The call rows do not match the page range. Copy the complete Active calls table.');
+    if (anchors.length > 1000) throw new Error('At most 1,000 calls can be pasted at once.');
+    if (!anchors.length && reportedCount !== 0) throw new Error('No readable Active calls found. Include complete landing times and village rows.');
+    const calls = new Map();
+    for (const [row,anchor] of anchors.entries()) {
+      try {
+        const countdown = /^(?:(\d+)\s*d(?:ays?)?\s+)?(\d+):([0-5]\d):([0-5]\d)$/i.exec(tokens[anchor.index-1] || '');
+        if (!countdown) throw new Error('The Lands in countdown is missing or invalid.');
+        const remainingMs = integer(((Number(countdown[1] || 0)*24+Number(countdown[2]))*3600+Number(countdown[3])*60+Number(countdown[4]))*1000,0,366*86400000,'Landing countdown');
+        const deadlineMs = parseTravcoTimestamp(anchor.time,sourceMs ?? referenceMs), snapshotMs = deadlineMs-remainingMs;
+        integer(snapshotMs,0,253402300799999,'Travco snapshot time');
+        if (clockSeconds !== null) {
+          const difference = Math.abs(snapshotMs%86400000-clockSeconds*1000);
+          if (Math.min(difference,86400000-difference) > 60000) throw new Error('Landing countdown disagrees with the GMT/UTC page clock.');
+        }
+        if (sourceMs !== null && Math.abs(sourceMs-snapshotMs) > 60000) throw new Error('Landing rows do not describe one snapshot.');
+        sourceMs ??= snapshotMs;
+        const cells = tokens.slice(anchor.index+anchor.consumed,anchors[row+1] ? anchors[row+1].index-1 : tokens.length);
+        const [villageName,coordinates,tribe,player,alliance] = cells;
+        if (!villageName || !player || !alliance || [villageName,player,alliance].some(value => value.length > 200)
+          || !Object.values(TRIBES).some(value => value.name.toLowerCase() === (tribe || '').toLowerCase())) {
+          throw new Error('Village, tribe, player or alliance fields are missing.');
+        }
+        const point = parseCoordinates(coordinates || '');
+        const requirements = [];
+        for (let index=5;index<cells.length;index++) {
+          const state = /^(missing|filled)(?:\s+(.+))?$/i.exec(cells[index]);
+          if (!state) continue;
+          const amount = state[2] ?? cells[index+1], ofAt = index+(state[2] ? 1 : 2);
+          const of = /^of(?:\s+(.+))?$/i.exec(cells[ofAt] || '');
+          if (of) requirements.push({filled:state[1].toLowerCase() === 'filled',amount,total:of[1] ?? cells[ofAt+1]});
+        }
+        if (requirements.length !== 1) throw new Error('Missing or ambiguous DEF requirement.');
+        const requirement = requirements[0], total = callTroops(requirement.total).troopsNeeded, amount = callTroops(requirement.amount).troopsNeeded;
+        if (total === null || amount === null) throw new Error('DEF amounts must be whole numbers.');
+        if (requirement.filled && amount < total) throw new Error('Filled status conflicts with DEF sent below the target.');
+        const missing = requirement.filled ? total-amount : amount;
+        if (!requirement.filled && missing > total) throw new Error('Missing DEF exceeds the target.');
+        const key = `${point.x}|${point.y}@${deadlineMs}`;
+        addDefenceCall(calls,{key,player,alliance,villageName,...point,deadlineMs,requirementUnit:'DEF',
+          ...callTroops(String(total),String(missing))});
+      } catch (error) { throw new Error(`Call row ${row+1}: ${error.message}`); }
+    }
+    return {calls:[...calls.values()].sort(compareDefenceCalls),rows:anchors.length,duplicates:anchors.length-calls.size,reportedCount,sourceMs};
+  }
   function parseDiscordDefenceCalls(text,referenceMs) {
     integer(referenceMs,0,253402300799999,'Current UTC time');
     const clean = text.replace(/\*\*|__|`/g,'').replace(/\u2212/g,'-').replace(/[^\S\n]+/g,' ')
@@ -552,6 +671,8 @@
     if (typeof input !== 'string' || input.length > MAP_LIMIT) throw new Error('Travco text must be smaller than 40 MB.');
     const text = input.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').replace(/\u00a0/g,' ')
       .replace(/[\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\uFEFF]/g,'');
+    const activeHeader = /Lands in\s+Village\s+Priority\s+DEF\s+Defend against\s+Senders\s+Your next send\s+Actions\b/i.exec(text);
+    if (activeHeader) return parseTravcoActiveCalls(text,referenceMs,activeHeader);
     const section = /^[ \t]*Defen[sc]e[ \t]+calls(?:[ \t]*\(?(\d+)\)?)?[ \t]*$/im.exec(text);
     const pageHeadings = /Defender\s+alliance\s+Defender\s+village\b/i.test(text);
     if (!pageHeadings && (section?.[1] === undefined || /\bNew\s+defen[sc]e\s+call\b|\bImpact\s+time\b/i.test(text))) {

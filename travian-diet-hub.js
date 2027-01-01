@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-  const { SERVER, coordText, createTargetIndex, integer, parseCoordinates } = globalThis.TravianDefence;
+  const { SERVER, TRIBES, coordText, createTargetIndex, integer, parseCoordinates } = globalThis.TravianDefence;
   const routes = globalThis.TravianTradeRoutes;
   const key = text => text.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
   const order = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true });
@@ -9,6 +9,12 @@
   const samePoint = (a, b) => a.x === b.x && a.y === b.y;
   const count = (n, label) => integer(n, 0, Number.MAX_SAFE_INTEGER, label);
   const DEFAULT_HUB = 101113;
+  // Standard crop/h in TRIBES' Rally Point column order, before diet or building bonuses.
+  const UNIT_UPKEEP = {
+    1: [1, 1, 1, 2, 3, 4, 3, 6, 5, 1],
+    2: [1, 1, 1, 1, 2, 3, 3, 6, 4, 1],
+    3: [1, 1, 2, 2, 2, 3, 3, 6, 4, 1]
+  };
 
   function indexMap(villages) {
     const players = new Map(), byId = new Map();
@@ -70,11 +76,45 @@
       throw new Error(`This account has multiple villages named "${origin.name}". Add the source (x|y) after its name above Population.`);
     }
   }
+  function readSendBack(lines, footer, origin, hub, world) {
+    if (!footer) throw new Error('Include the sending account and village above Population in the Send back paste.');
+    checkSourcePoint(origin, world, footer.point);
+    const body = lines.slice(0, footer.end), ownTroops = /^(?:(.+?)\s+)?Own troops$/i;
+    const headers = body.flatMap((line, i) => ownTroops.test(line) ? [i] : []);
+    const buttons = body.flatMap((line, i) => /^Send back$/i.test(line) ? [i] : []);
+    if (headers.length !== 1 || buttons.length !== 1 || headers[0] >= buttons[0]) {
+      throw new Error('Copy one Send back page with the hub, Own troops and troop counts.');
+    }
+    const h = headers[0], name = ownTroops.exec(body[h])[1] || body[h - 1] || '';
+    const block = body.slice(h + 1, buttons[0]);
+    const troops = block.findIndex(line => /^Troops(?:\s|$)/i.test(line));
+    const arrival = block.findIndex(line => /^Arrival(?:\s|$)/i.test(line));
+    if (troops < 1 || arrival <= troops) throw new Error('Include the unit names, Troops row and Arrival line.');
+    const columns = block.slice(0, troops).join(' '), coords = pointAtStart.exec(columns);
+    if (!coords) throw new Error('Include the hub coordinates above the Troops row.');
+    // On the Send back form the header identifies the host; the footer identifies the source.
+    if (key(name) !== key(hub.name) || !samePoint(parseCoordinates(coords[1]), hub)) {
+      throw new Error(`Wrong diet village. Copy the Send back page for ${hub.name} ${coordText(hub)}.`);
+    }
+    const labels = key(columns.slice(coords[0].length)), tribe = TRIBES[origin.tribe];
+    const hasHero = labels.endsWith(' hero');
+    if (!tribe || labels !== key([...tribe.units.map(u => u.name), ...(hasHero ? ['Hero'] : [])].join(' '))) {
+      throw new Error('Unrecognized troop columns. Copy the complete unit header or use the overview with Consumption.');
+    }
+    const weights = UNIT_UPKEEP[origin.tribe].concat(hasHero ? [6] : []);
+    const amounts = block.slice(troops, arrival).join(' ').replace(/^Troops\s*/i, '').split(/\s+/);
+    if (amounts.length !== weights.length || amounts.some(s => !/^(?:\d+|\d{1,3}(?:[.,'\u2019]\d{3})+)$/.test(s))) {
+      throw new Error(`Copy all ${weights.length} troop counts, including zeros.`);
+    }
+    const base = amounts.reduce((total, s, i) => total + Number(s.replace(/\D/g, '')) * weights[i], 0);
+    return { observed: count(base, 'Base hourly upkeep'), reduction: 0, groups: 1, fromCounts: true };
+  }
   function readArmy(text, origin, hub, world, reduction) {
     const lines = linesOf(text), footer = sourceFooter(lines, origin);
     const heading = /^(No troops|Troops) in other villages (?:or|and) oases(?:\s*\((\d+)\))?\.?$/i;
     const sections = lines.flatMap((line, i) => heading.test(line) ? [i] : []);
-    if (sections.length !== 1) throw new Error('Copy one Rally Point overview, including "Troops in other villages or oases".');
+    if (!sections.length && lines.some(line => /^Send back$/i.test(line))) return readSendBack(lines, footer, origin, hub, world);
+    if (sections.length !== 1) throw new Error('Copy the Send back page or a Rally Point overview including "Troops in other villages or oases".');
     const start = sections[0], title = heading.exec(lines[start]);
     const expected = /^no/i.test(title[1]) ? 0 : title[2] === undefined ? null : Number(title[2]);
     const body = lines.slice(start + 1, footer?.end);
@@ -144,7 +184,7 @@
         sum.armies++;
         if (saved?.army) {
           sum.armyRead++; sum.army += upkeep(saved.army, setup.reduction);
-          if (saved.army.observed && saved.army.reduction !== setup.reduction) sum.estimated = true;
+          if (saved.army.observed && (saved.army.fromCounts || saved.army.reduction !== setup.reduction)) sum.estimated = true;
         }
       }
       if (row.crop) {
@@ -173,6 +213,7 @@
           if (reports.army) {
             const { observed, reduction, groups } = reports.army;
             saved.army = { observed: count(observed, 'Consumption'), reduction: percent(reduction), groups: count(groups, 'Groups') };
+            if (reports.army.fromCounts === true) saved.army.fromCounts = true;
           }
           if (reports.crop) {
             const { daily, departures, disabled } = reports.crop;

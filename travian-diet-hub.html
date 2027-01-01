@@ -242,7 +242,9 @@ th,td{border:0;padding:0}tbody th:first-child{grid-column:1/-1;width:100%}th sma
     if (!box.checked || !target) return cell;
     const report = saved?.[role], amount = report && (role === 'army' ? api.upkeep(report, setup().reduction) : report.daily / 24);
     const value = node('span', report ? `${fmt(amount)} /h` : dash, 'number');
-    if (report) value.title = role === 'army' ? `${report.observed} /h reported at ${report.reduction}% reduction` : `${report.daily} crop / day`;
+    if (report) value.title = role === 'crop' ? `${report.daily} crop / day` : report.fromCounts
+      ? `${report.observed} /h from troop counts before diet; excludes building bonuses`
+      : `${report.observed} /h reported at ${report.reduction}% reduction`;
     wrap.append(value);
     const links = node('div', undefined, 'tools'), button = node('button', report ? 'Update' : 'Paste', 'link');
     button.type = 'button'; button.id = `paste-${role}-${v.did}`; button.setAttribute('aria-label', `${button.textContent} ${title.toLowerCase()} for ${v.name}`);
@@ -289,12 +291,15 @@ th,td{border:0;padding:0}tbody th:first-child{grid-column:1/-1;width:100%}th sma
     $('editorHub').textContent = `Diet village: ${place(hub())}`;
     $('gamePage').textContent = army ? 'Open Rally Point' : 'Open Trade routes';
     $('gamePage').href = api.gameLink(role, v, hub());
-    $('paste').placeholder = army ? 'Paste the Rally Point overview' : 'Paste the full Trade routes page';
-    $('adjustedLabel').hidden = !army || !setup().reduction; $('adjusted').checked = true;
+    $('paste').placeholder = army ? 'Paste the Send back page or Rally Point overview' : 'Paste the full Trade routes page';
+    $('adjustedLabel').hidden = true; $('adjusted').checked = true;
     $('adjustedText').textContent = `Consumption already includes the ${setup().reduction}% diet`;
     $('marketHint').hidden = army; note('importError', '');
     $('editor').showModal(); $('paste').focus();
   }
+  $('paste').addEventListener('input', () => {
+    $('adjustedLabel').hidden = editing?.role !== 'army' || !editing.config.reduction || !/\bConsumption\b/i.test($('paste').value);
+  });
   $('cancel').addEventListener('click', () => $('editor').close());
   $('editor').addEventListener('close', () => {
     $('paste').value = ''; if (editing) $(`paste-${editing.role}-${editing.v.did}`)?.focus({ preventScroll: true });

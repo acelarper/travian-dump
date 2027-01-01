@@ -15,6 +15,36 @@
     2: [1, 1, 1, 1, 2, 3, 3, 6, 4, 1],
     3: [1, 1, 2, 2, 2, 3, 3, 6, 4, 1]
   };
+  const unitNames = tribe => TRIBES[tribe] ? [...TRIBES[tribe].units.map(u => u.name), 'Hero'] : [];
+  function armyFromUnits(tribe, units, previous) {
+    const names = unitNames(tribe);
+    if (!names.length) throw new Error('No unit roster for this tribe.');
+    const roster = Object.fromEntries(names.map(name => [name, count(units[name], name)]));
+    if (previous?.units && names.every(name => previous.units[name] === roster[name])) return previous;
+    const base = names.reduce((sum, name, i) => sum + roster[name] * (UNIT_UPKEEP[tribe][i] ?? 6), 0);
+    return { observed: count(base, 'Base hourly upkeep'), reduction: 0, groups: 1, fromCounts: true, units: roster };
+  }
+  function troopRow(tribe, header, row, full) {
+    const names = unitNames(tribe), columns = [];
+    let rest = key(header.replace(pointAtStart, ''));
+    for (const name of names) {
+      const label = key(name);
+      if (rest !== label && !rest.startsWith(label + ' ')) continue;
+      columns.push(name); rest = rest.slice(label.length).trimStart();
+    }
+    const withoutHero = columns.length === names.length - 1 && columns.at(-1) !== 'Hero';
+    if (!columns.length || rest || (full && columns.length !== names.length && !withoutHero)) {
+      if (!full) return {};
+      throw new Error('Unrecognized troop columns. Copy the complete unit header or use the overview with Consumption.');
+    }
+    const amounts = row.replace(/^Troops\s*/i, '').trim().split(/\s+/);
+    if (amounts.length !== columns.length || amounts.some(s => !/^(?:\d+|\d{1,3}(?:[.,'\u2019]\d{3})+)$/.test(s))) {
+      throw new Error(`Copy all ${columns.length} troop counts, including zeros.`);
+    }
+    const units = Object.fromEntries(columns.map((name, i) => [name, count(Number(amounts[i].replace(/\D/g, '')), name)]));
+    if (withoutHero) units.Hero = 0;
+    return units;
+  }
 
   function indexMap(villages) {
     const players = new Map(), byId = new Map();
@@ -96,18 +126,7 @@
     if (key(name) !== key(hub.name) || !samePoint(parseCoordinates(coords[1]), hub)) {
       throw new Error(`Wrong diet village. Copy the Send back page for ${hub.name} ${coordText(hub)}.`);
     }
-    const labels = key(columns.slice(coords[0].length)), tribe = TRIBES[origin.tribe];
-    const hasHero = labels.endsWith(' hero');
-    if (!tribe || labels !== key([...tribe.units.map(u => u.name), ...(hasHero ? ['Hero'] : [])].join(' '))) {
-      throw new Error('Unrecognized troop columns. Copy the complete unit header or use the overview with Consumption.');
-    }
-    const weights = UNIT_UPKEEP[origin.tribe].concat(hasHero ? [6] : []);
-    const amounts = block.slice(troops, arrival).join(' ').replace(/^Troops\s*/i, '').split(/\s+/);
-    if (amounts.length !== weights.length || amounts.some(s => !/^(?:\d+|\d{1,3}(?:[.,'\u2019]\d{3})+)$/.test(s))) {
-      throw new Error(`Copy all ${weights.length} troop counts, including zeros.`);
-    }
-    const base = amounts.reduce((total, s, i) => total + Number(s.replace(/\D/g, '')) * weights[i], 0);
-    return { observed: count(base, 'Base hourly upkeep'), reduction: 0, groups: 1, fromCounts: true };
+    return armyFromUnits(origin.tribe, troopRow(origin.tribe, columns, block.slice(troops, arrival).join(' '), true));
   }
   function readArmy(text, origin, hub, world, reduction) {
     const lines = linesOf(text), footer = sourceFooter(lines, origin);
@@ -132,6 +151,7 @@
       throw new Error(`Found ${blocks.length}${expected === null ? '' : ` of ${expected}`} reinforcement groups. Open the linked Rally Point and copy the full stationed-troops section.`);
     }
     let observed = 0, groups = 0, sourcePoint = false;
+    const units = Object.fromEntries(unitNames(origin.tribe).map(name => [name, 0]));
     for (const [i, block] of blocks.entries()) {
       const part = body.slice(block.after, blocks[i + 1]?.index);
       // In this overview the coordinates under "Reinforcement for ..." identify the sender, not the hub.
@@ -144,11 +164,22 @@
       const values = [...part.join(' ').matchAll(/\bConsumption\s+(\d+(?:[., '\u2019]\d{3})*)\s+per hour/gi)];
       if (values.length !== 1) throw new Error(`Copy the complete Consumption line for ${hub.name}.`);
       observed = count(observed + Number(values[0][1].replace(/\D/g, '')), 'Hourly consumption');
+      const startRow = part.findIndex(line => /^Troops(?:\s|$)/i.test(line));
+      const endRow = part.findIndex(line => /^Consumption(?:\s|$)/i.test(line));
+      const groupUnits = startRow >= 0 && endRow > startRow
+        ? troopRow(origin.tribe, part.slice(0, startRow).join(' '), part.slice(startRow, endRow).join(' '), false) : {};
+      // A village total is known only for columns present in every matching reinforcement group.
+      for (const name of Object.keys(units)) {
+        if (Object.hasOwn(groupUnits, name)) units[name] = count(units[name] + groupUnits[name], name);
+        else delete units[name];
+      }
       groups++;
     }
     if (!footer && !sourcePoint) throw new Error('Include the sending village and Population in the paste.');
     checkSourcePoint(origin, world, sourcePoint || footer?.point);
-    return { observed, reduction: percent(reduction), groups };
+    const report = { observed, reduction: percent(reduction), groups };
+    if (Object.keys(units).length) report.units = units;
+    return report;
   }
   function readCrop(text, origin, hub, world) {
     const lines = linesOf(text), footer = sourceFooter(lines, origin);
@@ -175,13 +206,20 @@
     return reduction === report.reduction ? report.observed : report.observed * (100 - reduction) / (100 - report.reduction);
   }
   function summarize(villages, setup) {
-    const sum = { army: 0, crop: 0, armies: 0, markets: 0, armyRead: 0, cropRead: 0, estimated: false };
+    const sum = { army: 0, crop: 0, armies: 0, markets: 0, armyRead: 0, cropRead: 0, estimated: false, unitTotals: {}, completeRosters: 0 };
     for (const v of villages) {
       const row = setup.villages[v.did];
       if (!row || !setup.hub || v.did === setup.hub) continue;
       const saved = row.hubs[setup.hub];
       if (row.army) {
         sum.armies++;
+        const names = unitNames(v.tribe), roster = saved?.army?.units;
+        if (names.length && roster && names.every(name => Object.hasOwn(roster, name))) sum.completeRosters++;
+        for (const name of names) {
+          const bin = sum.unitTotals[name] ||= { amount: 0, known: 0, sources: 0 };
+          bin.sources++;
+          if (roster && Object.hasOwn(roster, name)) { bin.amount += roster[name]; bin.known++; }
+        }
         if (saved?.army) {
           sum.armyRead++; sum.army += upkeep(saved.army, setup.reduction);
           if (saved.army.observed && (saved.army.fromCounts || saved.army.reduction !== setup.reduction)) sum.estimated = true;
@@ -214,6 +252,11 @@
             const { observed, reduction, groups } = reports.army;
             saved.army = { observed: count(observed, 'Consumption'), reduction: percent(reduction), groups: count(groups, 'Groups') };
             if (reports.army.fromCounts === true) saved.army.fromCounts = true;
+            if (reports.army.units) {
+              const entries = unitNames(v.tribe).filter(name => Object.hasOwn(reports.army.units, name))
+                .map(name => [name, count(reports.army.units[name], name)]);
+              if (entries.length) saved.army.units = Object.fromEntries(entries);
+            }
           }
           if (reports.crop) {
             const { daily, departures, disabled } = reports.crop;
@@ -227,5 +270,5 @@
     }
     return { version: 1, server: SERVER, account: profiles[value.account] ? Number(value.account) : null, profiles };
   }
-  globalThis.TravianDietHub = Object.freeze({ indexMap, profile, percent, gameLink, readArmy, readCrop, upkeep, summarize, restore });
+  globalThis.TravianDietHub = Object.freeze({ indexMap, profile, percent, gameLink, unitNames, armyFromUnits, readArmy, readCrop, upkeep, summarize, restore });
 })();

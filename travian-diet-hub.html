@@ -34,6 +34,9 @@ table{width:100%;table-layout:fixed;border-collapse:collapse}th,td{border-top:1p
 thead th{border:0;color:var(--dim);font-size:12px;font-weight:500}tbody th{font-weight:500}th:first-child{width:36%}
 .role{column-gap:9px;row-gap:2px}.tools{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:2px 0 0 25px;font-size:12px}
 .tools small{color:var(--dim)}.mobile-label{display:none}.empty{margin:10px 0;color:var(--dim)}
+.unit-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr));gap:10px 14px;margin:0}
+#unitTotals dt{color:var(--dim);font-size:12px}#unitTotals dd{margin:0;font-size:17px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#unitInputs{margin-top:10px}#unitInputs input{display:block;width:100%;margin-top:2px}
 dialog{width:min(490px,calc(100% - 24px));max-height:90dvh;overflow:auto;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:20px}
 dialog::backdrop{background:#0009}dialog textarea{min-height:105px;resize:vertical;margin:12px 0}dialog .actions{justify-content:flex-end;margin-top:14px}
 @media(max-width:680px){
@@ -83,17 +86,28 @@ th,td{border:0;padding:0}tbody th:first-child{grid-column:1/-1;width:100%}th sma
       <table><thead><tr><th scope="col">Village</th><th scope="col">Stationed army</th><th scope="col">Crop sender</th></tr></thead><tbody id="rows"></tbody></table>
       <p id="empty" class="empty" hidden>No marked villages.</p>
     </section>
+    <section class="panel" id="stationed" aria-labelledby="stationedTitle" hidden>
+      <div class="bar"><h2 id="stationedTitle">Stationed units</h2><span class="muted" id="unitCoverage"></span></div>
+      <dl class="unit-grid" id="unitTotals"></dl>
+      <p class="muted" id="unitNote" hidden></p>
+    </section>
   </div>
   <dialog id="editor" aria-labelledby="editorTitle">
     <h2 id="editorTitle"></h2>
     <p class="muted" id="editorHub"></p>
     <a id="gamePage" target="_blank" rel="noopener noreferrer"></a>
     <form id="importForm">
-      <textarea id="paste" aria-label="Copied game page" spellcheck="false" required></textarea>
-      <label class="tick" id="adjustedLabel"><input id="adjusted" type="checkbox" checked><span id="adjustedText"></span></label>
-      <p id="marketHint" class="muted" hidden>Expand the hub timetable. Omit individually disabled rows if their status does not copy.</p>
+      <div id="pasteFields">
+        <textarea id="paste" aria-label="Copied game page" spellcheck="false" required></textarea>
+        <label class="tick" id="adjustedLabel"><input id="adjusted" type="checkbox" checked><span id="adjustedText"></span></label>
+        <p id="marketHint" class="muted" hidden>Expand the hub timetable. Omit individually disabled rows if their status does not copy.</p>
+      </div>
+      <div id="manualFields" hidden>
+        <p class="muted">Blank counts save as 0. Changed counts recalculate upkeep.</p>
+        <div class="unit-grid" id="unitInputs"></div>
+      </div>
       <p id="importError" class="message error" role="alert" hidden></p>
-      <div class="actions"><button id="cancel" type="button">Cancel</button><button class="primary" type="submit">Save paste</button></div>
+      <div class="actions"><button id="cancel" type="button">Cancel</button><button class="primary" id="saveReport" type="submit">Save paste</button></div>
     </form>
   </dialog>
 </main>
@@ -250,8 +264,29 @@ th,td{border:0;padding:0}tbody th:first-child{grid-column:1/-1;width:100%}th sma
     button.type = 'button'; button.id = `paste-${role}-${v.did}`; button.setAttribute('aria-label', `${button.textContent} ${title.toLowerCase()} for ${v.name}`);
     button.addEventListener('click', () => openEditor(v, role));
     links.append(gameAnchor(role === 'army' ? 'Rally point' : 'Trade routes', api.gameLink(role, v, target)), button);
+    if (role === 'army' && shared.TRIBES[v.tribe]) {
+      const edit = node('button', 'Edit units', 'link'); edit.type = 'button'; edit.id = `units-${v.did}`;
+      edit.setAttribute('aria-label', `Edit stationed units for ${v.name}`);
+      edit.addEventListener('click', () => openEditor(v, role, true)); links.append(edit);
+      if (report && !report.units) links.append(node('small', 'Upkeep only'));
+    }
     if (report?.disabled) links.append(node('small', `${report.disabled} disabled`));
     cell.append(links); return cell;
+  }
+  function renderUnitTotals(sum) {
+    $('stationed').hidden = !sum.armies;
+    if (!sum.armies) return;
+    const totals = Object.entries(sum.unitTotals), complete = sum.completeRosters === sum.armies;
+    const any = totals.some(([, bin]) => bin.known);
+    $('unitCoverage').textContent = complete ? `${fmt(totals.reduce((n, [, bin]) => n + bin.amount, 0))} troops`
+      : `${sum.completeRosters}/${sum.armies} villages with full counts`;
+    $('unitTotals').replaceChildren(...(any ? totals.map(([name, bin]) => {
+      const pair = node('div'), partial = bin.known < bin.sources;
+      const value = node('dd', !bin.known ? dash : (partial ? '\u2265' : '') + fmt(bin.amount));
+      value.title = `${bin.known}/${bin.sources} villages counted`;
+      pair.append(node('dt', name), value); return pair;
+    }) : []));
+    note('unitNote', complete ? '' : any ? 'Missing counts are not included.' : 'No unit counts saved. Edit units or paste a Rally Point page.');
   }
   function render() {
     const p = player(), config = setup(), target = hub();
@@ -268,8 +303,9 @@ th,td{border:0;padding:0}tbody th:first-child{grid-column:1/-1;width:100%}th sma
     $('netLabel').textContent = sum.net === null || sum.net === 0 ? 'Balance /h' : sum.net > 0 ? 'Surplus /h' : 'Shortfall /h';
     $('net').className = sum.net > 0 ? 'positive' : sum.net < 0 ? 'negative' : '';
     $('coverage').textContent = !target ? 'Select the diet village.' : sum.armies || sum.markets
-      ? `Army pastes ${sum.armyRead}/${sum.armies}${dot}Market pastes ${sum.cropRead}/${sum.markets}`
+      ? `Army villages ${sum.armyRead}/${sum.armies}${dot}Market pastes ${sum.cropRead}/${sum.markets}`
       : 'Mark army villages and crop senders below.';
+    renderUnitTotals(sum);
     const rows = [];
     for (const v of p.villages) {
       const row = config.villages[v.did], isHub = v.did === target?.did;
@@ -284,33 +320,49 @@ th,td{border:0;padding:0}tbody th:first-child{grid-column:1/-1;width:100%}th sma
     }
     $('rows').replaceChildren(...rows); $('empty').hidden = rows.length !== 0;
   }
-  function openEditor(v, role) {
-    editing = { v, role, target: hub(), config: setup() };
+  function openEditor(v, role, manual = false) {
+    editing = { v, role, target: hub(), config: setup(), manual };
     const army = role === 'army';
-    $('editorTitle').textContent = `${v.name}${dot}${army ? 'Army' : 'Crop'}`;
+    $('editorTitle').textContent = `${v.name}${dot}${manual ? 'Stationed units' : army ? 'Army' : 'Crop'}`;
     $('editorHub').textContent = `Diet village: ${place(hub())}`;
+    $('gamePage').hidden = manual; $('pasteFields').hidden = manual; $('paste').disabled = manual;
+    $('manualFields').hidden = !manual; $('saveReport').textContent = manual ? 'Save units' : 'Save paste';
+    const roster = setup().villages[v.did].hubs[hub().did]?.army?.units;
+    $('unitInputs').replaceChildren(...(manual ? api.unitNames(v.tribe).map(name => {
+      const label = node('label', name), input = node('input');
+      input.type = 'number'; input.min = '0'; input.step = '1'; input.inputMode = 'numeric'; input.name = name;
+      input.placeholder = '0'; input.value = roster?.[name] ?? ''; label.append(input); return label;
+    }) : []));
     $('gamePage').textContent = army ? 'Open Rally Point' : 'Open Trade routes';
     $('gamePage').href = api.gameLink(role, v, hub());
     $('paste').placeholder = army ? 'Paste the Send back page or Rally Point overview' : 'Paste the full Trade routes page';
     $('adjustedLabel').hidden = true; $('adjusted').checked = true;
     $('adjustedText').textContent = `Consumption already includes the ${setup().reduction}% diet`;
     $('marketHint').hidden = army; note('importError', '');
-    $('editor').showModal(); $('paste').focus();
+    $('editor').showModal(); (manual ? $('unitInputs').querySelector('input') : $('paste')).focus();
   }
   $('paste').addEventListener('input', () => {
     $('adjustedLabel').hidden = editing?.role !== 'army' || !editing.config.reduction || !/\bConsumption\b/i.test($('paste').value);
   });
   $('cancel').addEventListener('click', () => $('editor').close());
   $('editor').addEventListener('close', () => {
-    $('paste').value = ''; if (editing) $(`paste-${editing.role}-${editing.v.did}`)?.focus({ preventScroll: true });
+    $('paste').value = ''; if (editing) $(`${editing.manual ? 'units' : 'paste-' + editing.role}-${editing.v.did}`)?.focus({ preventScroll: true });
     editing = null;
   });
   $('importForm').addEventListener('submit', e => {
     e.preventDefault();
-    const { role, v, target, config } = editing;
+    const { role, v, target, config, manual } = editing;
     try {
-      const report = role === 'army' ? api.readArmy($('paste').value, v, target, world, $('adjusted').checked ? config.reduction : 0)
-        : api.readCrop($('paste').value, v, target, world);
+      let report;
+      if (manual) {
+        const inputs = [...$('unitInputs').querySelectorAll('input')];
+        if (!inputs.some(el => el.value !== '')) throw new Error('Enter a unit count, or enter 0 for no stationed troops.');
+        const units = Object.fromEntries(inputs.map(el => [el.name, el.value === '' ? 0 : el.valueAsNumber]));
+        report = api.armyFromUnits(v.tribe, units, config.villages[v.did].hubs[target.did]?.army);
+      } else {
+        report = role === 'army' ? api.readArmy($('paste').value, v, target, world, $('adjusted').checked ? config.reduction : 0)
+          : api.readCrop($('paste').value, v, target, world);
+      }
       const reports = config.villages[v.did].hubs[target.did] ||= {};
       reports[role] = report; render(); persist(); $('editor').close();
     } catch (error) { note('importError', error.message); }

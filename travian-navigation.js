@@ -9,6 +9,7 @@
     { file: 'travian-merchant-calculator.html', label: 'Merchants', icon: '<path d="M3 5h2l2 11h11l3-8H6"/><circle cx="9" cy="20" r="1"/><circle cx="17" cy="20" r="1"/>' },
     { file: 'travian-trade-route-verifier.html', label: 'Trade route verifier', icon: '<circle cx="5" cy="6" r="2"/><circle cx="19" cy="18" r="2"/><path d="M7 6h7a3 3 0 0 1 0 6h-4a3 3 0 0 0 0 6h7"/>' },
     { file: 'travian-feeding-checker.html', label: 'Feeding', icon: '<path d="M12 21V4m0 7c-5 0-7-3-7-7 5 0 7 3 7 7Zm0 6c5 0 7-3 7-7-5 0-7 3-7 7Z"/>' },
+    { file: 'travian-diet-hub.html', label: 'Diet hub', icon: '<path d="m3 11 9-7 9 7M5 10v10h14V10M12 18v-7m0 4c-3 0-4-2-4-4 3 0 4 2 4 4Zm0 2c3 0 4-2 4-4-3 0-4 2-4 4Z"/>' },
     { file: 'travian-zero-loss-calculator.html', label: 'Zero loss', icon: '<path d="M20 5a5 5 0 0 0-8 1 5 5 0 0 0-8-1c-4 5 2 10 8 15 6-5 12-10 8-15Z"/><path d="m8 11 3 3 5-5"/>' },
     { file: 'artifact-preview.html', label: 'Artefacts', icon: '<path d="m12 3 3 6 6 3-6 3-3 6-3-6-6-3 6-3Z"/>' }
   ]);

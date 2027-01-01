@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com/beacon.min.js; style-src 'unsafe-inline'; connect-src 'self' https://raw.githubusercontent.com/acelarper/travian-dump/main/map.sql https://cloudflareinsights.com/cdn-cgi/rum; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Diet hub crop checker</title>
+<style>
+:root{color-scheme:dark;--bg:#0e1013;--panel:#171b20;--field:#101419;--line:#303840;--dim:#a1adb7;--text:#edf1f3;--accent:#b0dfcf;--bad:#ffa6ac}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 "Segoe UI",system-ui,sans-serif}
+main{max-width:1080px;margin:auto;padding:36px 24px}
+h1,h2,p{margin:0}h1{font-size:26px;letter-spacing:-.7px;font-weight:600}h2{font-size:17px;font-weight:600}
+.bar,.actions,.role{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.bar{justify-content:space-between;margin-bottom:14px}
+label,.caption,small,.muted{color:var(--dim);font-size:12px}
+.tick{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+input,textarea,summary,button{font:inherit}input,textarea,.picker>summary{color:var(--text);background:var(--field);border:1px solid var(--line);border-radius:6px;padding:7px 9px}
+input[type=checkbox]{width:16px;height:16px;accent-color:var(--accent);margin:0;cursor:pointer}
+input[type=number]{width:6em}button{border:1px solid var(--line);border-radius:6px;background:var(--field);color:var(--text);cursor:pointer;padding:6px 12px}
+button.primary{background:var(--accent);color:#15271f;border-color:transparent;font-weight:600}
+a,.link{color:var(--accent);text-decoration:none}.link{border:0;background:none;padding:0;font-size:12px}a:hover,.link:hover{text-decoration:underline}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:14px}
+.config{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) auto;gap:14px;align-items:start}
+.caption{display:block;margin-bottom:4px}.picker{position:relative;font-size:14px}.picker>summary{cursor:pointer;overflow-wrap:anywhere}
+.choices{position:absolute;z-index:3;top:100%;left:0;min-width:100%;width:min(350px,100% + 50px);padding:8px;background:var(--panel);border:1px solid var(--line);border-radius:7px;box-shadow:0 9px 24px #0006}
+.choices input,textarea{display:block;width:100%;min-width:0}.matches{max-height:260px;overflow:auto}.matches button{display:block;text-align:left;width:100%;border:0;background:none;padding:7px;overflow-wrap:anywhere}
+.matches button:hover,.matches button:focus-visible{background:#26342f}.matches small,th small{display:block;font-weight:400}
+.totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.totals strong{display:block;font-size:clamp(20px,3vw,32px);font-weight:600;letter-spacing:-.5px;overflow-wrap:anywhere}
+.totals,.number{font-variant-numeric:tabular-nums}.positive{color:var(--accent)}.negative,.error{color:var(--bad)}
+#coverage{margin-top:8px}.message:not([hidden]){margin:8px 0}
+table{width:100%;table-layout:fixed;border-collapse:collapse}th,td{border-top:1px solid var(--line);padding:8px 4px;text-align:left;vertical-align:middle;overflow-wrap:anywhere}
+thead th{border:0;color:var(--dim);font-size:12px;font-weight:500}tbody th{font-weight:500}th:first-child{width:36%}
+.role{column-gap:9px;row-gap:2px}.tools{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:2px 0 0 25px;font-size:12px}
+.tools small{color:var(--dim)}.mobile-label{display:none}.empty{margin:10px 0;color:var(--dim)}
+dialog{width:min(490px,calc(100% - 24px));max-height:90dvh;overflow:auto;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:20px}
+dialog::backdrop{background:#0009}dialog textarea{min-height:105px;resize:vertical;margin:12px 0}dialog .actions{justify-content:flex-end;margin-top:14px}
+@media(max-width:680px){
+main{padding:20px 12px}.panel{padding:13px}.config{grid-template-columns:minmax(0,1fr) auto}.account-field{grid-column:1/-1}.choices{width:100%}
+.totals{gap:5px}.totals strong{font-size:21px}.totals .caption{font-size:11px}
+thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}table,tbody{display:block}
+tbody tr{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;border-top:1px solid var(--line);padding:10px 0}
+th,td{border:0;padding:0}tbody th:first-child{grid-column:1/-1;width:100%}th small{display:inline;margin-left:6px}
+.mobile-label{display:inline}.role{gap:6px}.tools{margin-left:0}.bar{gap:6px}h1{font-size:23px}
+}
+</style>
+<!-- travian-tools:loader -->
+<script id="travian-tools-script" src="travian-navigation.js" data-page="travian-diet-hub.html" defer></script>
+<!-- /travian-tools:loader -->
+</head>
+<body>
+<main>
+  <div class="bar"><h1>Diet hub crop checker</h1><label class="tick"><input type="checkbox" id="remember" checked disabled>Remember setup</label></div>
+  <p id="storageNote" class="message muted" role="status" hidden></p>
+  <p id="mapNote" class="message muted" role="status">Loading map.sql...</p>
+  <button id="retry" type="button" hidden>Retry map</button>
+  <div class="panel config" id="config" hidden>
+    <div class="account-field"><span class="caption" id="accountCaption">Account</span>
+      <details id="accountPicker" class="picker"><summary id="accountLabel" aria-labelledby="accountCaption accountLabel">Select account</summary>
+        <div class="choices"><input id="accountSearch" type="search" aria-label="Find account" placeholder="Find account" autocomplete="off"><div id="accountMatches" class="matches"></div></div>
+      </details>
+    </div>
+    <div><span class="caption" id="hubCaption">Diet village</span>
+      <details id="hubPicker" class="picker"><summary id="hubLabel" aria-labelledby="hubCaption hubLabel">Select village</summary>
+        <div class="choices"><input id="hubSearch" type="search" aria-label="Find diet village" placeholder="Village, player or (x|y)" autocomplete="off"><div id="hubMatches" class="matches"></div></div>
+      </details>
+    </div>
+    <label><span class="caption">Diet reduction (%)</span><input type="number" id="reduction" min="0" max="99.99" step="0.01" value="50" list="rates" required disabled></label>
+    <datalist id="rates"><option value="0"><option value="25"><option value="33"><option value="50"><option value="75"></datalist>
+  </div>
+  <div id="workspace" hidden>
+    <section class="panel" aria-label="Hourly crop balance">
+      <div class="totals" aria-live="polite">
+        <div><span id="upkeepLabel" class="caption">Army upkeep /h</span><strong id="upkeep">&mdash;</strong></div>
+        <div><span class="caption" title="Scheduled crop per day divided by 24">Crop sent /h (avg)</span><strong id="sent">&mdash;</strong></div>
+        <div><span id="netLabel" class="caption">Balance /h</span><strong id="net">&mdash;</strong></div>
+      </div>
+      <p class="muted" id="coverage"></p>
+    </section>
+    <section class="panel" aria-labelledby="villagesTitle">
+      <div class="bar"><h2 id="villagesTitle">Villages</h2><label class="tick"><input type="checkbox" id="marked">Marked only</label></div>
+      <table><thead><tr><th scope="col">Village</th><th scope="col">Stationed army</th><th scope="col">Crop sender</th></tr></thead><tbody id="rows"></tbody></table>
+      <p id="empty" class="empty" hidden>No marked villages.</p>
+    </section>
+  </div>
+  <dialog id="editor" aria-labelledby="editorTitle">
+    <h2 id="editorTitle"></h2>
+    <p class="muted" id="editorHub"></p>
+    <a id="gamePage" target="_blank" rel="noopener noreferrer"></a>
+    <form id="importForm">
+      <textarea id="paste" aria-label="Copied game page" spellcheck="false" required></textarea>
+      <label class="tick" id="adjustedLabel"><input id="adjusted" type="checkbox" checked><span id="adjustedText"></span></label>
+      <p id="marketHint" class="muted" hidden>Expand the hub timetable. Omit individually disabled rows if their status does not copy.</p>
+      <p id="importError" class="message error" role="alert" hidden></p>
+      <div class="actions"><button id="cancel" type="button">Cancel</button><button class="primary" type="submit">Save paste</button></div>
+    </form>
+  </dialog>
+</main>
+<script src="travian-planner-core.js"></script>
+<script src="travian-trade-routes.js"></script>
+<script src="travian-diet-hub.js"></script>
+<script>
+'use strict';
+(() => {
+  const shared = globalThis.TravianDefence, api = globalThis.TravianDietHub;
+  const $ = id => document.getElementById(id);
+  const node = (tag, text, style) => {
+    const el = document.createElement(tag);
+    if (text !== undefined) el.textContent = text;
+    if (style) el.className = style;
+    return el;
+  };
+  const note = (id, text) => { $(id).textContent = text; $(id).hidden = !text; };
+  const fmt = new Intl.NumberFormat('en', { useGrouping: false, maximumFractionDigits: 2 }).format;
+  const dash = '\u2014', dot = ' \u00b7 ';
+  let world, defaultSetup, editing, state = { version: 1, server: shared.SERVER, account: null, profiles: {} };
+  const setup = () => state.profiles[state.account];
+  const player = () => world.players.get(state.account);
+  const hub = () => world.byId.get((setup() || defaultSetup).hub);
+  const place = v => `${v.name} ${shared.coordText(v)}`;
+  function gameAnchor(text, url) {
+    const a = node('a', text); a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; return a;
+  }
+
+  const storageKey = 'travian-diet-hub:' + shared.SERVER, cookieName = 'travian_diet_session';
+  const hosted = location.protocol !== 'file:';
+  let previous = null, session = null, previousCookie = '';
+  const cookie = () => document.cookie.split(/;\s*/).find(s => s.startsWith(cookieName + '='))?.slice(cookieName.length + 1) || '';
+  function setSessionCookie(value) {
+    if (!hosted) return;
+    document.cookie = `${cookieName}=${value}; Path=${location.pathname}; Max-Age=31536000; SameSite=Strict${location.protocol === 'https:' ? '; Secure' : ''}`;
+    if (cookie() !== value) throw new Error('Session cookies are unavailable.');
+    previousCookie = value;
+  }
+  function pauseSaving(text) { $('remember').checked = false; note('storageNote', text); }
+  function restoreSession() {
+    $('remember').disabled = false;
+    try {
+      previous = localStorage.getItem(storageKey);
+      previousCookie = hosted ? cookie() : '';
+      if (previousCookie === 'off' || previous === 'off') { $('remember').checked = false; return; }
+      if (!previous) return;
+      const saved = JSON.parse(previous);
+      if (hosted && (!previousCookie || saved.session !== previousCookie)) return;
+      state = api.restore(saved.state, world);
+      session = saved.session;
+    } catch { pauseSaving('Saved setup unavailable. Changes stay in this tab unless you enable Remember setup.'); }
+  }
+  function persist() {
+    if (!$('remember').checked) return;
+    try {
+      if (localStorage.getItem(storageKey) !== previous || (hosted && cookie() !== previousCookie)) {
+        pauseSaving('Setup changed in another tab. Reload to use it, or enable Remember setup to keep this tab.');
+        return;
+      }
+      session ||= crypto.randomUUID();
+      if (hosted && previousCookie !== session) setSessionCookie(session);
+      const raw = JSON.stringify({ session, state });
+      localStorage.setItem(storageKey, raw); previous = raw; note('storageNote', '');
+    } catch { pauseSaving('Setup not saved. Browser storage is unavailable.'); }
+  }
+  $('remember').addEventListener('change', () => {
+    try {
+      if ($('remember').checked) {
+        previous = localStorage.getItem(storageKey); previousCookie = hosted ? cookie() : '';
+        persist();
+      } else {
+        localStorage.setItem(storageKey, 'off'); previous = 'off'; session = null;
+        setSessionCookie('off'); note('storageNote', 'Saved setup removed. This tab is unchanged.');
+      }
+    } catch { pauseSaving('Browser storage is unavailable.'); }
+  });
+
+  function chooseAccount(id) {
+    state.account = id;
+    state.profiles[id] ||= { ...defaultSetup, villages: {} };
+    $('marked').checked = false;
+    render(); persist();
+  }
+  function chooseHub(id) {
+    (setup() || defaultSetup).hub = id;
+    render(); if (setup()) persist();
+  }
+  function showMatches(kind) {
+    const query = $(kind + 'Search').value.trim(), matches = $(kind + 'Matches');
+    const account = kind === 'account';
+    let items;
+    if (account) {
+      const text = query.toLowerCase();
+      items = text ? world.accounts.filter(p => p.name.toLowerCase().includes(text))
+        .sort((a, b) => Number(b.name.toLowerCase().startsWith(text)) - Number(a.name.toLowerCase().startsWith(text)))
+        : world.accounts.filter(p => shared.ALLIANCES.includes(p.villages[0].alliance));
+      if (!text && !items.length) items = world.accounts;
+    } else if (query) items = shared.searchTargets(world.search, query, 14).matches;
+    else {
+      items = [...new Set([hub(), ...(player()?.villages || [])].filter(Boolean))];
+      if (!items.length) items = [...world.byId.values()].slice(0, 14);
+    }
+    const buttons = items.slice(0, 14).map(item => {
+      const b = node('button', account ? item.name : place(item)); b.type = 'button';
+      b.append(node('small', account ? item.villages[0].alliance || 'No alliance' : item.player));
+      b.addEventListener('click', () => {
+        $(kind + 'Picker').open = false;
+        if (account) chooseAccount(item.id); else chooseHub(item.did);
+        $(kind + 'Label').focus();
+      });
+      return b;
+    });
+    matches.replaceChildren(...(buttons.length ? buttons : [node('small', 'No matches.')]));
+  }
+  for (const kind of ['account', 'hub']) {
+    const picker = $(kind + 'Picker'), search = $(kind + 'Search');
+    picker.addEventListener('toggle', () => {
+      if (!picker.open) return;
+      $(kind === 'hub' ? 'accountPicker' : 'hubPicker').open = false;
+      search.value = ''; showMatches(kind); search.focus();
+    });
+    search.addEventListener('input', () => showMatches(kind));
+    search.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); $(kind + 'Matches').querySelector('button')?.click(); }
+    });
+    picker.addEventListener('keydown', e => { if (e.key === 'Escape') { picker.open = false; $(kind + 'Label').focus(); } });
+    document.addEventListener('click', e => { if (picker.open && !picker.contains(e.target)) picker.open = false; });
+  }
+  $('reduction').addEventListener('change', () => {
+    if (!$('reduction').reportValidity()) { $('reduction').value = setup().reduction; return; }
+    setup().reduction = api.percent($('reduction').valueAsNumber); render(); persist();
+  });
+  $('marked').addEventListener('change', render);
+
+  function roleCell(v, role, row, saved, target) {
+    const cell = node('td'), wrap = node('div', undefined, 'role'), label = node('label', undefined, 'tick');
+    const box = node('input'); box.type = 'checkbox'; box.id = `${role}-${v.did}`;
+    const title = role === 'army' ? 'Army' : 'Crop';
+    box.setAttribute('aria-label', `${title}: ${place(v)}`); box.checked = Boolean(row?.[role]); box.disabled = !target;
+    box.addEventListener('change', () => {
+      const config = setup().villages[v.did] ||= { army: false, crop: false, hubs: {} };
+      config[role] = box.checked; render(); persist(); ($(box.id) || $('marked')).focus({ preventScroll: true });
+    });
+    label.append(box, node('span', title, 'mobile-label')); wrap.append(label); cell.append(wrap);
+    if (!box.checked || !target) return cell;
+    const report = saved?.[role], amount = report && (role === 'army' ? api.upkeep(report, setup().reduction) : report.daily / 24);
+    const value = node('span', report ? `${fmt(amount)} /h` : dash, 'number');
+    if (report) value.title = role === 'army' ? `${report.observed} /h reported at ${report.reduction}% reduction` : `${report.daily} crop / day`;
+    wrap.append(value);
+    const links = node('div', undefined, 'tools'), button = node('button', report ? 'Update' : 'Paste', 'link');
+    button.type = 'button'; button.id = `paste-${role}-${v.did}`; button.setAttribute('aria-label', `${button.textContent} ${title.toLowerCase()} for ${v.name}`);
+    button.addEventListener('click', () => openEditor(v, role));
+    links.append(gameAnchor(role === 'army' ? 'Rally point' : 'Trade routes', api.gameLink(role, v, target)), button);
+    if (report?.disabled) links.append(node('small', `${report.disabled} disabled`));
+    cell.append(links); return cell;
+  }
+  function render() {
+    const p = player(), config = setup(), target = hub();
+    $('accountLabel').textContent = p?.name || 'Select account';
+    $('hubLabel').textContent = target ? `${place(target)}${dot}${target.player}` : 'Select village';
+    $('reduction').disabled = !config; $('reduction').value = (config || defaultSetup).reduction;
+    $('workspace').hidden = !p;
+    if (!p) return;
+    const sum = api.summarize(p.villages, config);
+    $('upkeepLabel').textContent = sum.estimated ? 'Est. army upkeep /h' : 'Army upkeep /h';
+    $('upkeep').textContent = sum.armyRead || (sum.markets && !sum.armies) ? fmt(sum.army) : dash;
+    $('sent').textContent = sum.cropRead || (sum.armies && !sum.markets) ? fmt(sum.crop) : dash;
+    $('net').textContent = sum.net === null ? dash : (sum.net > 0 ? '+' : '') + fmt(sum.net);
+    $('netLabel').textContent = sum.net === null || sum.net === 0 ? 'Balance /h' : sum.net > 0 ? 'Surplus /h' : 'Shortfall /h';
+    $('net').className = sum.net > 0 ? 'positive' : sum.net < 0 ? 'negative' : '';
+    $('coverage').textContent = !target ? 'Select the diet village.' : sum.armies || sum.markets
+      ? `Army pastes ${sum.armyRead}/${sum.armies}${dot}Market pastes ${sum.cropRead}/${sum.markets}`
+      : 'Mark army villages and crop senders below.';
+    const rows = [];
+    for (const v of p.villages) {
+      const row = config.villages[v.did], isHub = v.did === target?.did;
+      if ($('marked').checked && (isHub || (!row?.army && !row?.crop))) continue;
+      const tr = node('tr'), th = node('th'); th.scope = 'row'; tr.dataset.did = v.did;
+      const name = !isHub && target ? gameAnchor(v.name, api.gameLink('army', v, target)) : node('span', v.name);
+      if (name.tagName === 'A') name.title = 'Open Rally Point';
+      th.append(name, node('small', shared.coordText(v))); tr.append(th);
+      if (isHub) { const td = node('td', 'Diet village', 'muted'); td.colSpan = 2; tr.append(td); }
+      else for (const role of ['army', 'crop']) tr.append(roleCell(v, role, row, row?.hubs[config.hub], target));
+      rows.push(tr);
+    }
+    $('rows').replaceChildren(...rows); $('empty').hidden = rows.length !== 0;
+  }
+  function openEditor(v, role) {
+    editing = { v, role, target: hub(), config: setup() };
+    const army = role === 'army';
+    $('editorTitle').textContent = `${v.name}${dot}${army ? 'Army' : 'Crop'}`;
+    $('editorHub').textContent = `Diet village: ${place(hub())}`;
+    $('gamePage').textContent = army ? 'Open Rally Point' : 'Open Trade routes';
+    $('gamePage').href = api.gameLink(role, v, hub());
+    $('paste').placeholder = army ? 'Paste the Rally Point overview' : 'Paste the full Trade routes page';
+    $('adjustedLabel').hidden = !army || !setup().reduction; $('adjusted').checked = true;
+    $('adjustedText').textContent = `Consumption already includes the ${setup().reduction}% diet`;
+    $('marketHint').hidden = army; note('importError', '');
+    $('editor').showModal(); $('paste').focus();
+  }
+  $('cancel').addEventListener('click', () => $('editor').close());
+  $('editor').addEventListener('close', () => {
+    $('paste').value = ''; if (editing) $(`paste-${editing.role}-${editing.v.did}`)?.focus({ preventScroll: true });
+    editing = null;
+  });
+  $('importForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const { role, v, target, config } = editing;
+    try {
+      const report = role === 'army' ? api.readArmy($('paste').value, v, target, world, $('adjusted').checked ? config.reduction : 0)
+        : api.readCrop($('paste').value, v, target, world);
+      const reports = config.villages[v.did].hubs[target.did] ||= {};
+      reports[role] = report; render(); persist(); $('editor').close();
+    } catch (error) { note('importError', error.message); }
+  });
+  async function loadMap() {
+    $('retry').hidden = true; note('mapNote', 'Loading map.sql...');
+    try {
+      const url = hosted ? new URL('map.sql', location.href) : 'https://raw.githubusercontent.com/acelarper/travian-dump/main/map.sql';
+      const res = await fetch(url, { credentials: 'omit', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(20000) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (Number(res.headers.get('content-length')) > shared.MAP_LIMIT) throw new Error('File exceeds 40 MB');
+      world = api.indexMap(shared.parseMapSql(await res.text())); defaultSetup = api.profile(world);
+      restoreSession(); render(); $('config').hidden = false; note('mapNote', '');
+    } catch (error) { note('mapNote', `Map unavailable: ${error.message}`); $('retry').hidden = false; }
+  }
+  $('retry').addEventListener('click', loadMap); loadMap();
+})();
+</script>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"340927ebc211466b92ab0a2bde9e1496"}'></script>
+</body>
+</html>

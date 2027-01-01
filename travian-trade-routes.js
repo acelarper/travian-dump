@@ -27,29 +27,51 @@
     }
     return index;
   }
-  function readTimetable(lines, entry, next) {
-    const tokens = lines.join(' ').replace(/(\d)\s*[x\u00d7]\s*(?=\d)/gi, '$1x').trim().split(/\s+/);
+  function readTimetable(lines, entry, next, disabledRoutes) {
+    const stateWord = '(active|enabled|disabled|inactive|deactivated|paused)';
+    const first = new RegExp(`^${stateWord}\\s+(?=\\d)`, 'i'), last = new RegExp(`(\\d)\\s+${stateWord}$`, 'i');
+    const bare = new RegExp(`^${stateWord}$`, 'i'), state = word => /^(?:enabled|active)$/i.test(word) ? 'on' : 'off';
+    const tokens = lines.map(line => line.replace(first, (_, word) => `before:${state(word)} `)
+      .replace(last, (_, digit, word) => `${digit} after:${state(word)}`))
+      .join(' ').replace(/(\d)\s*[x\u00d7]\s*(?=\d)/gi, '$1x').trim().split(/\s+/);
+    // On some clipboards status is a separate column. Never guess which adjacent row a lone switch belongs to.
+    if (tokens.some(t => bare.test(t))) {
+      const before = bare.test(tokens[0]), after = bare.test(tokens.at(-1));
+      if (before === after) throw new Error(`${entry.name}: ambiguous route status. Omit disabled rows and paste the timetable again.`);
+      for (let i = 0; i < tokens.length; i++) if (bare.test(tokens[i])) tokens[i] = `${before ? 'before' : 'after'}:${state(tokens[i])}`;
+    }
     const clock = /^\d{1,2}:\d\d(?::\d\d)?$/, sends = [];
     const fail = () => { throw new Error(`${entry.name}: incomplete timetable row. Copy the full departure times and merchant counts.`); };
+    let disabledRows = 0;
     for (let i = 0; i < tokens.length;) {
+      const prefix = tokens[i].startsWith('before:') ? tokens[i++] : '';
+      let crop = null;
       if (!clock.test(tokens[i])) {
         for (let resource = 0; resource < 4; resource++) if (!/^\d+(?:[.,]\d{3})*$/.test(tokens[i++] || '')) fail();
+        crop = integer(Number(tokens[i - 1].replace(/[.,]/g, '')), 0, Number.MAX_SAFE_INTEGER, `${entry.name}: crop`);
       }
       const time = tokens[i++], load = /^(?:(\d+)x)?(\d+)$/.exec(tokens[i++] || '');
       if (!clock.test(time) || !load) fail();
-      sends.push({ start: readTime(time), precise: time.split(':').length === 3,
+      const suffix = tokens[i]?.startsWith('after:') ? tokens[i++] : '';
+      if (prefix && suffix) fail();
+      if ((prefix || suffix).endsWith(':off')) { disabledRows++; continue; }
+      sends.push({ start: readTime(time), precise: time.split(':').length === 3, crop,
         trips: integer(Number(load[1] || 1), 1, 3, `${entry.name}: trips`),
         merchants: integer(Number(load[2]), 1, 1000000, `${entry.name}: merchants`) });
     }
+    if (disabledRows) disabledRoutes.push({ ...entry, disabledRows });
     // The next-start line can supply seconds for its own row; it is not another shipment.
     const matching = sends.filter(s => Math.floor(s.start / 60) === Math.floor(next.start / 60) && s.merchants === next.merchants);
     if (matching.length === 1 && !matching[0].precise) matching[0].start = next.start;
     // One edit can cover identical loads at the same minute, but only in the hours actually listed.
     const groups = new Map();
-    for (const { start, merchants, trips } of sends) {
+    for (const { start, merchants, trips, crop } of sends) {
       const id = `${minuteOf(start)}|${merchants}|${trips}`;
-      if (!groups.has(id)) groups.set(id, { ...entry, start, merchants, trips, departures: [] });
-      groups.get(id).departures.push(start);
+      if (!groups.has(id)) groups.set(id, { ...entry, start, merchants, trips, departures: [], dailyCrop: 0 });
+      const group = groups.get(id);
+      group.departures.push(start);
+      group.dailyCrop = crop === null || group.dailyCrop === null ? null
+        : integer(group.dailyCrop + crop * trips, 0, Number.MAX_SAFE_INTEGER, `${entry.name}: daily crop`);
     }
     return [...groups.values()];
   }
@@ -68,7 +90,8 @@
     const origin = population > 0 ? lines[population - 1] : '';
     const routes = [], disabledRoutes = [], places = [];
     const routeHeader = /^To\s*:/i, listEnd = /^(?:Add route to village|No trade route selected|(?:De)?activate all)\.?$/i;
-    const tableHeader = /^Resources?(?:\s|$)/i, tableRow = /^\d+(?:[.,]\d{3})*(?:\s|$)|^\d{1,2}:\d\d(?:\s|:|$)/;
+    const tableHeader = /^Resources?(?:\s|$)/i;
+    const tableRow = /^(?:(?:active|enabled|disabled|inactive|deactivated|paused)\s+)?(?:\d+(?:[.,]\d{3})*(?:\s|$)|\d{1,2}:\d\d(?:\s|:|$))/i;
     for (let i = 0; i < lines.length; i++) {
       if (!routeHeader.test(lines[i])) {
         if (/^(Travel time:|Next trade route starts)/i.test(lines[i])) throw new Error('A route is missing its destination. Copy the full route list.');
@@ -97,7 +120,7 @@
             const inline = header.replace(tableHeader, '').trim();
             if (tableRow.test(inline)) body.unshift(inline);
           }
-          routes.push(...readTimetable(body, entry, upcoming));
+          routes.push(...readTimetable(body, entry, upcoming, disabledRoutes));
         } else disabledRoutes.push(entry);
       } else if (upcoming) {
         const start = upcoming.start + (clock !== null && upcoming.start < clock ? DAY : 0);

@@ -6,6 +6,8 @@
   const layouts = ['Unknown', '3-3-3-9', '3-4-5-6', '4-4-4-6', '4-5-3-6', '5-3-4-6', '1-1-1-15',
     '4-4-3-7', '3-4-4-7', '4-3-4-7', '3-5-4-6', '4-3-5-6', '5-4-3-6'];
   const resources = ['wood', 'clay', 'iron', 'crop'];
+  const alliances = ['L!', 'L#', 'L*'];
+  const factions = { legends: 'Legends', natar: 'Natar', other: 'Other' };
   const utc = value => new Date(value).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
   const element = (tag, text, style) => {
     const el = document.createElement(tag);
@@ -19,13 +21,14 @@
     output.hidden = !text;
     output.classList.toggle('error', error);
   }
-  if (!scan) {
+  if (!scan || !Number.isInteger(scan.radius)) {
     notice('The saved map did not load. Reload this page to try again.', true);
     $('refresh').disabled = true;
     return;
   }
 
-  const { center, bounds } = scan;
+  const { center, bounds, radius } = scan;
+  $('radius').textContent = `${radius} fields`;
   const totalBonus = oasis => oasis[3] + oasis[4] + oasis[5] + oasis[6];
   const bonusText = values => values.flatMap((n, i) => n ? [`+${n}% ${resources[i]}`] : []).join(', ');
   const sites = new Map(scan.sites.map(([x, y, layout]) => {
@@ -42,7 +45,7 @@
   const filters = new Set([...$('filters').querySelectorAll('[aria-pressed=true]')].map(button => button.value));
   const places = new Map();
   let board = { ...scan, reservations: scan.reservations ?? [] };
-  let selected, busy = false, checkedAt = 0;
+  let selected, busy = false, checkedAt = 0, playerFilter = 'missing';
   const checked = () => !!board.now;
   const remaining = until => {
     const now = checkedAt ? board.now + (Date.now() - checkedAt) : Date.now();
@@ -90,7 +93,9 @@
   function statusCell({ site, hold, village, status }, tag = 'td') {
     const result = element(tag, undefined, 'result');
     if (village) {
-      result.append(element('bdi', village.player), element('small', tag === 'td' ? `Settled - ${village.name}` : village.name));
+      const owner = element('bdi', village.player, `owner ${village.faction}`);
+      const caption = tag === 'td' ? `Settled - ${factions[village.faction]} - ${village.name}` : village.name;
+      result.append(owner, element('small', caption));
       if (status === 'settled' && checked() && village.allied && hold?.state !== 'settled') {
         result.append(element('small', 'Settled without reservation', 'unreserved'));
       }
@@ -121,20 +126,33 @@
   }
 
   const grid = $('mapGrid'), viewport = $('mapViewport'), cells = new Map();
-  const wonder = `${center.x}|${center.y}`, sizes = [16, 24, 32, 42, 54];
+  const wonder = `${center.x}|${center.y}`, sizes = [16, 24, 34, 42, 54, 68];
   const labels = { free: 'Free', reserved: 'Reserved', settled: 'Settled', taken: 'Taken',
     wonder: 'World Wonder', terrain: 'Not settleable', oasis: 'Oasis' };
-  let inspected = wonder, zoom = 2;
+  let inspected = wonder, zoom = 3;
+
+  function sizeGrid() {
+    grid.style.setProperty('--cell', `${sizes[zoom]}px`);
+    grid.classList.toggle('names', sizes[zoom] >= 34);
+    $('zoomOut').disabled = zoom === 0;
+    $('zoomIn').disabled = zoom === sizes.length - 1;
+  }
 
   function buildGrid() {
     const oases = new Map(scan.oases.map(([x, y, free, ...bonuses]) => [`${x}|${y}`, { free, bonuses }]));
-    grid.style.setProperty('--columns', bounds.right - bounds.left + 1);
-    grid.style.setProperty('--cell', `${sizes[zoom]}px`);
+    const left = Math.max(bounds.left, center.x - radius), right = Math.min(bounds.right, center.x + radius);
+    const bottom = Math.max(bounds.bottom, center.y - radius), top = Math.min(bounds.top, center.y + radius);
+    grid.style.setProperty('--columns', right - left + 1);
+    sizeGrid();
     grid.append(element('span', '', 'axis x y'));
-    for (let x = bounds.left; x <= bounds.right; x++) grid.append(element('span', x, 'axis x'));
-    for (let y = bounds.top; y >= bounds.bottom; y--) {
+    for (let x = left; x <= right; x++) grid.append(element('span', x, 'axis x'));
+    for (let y = top; y >= bottom; y--) {
       grid.append(element('span', y, 'axis y'));
-      for (let x = bounds.left; x <= bounds.right; x++) {
+      for (let x = left; x <= right; x++) {
+        if (Math.hypot(x - center.x, y - center.y) > radius) {
+          grid.append(element('span'));
+          continue;
+        }
         const key = `${x}|${y}`, button = element('button', key === wonder ? 'WW' : '');
         button.dataset.coord = key;
         button.tabIndex = -1;
@@ -161,6 +179,7 @@
     info.className = status;
     info.replaceChildren(title, label);
     if (place) {
+      if (place.village) label.textContent += ` - ${factions[place.village.faction]}`;
       if (place.site.npc && !place.village) label.append(element('span', 'NPC', 'npc'));
       info.append(element('span', `Layout ${place.site.layout}`, 'layout'), oasisCell(place.site, 'div'), statusCell(place, 'div'));
     } else if (oasis) {
@@ -186,9 +205,14 @@
       const status = place?.status ?? (key === wonder ? 'wonder' : oasis ? 'oasis' : 'terrain');
       cell.status = status;
       const dim = place && status !== 'taken' && !filters.has(status);
+      const village = place?.village;
       button.className = `marker ${status}${oasis?.free ? ' wild' : ''}${dim ? ' dim' : ''}`;
+      if (village) {
+        button.classList.add(village.faction);
+        button.replaceChildren(element('bdi', village.player, 'tile-owner'));
+      } else if (place) button.replaceChildren();
       const detail = oasis ? `${oasis.free ? 'Free' : 'Owned'} - ${bonusText(oasis.bonuses)}` :
-        place?.village?.player || place?.hold?.player || place?.site.layout;
+        village ? `${village.player} (${factions[village.faction]})` : place?.hold?.player || place?.site.layout;
       button.title = `(${key}) ${labels[status]}${detail ? ` - ${detail}` : ''}`;
       button.setAttribute('aria-label', button.title);
     }
@@ -200,9 +224,7 @@
     const frame = viewport.getBoundingClientRect();
     const middle = document.elementFromPoint(frame.left + frame.width / 2, frame.top + frame.height / 2);
     zoom = Math.max(0, Math.min(sizes.length - 1, zoom + step));
-    grid.style.setProperty('--cell', `${sizes[zoom]}px`);
-    $('zoomOut').disabled = zoom === 0;
-    $('zoomIn').disabled = zoom === sizes.length - 1;
+    sizeGrid();
     centerOn(middle?.dataset.coord || inspected);
   }
 
@@ -215,7 +237,7 @@
   grid.addEventListener('pointerdown', event => {
     if (!event.isPrimary || event.button !== 0) return;
     moved = false;
-    if (event.pointerType !== 'mouse' || !event.target.dataset.coord) return;
+    if (event.pointerType !== 'mouse' || event.target.classList.contains('axis')) return;
     event.target.setPointerCapture(event.pointerId);
     drag = { id: event.pointerId, x: event.clientX, y: event.clientY, left: viewport.scrollLeft, top: viewport.scrollTop };
   });
@@ -247,10 +269,53 @@
     else button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   });
 
+  function roster() {
+    return Object.entries(board.players)
+      .filter(([, player]) => alliances.includes(player.alliance))
+      .map(([uid, player]) => ({ uid: Number(uid), ...player }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  function renderPlayers() {
+    const reserved = new Set(), settled = new Set();
+    for (const { village, hold } of places.values()) {
+      if (village?.since && (village.allied || hold?.state === 'settled')) settled.add(village.uid);
+      if (hold?.state === 'reserved') reserved.add(hold.uid);
+    }
+    const ready = checked() && !reserved.has(undefined);
+    const groups = { missing: [], pending: [] };
+    for (const player of roster()) {
+      if (settled.has(player.uid)) continue;
+      groups[reserved.has(player.uid) ? 'pending' : 'missing'].push(player);
+    }
+    for (const button of $('playerFilters').children) {
+      button.setAttribute('aria-pressed', String(button.value === playerFilter));
+      $(`${button.value}Count`).textContent = ready ? groups[button.value].length : '\u2013';
+    }
+    $('playerLists').replaceChildren();
+    if (!ready) {
+      $('playerHeading').textContent = 'Refresh to check player reservations.';
+      return;
+    }
+    $('playerHeading').textContent = playerFilter === 'missing' ? 'No reservation or settlement' : 'Reserved, not yet settled';
+    for (const alliance of alliances) {
+      const members = groups[playerFilter].filter(player => player.alliance === alliance);
+      const section = element('section'), title = element('h3', alliance), names = element('ul');
+      title.append(element('small', members.length));
+      for (const player of members) {
+        const item = element('li');
+        item.append(element('bdi', player.name));
+        names.append(item);
+      }
+      section.append(title, names);
+      $('playerLists').append(section);
+    }
+  }
+
   function render() {
-    const mapOpen = location.hash === '#map';
+    const view = ['#list', '#players'].includes(location.hash) ? location.hash : '#map';
     for (const link of $('views').children) {
-      link.setAttribute('aria-current', (link.hash === '#map') === mapOpen ? 'page' : 'false');
+      link.setAttribute('aria-current', link.hash === view ? 'page' : 'false');
     }
     const counts = { free: 0, reserved: 0, settled: 0 };
     const holds = new Map(), missed = [], visible = [];
@@ -271,7 +336,7 @@
       if (status === 'taken') continue;
       counts[status]++;
       if (village && hold?.state === 'settled') confirmed++;
-      if (!mapOpen && filters.has(status)) visible.push(renderRow(place, visible.length + 1));
+      if (view === '#list' && filters.has(status)) visible.push(renderRow(place, visible.length + 1));
     }
     $('missed').hidden = !missed.length;
     $('missedSummary').textContent = `Unfulfilled reservations (${missed.length})`;
@@ -284,12 +349,15 @@
       button.setAttribute('aria-pressed', String(filters.has(button.value)));
       $(`${button.value}Count`).textContent = checked() || button.value === 'settled' ? counts[button.value] : '\u2013';
     }
+    $('filters').hidden = view === '#players';
+    $('playerFilters').hidden = $('playerPanel').hidden = view !== '#players';
+    if (view === '#players') renderPlayers();
     $('spots').hidden = !visible.length;
-    $('empty').hidden = mapOpen || !!visible.length;
+    $('empty').hidden = view !== '#list' || !!visible.length;
     $('empty').textContent = filters.size ? 'No spots match these filters.' : 'Turn on a status to show spots.';
     $('results').replaceChildren(...visible);
-    $('mapPanel').hidden = !mapOpen;
-    if (mapOpen) renderMap();
+    $('mapPanel').hidden = view !== '#map';
+    if (view === '#map') renderMap();
     else $('mapInfo').replaceChildren();
   }
 
@@ -343,6 +411,12 @@
     notice('');
     render();
   });
+  $('playerFilters').addEventListener('click', event => {
+    const button = event.target.closest('button');
+    if (!button || busy) return;
+    playerFilter = button.value;
+    renderPlayers();
+  });
   async function onSpotAction(event) {
     const button = event.target.closest('button');
     if (!button || busy) return;
@@ -356,12 +430,10 @@
     }
     selected = site;
     $('bookingTitle').textContent = `Reserve (${site.spot})`;
-    const players = Object.entries(board.players)
-      .filter(([, player]) => ['L!', 'L#', 'L*'].includes(player.alliance))
-      .sort(([, a], [, b]) => a.name.localeCompare(b.name));
+    const players = roster();
     if (!players.length) return notice('The alliance roster is unavailable. Refresh the board.', true);
     $('player').replaceChildren(new Option('Choose your name', ''),
-      ...players.map(([uid, player]) => new Option(`${player.name} (${player.alliance})`, uid)));
+      ...players.map(player => new Option(`${player.name} (${player.alliance})`, player.uid)));
     notice('', false, 'bookingError');
     $('booking').showModal();
     $('player').focus();

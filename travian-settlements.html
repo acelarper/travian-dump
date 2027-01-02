@@ -35,10 +35,10 @@ header,.toolbar,.meta,.actions{display:flex;align-items:center;justify-content:s
 #views a:hover{color:var(--text)}
 #views a[aria-current=page]{background:#30404d;color:var(--text)}
 .toolbar{margin:16px 0 10px}
-#filters{display:flex;gap:6px}
-#filters button{background:var(--panel);color:var(--dim);display:flex;align-items:center;gap:8px}
-#filters span{font-size:12px;font-weight:500}
-#filters [aria-pressed=true]{border-color:var(--tone);color:var(--tone);background:color-mix(in srgb,var(--tone) 11%,var(--bg))}
+.filters{display:flex;gap:6px;--tone:var(--text)}
+.filters button{background:var(--panel);color:var(--dim);display:flex;align-items:center;gap:8px}
+.filters span{font-size:12px;font-weight:500}
+.filters [aria-pressed=true]{border-color:var(--tone);color:var(--tone);background:color-mix(in srgb,var(--tone) 11%,var(--bg))}
 .free{--tone:var(--free)}.reserved{--tone:var(--reserved)}.settled{--tone:var(--settled)}
 .meta{gap:6px 15px;margin-bottom:12px}
 #message{margin:12px 0;color:var(--free)}
@@ -72,6 +72,12 @@ tbody tr:hover{background:color-mix(in srgb,var(--tone) 16%,var(--panel))}
 .countdown:hover{text-decoration:underline}
 .unreserved{color:var(--error);font-weight:600}
 #empty{text-align:center;color:var(--dim);padding:32px;border:1px solid var(--line);border-radius:12px}
+#playerHeading{font-size:17px;margin:18px 0 10px}
+#playerLists{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#playerLists section{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow-wrap:anywhere}
+#playerLists h3{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;background:#202932;border-radius:9px 9px 0 0;margin:0;padding:9px 13px;font-size:14px}
+#playerLists ul{list-style:none;margin:0;padding:0}
+#playerLists li{padding:6px 13px;border-top:1px solid var(--line)}
 #mapPanel{display:grid;grid-template-columns:minmax(0,1fr) 246px;grid-template-rows:auto 1fr auto;grid-template-areas:"map tools" "map info" "map key";background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
 #mapViewport{grid-area:map;display:flex;position:relative;overflow:auto;scrollbar-width:thin;scrollbar-color:#41515e #10151a;background:#0c1115;user-select:none;overscroll-behavior:contain;scroll-padding:26px 0 0 26px;height:clamp(430px,64vh,650px)}
 #mapGrid{display:grid;margin:auto;flex:none;grid-template-columns:26px repeat(var(--columns),var(--cell));grid-template-rows:26px;grid-auto-rows:var(--cell);cursor:grab}
@@ -84,14 +90,22 @@ button.marker{margin:1px;padding:0;font-size:min(11px,calc(var(--cell) * .38));l
 .marker.reserved{background:#654626;border-color:#a8793f}
 .marker.reserved::before{content:"";width:38%;aspect-ratio:1;border-radius:50%;background:var(--reserved)}
 .taken{--tone:#afbdc9}.oasis{--tone:#cdadff}.wonder{--tone:#f3f7fa}.terrain{--tone:var(--dim)}
-.marker.taken{background:#29333f}
-.marker.settled{background:#25476b}
+.legends{--owner:#b6daff;--home:#21486b}
+.natar{--owner:#ffb1b1;--home:#602d39}
+.other{--owner:#d0d6df;--home:#39434f}
+.owner{color:var(--owner)}
+.marker.taken,.marker.settled{color:var(--owner);background:var(--home)}
+.marker.settled{box-shadow:inset 0 0 0 2px #fff}
 .marker.taken::before,.marker.settled::before{content:"";background:currentColor;width:53%;aspect-ratio:1;clip-path:polygon(50% 0,100% 43%,90% 43%,90% 100%,61% 100%,61% 65%,39% 65%,39% 100%,10% 100%,10% 43%,0 43%)}
+.tile-owner{display:none;pointer-events:none}
+.names .marker.taken::before,.names .marker.settled::before{content:none}
+.names .tile-owner{display:block;max-width:100%;min-width:0;padding:1px 2px;overflow-wrap:anywhere;overflow:hidden;line-height:1.1;font-size:clamp(9px,calc(var(--cell) * .24),13px)}
 .marker.oasis{background:#342945}
 .marker.oasis::before{content:"";width:36%;aspect-ratio:1;border:1.5px solid currentColor;transform:rotate(45deg)}
 .marker.oasis.wild::before{background:currentColor}
 .marker.wonder{background:var(--tone);color:#152027;font-weight:800;box-shadow:0 0 0 2px #f3f7fa55}
 .marker.dim:not(:hover,[aria-pressed=true]){opacity:.22}
+.marker.settled.dim:not(:hover,[aria-pressed=true]){opacity:.8;box-shadow:none}
 button.marker:hover{border-color:#fff}
 button.marker[aria-pressed=true]{outline:2px solid #fff;outline-offset:0;z-index:1}
 #mapTools{grid-area:tools;display:flex;gap:6px;padding:16px;border-bottom:1px solid var(--line)}
@@ -125,10 +139,12 @@ select{display:block;margin-top:6px;width:100%;background:#10151a;color:var(--te
   .target{font-size:12px}
   .target span{display:none}
   .toolbar{margin-top:12px}
-  #filters{flex:1;gap:4px}
-  #filters button,#refresh{flex:auto;justify-content:center;padding:9px 4px;font-size:12px;gap:4px}
+  .filters{flex:1;gap:4px}
+  .filters button,#refresh{flex:auto;justify-content:center;padding:9px 4px;font-size:12px;gap:4px}
   #refresh{flex:0 1 68px}
   .meta{display:block}.meta span{display:block}
+  #playerLists{gap:5px;font-size:12px}
+  #playerLists li,#playerLists h3{padding:7px 6px}
   thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
   table,tbody{display:block}
   tr{display:grid;grid-template-columns:26px 1fr 1.1fr;grid-template-areas:"rank tile result" "rank distance result" "rank layout oases";gap:4px 6px;padding:12px 9px;border-bottom:1px solid var(--line)}
@@ -151,6 +167,11 @@ select{display:block;margin-top:6px;width:100%;background:#10151a;color:var(--te
   #mapKey{grid-template-columns:repeat(3,1fr);padding:10px}
   dialog{padding:18px}
 }
+@media(max-width:470px){
+  .target span{display:inline}
+  #views{width:100%}
+  #views a{flex:1;text-align:center;padding:6px}
+}
 </style>
 <script defer src="settlement-data.js"></script>
 <script defer src="travian-settlements.js"></script>
@@ -161,20 +182,25 @@ select{display:block;margin-top:6px;width:100%;background:#10151a;color:var(--te
     <h1>Settlements <a href="https://ts12.x1.europe.travian.com/karte.php?zoom=2&amp;x=-50&amp;y=50" target="_blank" rel="noopener noreferrer">(-50|50)</a></h1>
     <span class="target" title="Confirmed settlements"><strong id="confirmed">&ndash;</strong> / 170 <span>confirmed</span></span>
     <div id="views" role="group" aria-label="View">
-      <a href="#list" aria-current="page">List</a>
-      <a href="#map">Map</a>
+      <a href="#map" aria-current="page">Map</a>
+      <a href="#list">List</a>
+      <a href="#players">Players</a>
     </div>
   </header>
   <div class="toolbar">
-    <div id="filters" role="group" aria-label="Spot status">
+    <div id="filters" class="filters" role="group" aria-label="Spot status">
       <button class="free" value="free" aria-pressed="true">Free <span id="freeCount">&ndash;</span></button>
       <button class="reserved" value="reserved" aria-pressed="true">Reserved <span id="reservedCount">&ndash;</span></button>
       <button class="settled" value="settled" aria-pressed="false">Settled <span id="settledCount">&ndash;</span></button>
     </div>
+    <div id="playerFilters" class="filters" role="group" aria-label="Players without a new village" hidden>
+      <button value="missing" aria-pressed="true">No spot <span id="missingCount"></span></button>
+      <button value="pending" class="reserved" aria-pressed="false">Reserved only <span id="pendingCount"></span></button>
+    </div>
     <button id="refresh">Refresh</button>
   </div>
   <div class="meta">
-    <span>TS12 map: <time id="mapAt"></time></span>
+    <span>TS12 map: <time id="mapAt"></time> &middot; Radius: <b id="radius"></b></span>
     <span id="checked"></span>
   </div>
   <p id="message" role="status" hidden></p>
@@ -194,6 +220,10 @@ select{display:block;margin-top:6px;width:100%;background:#10151a;color:var(--te
     <tbody id="results"></tbody>
   </table>
   <p id="empty" hidden></p>
+  <section id="playerPanel" aria-labelledby="playerHeading" hidden>
+    <h2 id="playerHeading"></h2>
+    <div id="playerLists"></div>
+  </section>
   <section id="mapPanel" aria-label="Settlement map" hidden>
     <div id="mapTools">
       <button class="zoom" id="zoomOut" aria-label="Zoom out">&minus;</button>
@@ -207,8 +237,10 @@ select{display:block;margin-top:6px;width:100%;background:#10151a;color:var(--te
     <div id="mapKey">
       <span><i class="marker free"></i>Free</span>
       <span><i class="marker reserved"></i>Reserved</span>
-      <span><i class="marker taken"></i>Taken</span>
-      <span><i class="marker settled"></i>Settled</span>
+      <span><i class="marker taken legends"></i>Legends</span>
+      <span><i class="marker taken natar"></i>Natar</span>
+      <span><i class="marker taken other"></i>Other</span>
+      <span><i class="marker settled legends"></i>New village</span>
       <span><i class="marker oasis wild"></i>Free oasis</span>
       <span><i class="marker oasis"></i>Owned oasis</span>
     </div>
@@ -218,7 +250,7 @@ select{display:block;margin-top:6px;width:100%;background:#10151a;color:var(--te
 <dialog id="booking" aria-labelledby="bookingTitle">
   <h2 id="bookingTitle"></h2>
   <label>Player<select id="player" required></select></label>
-  <p>One reservation at a time. Your name will be public.</p>
+  <p>You can reserve multiple spots. Your name will be public.</p>
   <p class="error" id="bookingError" role="alert" hidden></p>
   <div class="actions"><button data-close>Cancel</button><button class="primary" id="confirm">Reserve for 7 days</button></div>
 </dialog>

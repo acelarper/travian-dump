@@ -26,7 +26,8 @@ function buildMaps(terrain, revisions, loadMap) {
       // Baseline villages stay occupied but a rename or conquest isn't a new settlement.
       const since = sameVillage ? previous.since : times.length ? at : null;
       const allied = sameVillage ? previous.allied && previous.uid === uid : member;
-      current[key] = { uid, did, player, name, since, allied };
+      const faction = member ? 'legends' : tribe === 5 ? 'natar' : 'other';
+      current[key] = { uid, did, player, name, since, allied, faction };
       if (since === at) history[key].push([at, uid]);
     }
     if (!wonder) throw new Error('Missing TS12 Wonder in map.sql.');
@@ -38,7 +39,10 @@ function buildMaps(terrain, revisions, loadMap) {
 }
 
 async function build(destination = root) {
-  const terrain = require('./terrain.json');
+  const { publicReservations, inRange, RADIUS } = await import('./worker.mjs');
+  const scan = require('./terrain.json');
+  // Keep the larger oasis capture: a village at the boundary can use oases beyond it.
+  const terrain = { ...scan, radius: RADIUS, sites: scan.sites.filter(([x, y]) => inRange(x, y, scan.center)) };
   const git = (...args) => execFileSync('git', args, { cwd: root, maxBuffer: MAP_LIMIT });
   const log = git('log', '--first-parent', '--reverse', '--format=%H %ct',
     `${resetMap}^..HEAD`, '--', 'map.sql').toString().trim();
@@ -48,7 +52,6 @@ async function build(destination = root) {
   });
   const decoder = new TextDecoder('utf-8', { fatal: true });
   const map = buildMaps(terrain, revisions, sha => decoder.decode(git('show', `${sha}:map.sql`)));
-  const { publicReservations } = await import('./worker.mjs');
   const snapshot = { ...terrain, at: map.at, villages: map.villages, players: map.players };
   try {
     const response = await fetch('https://ts12-ww-reservations.acelarper.workers.dev/snapshot', {

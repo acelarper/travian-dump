@@ -1,7 +1,8 @@
 const ORIGIN = 'https://acelarper.github.io';
 const MAP = `${ORIGIN}/travian-dump/settlement-map.json`;
-const DAY = 86400000;
-const WEEK = 7 * DAY;
+const WEEK = 7 * 86400000;
+export const RADIUS = 12;
+export const inRange = (x, y, center) => Math.hypot(x - center.x, y - center.y) <= RADIUS;
 const readRows = db => db.prepare('SELECT id, spot, uid, player, reserved_at, map_at, state FROM reservations ORDER BY id');
 
 function reply(data, status = 200) {
@@ -16,7 +17,7 @@ function reply(data, status = 200) {
 }
 
 function outcome(row, map) {
-  if (row.map_at >= map.at) return;
+  if (row.map_at >= map.at || !Object.hasOwn(map.history, row.spot)) return;
   const village = map.villages[row.spot];
   const matches = at => village?.uid === row.uid && village.since === at;
   if (row.state === 'settled') return matches(row.map_at) ? null : ['lost', map.at];
@@ -33,7 +34,10 @@ function outcome(row, map) {
 
 function candidate(input, map) {
   const { x, y, uid } = input, spot = `${x}|${y}`;
-  if (!Number.isInteger(x) || !Number.isInteger(y) || !Object.hasOwn(map.history, spot)) {
+  if (!Number.isInteger(x) || !Number.isInteger(y) || !inRange(x, y, map.center)) {
+    return { error: `Choose a field within ${RADIUS} fields of the World Wonder.` };
+  }
+  if (!Object.hasOwn(map.history, spot)) {
     return { error: 'Choose a field on this board.' };
   }
   if (input.at !== map.at) return { error: 'The map has changed. Refresh before reserving.', status: 409 };
@@ -46,9 +50,9 @@ function candidate(input, map) {
 }
 
 export function publicReservations(rows, map) {
-  return rows.map(row => {
+  return rows.filter(row => Object.hasOwn(map.history, row.spot)).map(row => {
     const [state, mapAt] = outcome(row, map) || [row.state, row.map_at];
-    return { spot: row.spot, player: map.players[row.uid]?.name ?? row.player, state,
+    return { spot: row.spot, uid: row.uid, player: map.players[row.uid]?.name ?? row.player, state,
       until: row.reserved_at + WEEK, mapAt };
   });
 }
@@ -71,12 +75,11 @@ export async function board(db, map, input, now) {
     }
   }
   if (claim) {
-    // Check pending holds inside the insert so simultaneous requests cannot both win.
+    // The one_spot index arbitrates competing claims, independently of the player's other holds.
     writes.push(db.prepare(`INSERT INTO reservations (spot, uid, player, reserved_at, map_at)
       SELECT ?, ?, ?, ?, ?
-      WHERE NOT EXISTS (SELECT 1 FROM reservations WHERE uid = ? AND state = 'reserved')
-        AND NOT EXISTS (SELECT 1 FROM reservations WHERE map_at > ?)
-      ON CONFLICT DO NOTHING`).bind(claim.spot, claim.uid, claim.player, now, map.at, claim.uid, map.at));
+      WHERE NOT EXISTS (SELECT 1 FROM reservations WHERE map_at > ?)
+      ON CONFLICT DO NOTHING`).bind(claim.spot, claim.uid, claim.player, now, map.at, map.at));
   }
   let saved = false;
   if (writes.length) {
@@ -86,12 +89,6 @@ export async function board(db, map, input, now) {
   }
   const data = { at: map.at, now, villages: map.villages, players: map.players, reservations: publicReservations(rows, map) };
   if (claim && !saved) {
-    const prior = rows.find(row => row.state === 'reserved' && row.uid === claim.uid);
-    if (prior) {
-      const days = Math.ceil((prior.reserved_at + WEEK - now) / DAY);
-      const wait = days > 0 ? `Wait ${days} more day${days === 1 ? '' : 's'} or settle first.` : 'Wait for the next daily map.';
-      return reply({ ...data, error: `${claim.player} already reserved (${prior.spot}). ${wait}` }, 409);
-    }
     if (rows.some(row => row.state === 'reserved' && row.spot === claim.spot)) {
       return reply({ ...data, error: 'This spot was just reserved. Choose another.' }, 409);
     }

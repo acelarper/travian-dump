@@ -253,8 +253,9 @@ select{display:block;margin-top:6px;width:100%;background:#10151a;color:var(--te
   <label>Player<select id="player" required></select></label>
   <p id="activeHolds" role="status" hidden></p>
   <p>You can reserve multiple spots. Your name will be public.</p>
+  <p>The first daily map saved more than 7 days after booking releases the spot only if it's still empty.</p>
   <p class="error" id="bookingError" role="alert" hidden></p>
-  <div class="actions"><button data-close>Cancel</button><button class="primary" id="confirm">Reserve for 7 days</button></div>
+  <div class="actions"><button data-close>Cancel</button><button class="primary" id="confirm">Reserve spot</button></div>
 </dialog>
 <dialog id="oasisInfo" aria-labelledby="oasisTitle">
   <h2 id="oasisTitle"></h2>

@@ -49,13 +49,14 @@
   let updates, pendingRevision = 0, disconnected = false;
   const checked = () => !!board.now;
   const unavailable = spot => board.villages[spot] || board.reservations.some(r => r.spot === spot && r.state === 'reserved');
+  const expiryRule = until => `Expires only if the first map saved after ${utc(until)} shows the spot empty.`;
   const remaining = until => {
     const now = checkedAt ? board.now + (Date.now() - checkedAt) : Date.now();
     const minutes = Math.max(0, Math.ceil((until - now) / 60000));
     const pad = n => String(n).padStart(2, '0');
     const days = Math.floor(minutes / 1440);
-    return minutes ? `${days ? `${days}d ` : ''}${pad(Math.floor(minutes / 60) % 24)}:${pad(minutes % 60)} left`
-      : '00:00 - awaiting map';
+    return minutes ? `${days ? `${days}d ` : ''}${pad(Math.floor(minutes / 60) % 24)}:${pad(minutes % 60)} to 7-day mark`
+      : 'Awaiting next map';
   };
 
   function mapLink(x, y) {
@@ -108,7 +109,7 @@
       } else {
         const counter = element('button', remaining(hold.until), 'countdown');
         counter.dataset.until = hold.until;
-        counter.title = `Reserved until ${utc(hold.until)}. Click to update time left.`;
+        counter.title = `${expiryRule(hold.until)} Click to update the countdown.`;
         result.append(counter);
       }
     } else {
@@ -523,7 +524,7 @@
     if (await sync({ x, y, uid: Number($('player').value), at: board.at })) {
       $('booking').close();
       const hold = board.reservations.find(r => r.spot === spot && r.state === 'reserved');
-      notice(`Reserved (${spot}) for ${hold.player} until ${utc(hold.until)}.`);
+      notice(`Reserved (${spot}) for ${hold.player}. ${expiryRule(hold.until)}`);
     }
   });
   for (const button of document.querySelectorAll('[data-close]')) {

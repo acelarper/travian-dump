@@ -46,7 +46,9 @@
   const places = new Map();
   let board = { ...scan, reservations: scan.reservations ?? [] };
   let selected, busy = false, checkedAt = 0, playerFilter = 'missing';
+  let updates, pendingRevision = 0, disconnected = false;
   const checked = () => !!board.now;
+  const unavailable = spot => board.villages[spot] || board.reservations.some(r => r.spot === spot && r.state === 'reserved');
   const remaining = until => {
     const now = checkedAt ? board.now + (Date.now() - checkedAt) : Date.now();
     const minutes = Math.max(0, Math.ceil((until - now) / 60000));
@@ -344,7 +346,7 @@
     $('confirmed').textContent = checked() ? confirmed : '\u2013';
     $('mapAt').dateTime = new Date(board.at).toISOString();
     $('mapAt').textContent = utc(board.at);
-    $('checked').textContent = checked() ? `Reservations: ${utc(board.now)}` : 'Map only. Refresh for reservations.';
+    showFreshness();
     for (const button of $('filters').children) {
       button.setAttribute('aria-pressed', String(filters.has(button.value)));
       $(`${button.value}Count`).textContent = checked() || button.value === 'settled' ? counts[button.value] : '\u2013';
@@ -361,12 +363,57 @@
     else $('mapInfo').replaceChildren();
   }
 
+  function showFreshness() {
+    const stamp = checked() ? `Reservations: ${utc(board.now)}` : 'Map only. Refresh for reservations.';
+    $('checked').textContent = disconnected ? `${stamp} - Live updates paused. Refresh to reconnect.` : stamp;
+  }
+
+  // Collapse notifications received during a read or booking into at most one follow-up read.
+  function refreshIfNewer(revision = 0) {
+    pendingRevision = Math.max(pendingRevision, revision);
+    if (busy) return;
+    const needed = pendingRevision > (board.revision ?? 0);
+    pendingRevision = 0;
+    if (needed) sync();
+  }
+
+  function listen() {
+    if (updates) return;
+    try {
+      const socket = new WebSocket(`${api.replace('https:', 'wss:')}/updates`);
+      updates = socket;
+      socket.addEventListener('open', () => {
+        if (updates !== socket) return;
+        disconnected = false;
+        showFreshness();
+      });
+      socket.addEventListener('message', event => {
+        const revision = Number(event.data);
+        if (updates === socket && Number.isSafeInteger(revision)) refreshIfNewer(revision);
+      });
+      socket.addEventListener('close', () => {
+        if (updates !== socket) return;
+        updates = null;
+        disconnected = true;
+        showFreshness();
+      });
+    } catch {
+      disconnected = true;
+      showFreshness();
+    }
+  }
+
+  function refresh() {
+    if (!busy) sync();
+    listen();
+  }
+
   async function sync(input) {
     busy = true;
     $('refresh').disabled = $('confirm').disabled = true;
     $('refresh').textContent = 'Checking...';
-    notice('');
-    notice('', false, 'bookingError');
+    if (input || $('message').classList.contains('error')) notice('');
+    if (input) notice('', false, 'bookingError');
     const errorTarget = input ? 'bookingError' : 'message';
     try {
       const response = await fetch(`${api}/${input ? 'reserve' : 'board'}`, {
@@ -391,8 +438,12 @@
       return false;
     } finally {
       busy = false;
-      $('refresh').disabled = $('confirm').disabled = false;
+      $('refresh').disabled = false;
       $('refresh').textContent = 'Refresh';
+      const taken = $('booking').open && unavailable(selected.spot);
+      $('confirm').disabled = !!taken;
+      if (taken && !input) notice('This spot is no longer free. Choose another.', true, 'bookingError');
+      refreshIfNewer();
     }
   }
 
@@ -402,7 +453,15 @@
     }
   }, { capture: true });
   window.addEventListener('hashchange', render);
-  $('refresh').addEventListener('click', () => { if (!busy) sync(); });
+  $('refresh').addEventListener('click', refresh);
+  window.addEventListener('pagehide', () => {
+    const socket = updates;
+    updates = null;
+    socket?.close();
+  });
+  window.addEventListener('pageshow', event => { if (event.persisted) refresh(); });
+  window.addEventListener('online', refresh);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) listen(); });
   $('filters').addEventListener('click', event => {
     const button = event.target.closest('button');
     if (!button || busy) return;
@@ -424,7 +483,7 @@
     if (!button.dataset.reserve) return;
     const site = sites.get(button.dataset.reserve);
     if (!checkedAt && !await sync()) return;
-    if (board.villages[site.spot] || board.reservations.some(r => r.spot === site.spot && r.state === 'reserved')) {
+    if (unavailable(site.spot)) {
       notice(`(${site.spot}) is no longer free. Choose another spot.`, true);
       return;
     }
@@ -434,6 +493,7 @@
     if (!players.length) return notice('The alliance roster is unavailable. Refresh the board.', true);
     $('player').replaceChildren(new Option('Choose your name', ''),
       ...players.map(player => new Option(`${player.name} (${player.alliance})`, player.uid)));
+    $('confirm').disabled = false;
     notice('', false, 'bookingError');
     $('booking').showModal();
     $('player').focus();
@@ -455,4 +515,5 @@
   }
   $('booking').addEventListener('cancel', event => { if (busy) event.preventDefault(); });
   render();
+  refresh();
 })();

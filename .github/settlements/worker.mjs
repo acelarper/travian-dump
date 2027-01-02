@@ -57,7 +57,7 @@ export function publicReservations(rows, map) {
   });
 }
 
-export async function board(db, map, input, now) {
+export async function board(db, map, input, now, onReserved) {
   if (!Number.isSafeInteger(map.at) || map.at > now || map.times.at(-1) !== map.at) {
     return reply({ error: 'The map timestamp is unavailable.' }, 503);
   }
@@ -68,7 +68,8 @@ export async function board(db, map, input, now) {
   const writes = [];
   for (const row of rows) {
     if (row.map_at > map.at) return reply({ error: 'Waiting for the latest map. Refresh shortly.' }, 503);
-    const change = outcome(row, map);
+    // Reads project the latest map without writing. A booking releases finished holds in its own batch.
+    const change = claim && outcome(row, map);
     if (change) {
       writes.push(db.prepare(`UPDATE reservations SET state = ?, map_at = ?
         WHERE id = ? AND state = ? AND map_at = ?`).bind(...change, row.id, row.state, row.map_at));
@@ -87,21 +88,35 @@ export async function board(db, map, input, now) {
     rows = batch.at(-1).results;
     saved = claim && batch.at(-2).meta.changes === 1;
   }
-  const data = { at: map.at, now, villages: map.villages, players: map.players, reservations: publicReservations(rows, map) };
+  const revision = rows.at(-1)?.id ?? 0;
+  const data = { at: map.at, now, revision, villages: map.villages, players: map.players, reservations: publicReservations(rows, map) };
   if (claim && !saved) {
     if (rows.some(row => row.state === 'reserved' && row.spot === claim.spot)) {
       return reply({ ...data, error: 'This spot was just reserved. Choose another.' }, 409);
     }
     return reply({ error: 'Refresh to get the latest map.' }, 409);
   }
+  if (saved) onReserved?.(revision);
   return reply(data, saved ? 201 : 200);
 }
 
+async function publish(env, revision) {
+  try {
+    await env.UPDATES.getByName('ts12').publish(revision);
+  } catch {
+    console.warn('Reservation notification unavailable.');
+  }
+}
+
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const { pathname } = new URL(request.url);
     if (request.headers.get('Origin') !== ORIGIN) return reply({ error: 'Use the TS12 settlement board.' }, 403);
     if (request.method === 'OPTIONS') return reply(null, 204);
+    if (pathname === '/updates' && request.method === 'GET') {
+      if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return reply({ error: 'WebSocket required.' }, 426);
+      return env.UPDATES.getByName('ts12').fetch(request);
+    }
     const reserve = pathname === '/reserve' && request.method === 'POST';
     if (!reserve && !(request.method === 'GET' && ['/board', '/snapshot'].includes(pathname))) {
       return reply({ error: 'Not found.' }, 404);
@@ -122,7 +137,9 @@ export default {
       }
       const response = await fetch(MAP, { cache: 'no-store', redirect: 'error' });
       if (!response.ok) throw new Error('Missing snapshot');
-      return await board(env.DB, await response.json(), input, Date.now());
+      return await board(env.DB, await response.json(), input, Date.now(), revision => {
+        ctx.waitUntil(publish(env, revision));
+      });
     } catch {
       return reply({ error: 'Cannot check the map and reservations. Refresh before trying again.' }, 503);
     }

@@ -125,6 +125,7 @@ button.marker[aria-pressed=true]{outline:2px solid #fff;outline-offset:0;z-index
 dialog{background:var(--panel);color:var(--text);border:1px solid #425361;border-radius:14px;width:min(420px,94vw);padding:24px;box-shadow:0 20px 80px #0006}
 dialog::backdrop{background:#03070bc9}
 dialog p{margin-top:10px;font-size:13px;color:#c3cfd9}
+#activeHolds{color:var(--reserved);overflow-wrap:anywhere}
 dialog label{display:block;margin-top:18px;font-weight:600}
 select{display:block;margin-top:6px;width:100%;background:#10151a;color:var(--text);border:1px solid #465564;border-radius:7px;font-weight:400;padding:10px 12px;font-size:16px}
 .actions{justify-content:flex-end;margin-top:22px;gap:8px}
@@ -193,7 +194,7 @@ select{display:block;margin-top:6px;width:100%;background:#10151a;color:var(--te
       <button class="reserved" value="reserved" aria-pressed="true">Reserved <span id="reservedCount">&ndash;</span></button>
       <button class="settled" value="settled" aria-pressed="false">Settled <span id="settledCount">&ndash;</span></button>
     </div>
-    <div id="playerFilters" class="filters" role="group" aria-label="Players without a new village" hidden>
+    <div id="playerFilters" class="filters" role="group" aria-label="Players without a nearby village" hidden>
       <button value="missing" aria-pressed="true">No spot <span id="missingCount"></span></button>
       <button value="pending" class="reserved" aria-pressed="false">Reserved only <span id="pendingCount"></span></button>
     </div>
@@ -250,6 +251,7 @@ select{display:block;margin-top:6px;width:100%;background:#10151a;color:var(--te
 <dialog id="booking" aria-labelledby="bookingTitle">
   <h2 id="bookingTitle"></h2>
   <label>Player<select id="player" required></select></label>
+  <p id="activeHolds" role="status" hidden></p>
   <p>You can reserve multiple spots. Your name will be public.</p>
   <p class="error" id="bookingError" role="alert" hidden></p>
   <div class="actions"><button data-close>Cancel</button><button class="primary" id="confirm">Reserve for 7 days</button></div>

@@ -102,10 +102,15 @@
         result.append(element('small', 'Settled without reservation', 'unreserved'));
       }
     } else if (hold) {
-      const counter = element('button', remaining(hold.until), 'countdown');
-      counter.dataset.until = hold.until;
-      counter.title = `Reserved until ${utc(hold.until)}. Click to update time left.`;
-      result.append(element('bdi', hold.player), counter);
+      result.append(element('bdi', hold.player));
+      if (hold.until === null) {
+        result.append(element('small', 'No expiry'));
+      } else {
+        const counter = element('button', remaining(hold.until), 'countdown');
+        counter.dataset.until = hold.until;
+        counter.title = `Reserved until ${utc(hold.until)}. Click to update time left.`;
+        result.append(counter);
+      }
     } else {
       const button = element('button', 'Reserve', 'reserve');
       button.dataset.reserve = site.spot;
@@ -280,8 +285,9 @@
 
   function renderPlayers() {
     const reserved = new Set(), settled = new Set();
-    for (const { village, hold } of places.values()) {
-      if (village?.since && (village.allied || hold?.state === 'settled')) settled.add(village.uid);
+    for (const { site, village, hold } of places.values()) {
+      const completed = village?.since && (village.allied || hold?.state === 'settled');
+      if (village && (site.distance < radius || completed)) settled.add(village.uid);
       if (hold?.state === 'reserved') reserved.add(hold.uid);
     }
     const ready = checked() && !reserved.has(undefined);
@@ -312,6 +318,13 @@
       section.append(title, names);
       $('playerLists').append(section);
     }
+  }
+
+  function showActiveHolds() {
+    const uid = Number($('player').value);
+    const holds = board.reservations.filter(hold => hold.uid === uid && hold.state === 'reserved');
+    const spots = holds.map(hold => `(${hold.spot})`).join(', ');
+    notice(holds.length ? `${holds.length} active reservation${holds.length === 1 ? '' : 's'}: ${spots}` : '', false, 'activeHolds');
   }
 
   function render() {
@@ -354,6 +367,7 @@
     $('filters').hidden = view === '#players';
     $('playerFilters').hidden = $('playerPanel').hidden = view !== '#players';
     if (view === '#players') renderPlayers();
+    if ($('booking').open) showActiveHolds();
     $('spots').hidden = !visible.length;
     $('empty').hidden = view !== '#list' || !!visible.length;
     $('empty').textContent = filters.size ? 'No spots match these filters.' : 'Turn on a status to show spots.';
@@ -493,6 +507,7 @@
     if (!players.length) return notice('The alliance roster is unavailable. Refresh the board.', true);
     $('player').replaceChildren(new Option('Choose your name', ''),
       ...players.map(player => new Option(`${player.name} (${player.alliance})`, player.uid)));
+    showActiveHolds();
     $('confirm').disabled = false;
     notice('', false, 'bookingError');
     $('booking').showModal();
@@ -500,6 +515,7 @@
   }
   $('results').addEventListener('click', onSpotAction);
   $('mapInfo').addEventListener('click', onSpotAction);
+  $('player').addEventListener('change', showActiveHolds);
   $('confirm').addEventListener('click', async () => {
     if (busy || !selected) return;
     if (!$('player').reportValidity()) return;

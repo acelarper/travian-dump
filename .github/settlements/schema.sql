@@ -6,7 +6,8 @@ CREATE TABLE IF NOT EXISTS reservations (
   reserved_at INTEGER NOT NULL,
   map_at INTEGER NOT NULL,
   state TEXT NOT NULL DEFAULT 'reserved'
-    CHECK (state IN ('reserved', 'settled', 'expired', 'taken', 'lost'))
+    CHECK (state IN ('reserved', 'settled', 'expired', 'taken', 'lost')),
+  permanent INTEGER NOT NULL DEFAULT 0 CHECK (permanent IN (0, 1))
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS one_spot ON reservations(spot)

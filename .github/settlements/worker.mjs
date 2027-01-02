@@ -3,7 +3,8 @@ const MAP = `${ORIGIN}/travian-dump/settlement-map.json`;
 const WEEK = 7 * 86400000;
 export const RADIUS = 12;
 export const inRange = (x, y, center) => Math.hypot(x - center.x, y - center.y) <= RADIUS;
-const readRows = db => db.prepare('SELECT id, spot, uid, player, reserved_at, map_at, state FROM reservations ORDER BY id');
+const readRows = db => db.prepare('SELECT id, spot, uid, player, reserved_at, map_at, permanent, state FROM reservations ORDER BY id');
+const deadline = row => row.permanent ? null : row.reserved_at + WEEK;
 
 function reply(data, status = 200) {
   const headers = {
@@ -23,7 +24,8 @@ function outcome(row, map) {
   if (row.state === 'settled') return matches(row.map_at) ? null : ['lost', map.at];
   if (row.state !== 'reserved') return;
   const arrival = map.history[row.spot].find(([at]) => at > row.map_at);
-  const cutoff = map.times.find(at => at > row.reserved_at + WEEK);
+  const until = deadline(row);
+  const cutoff = until === null ? null : map.times.find(at => at > until);
   // An occupied field on the first post-deadline map takes precedence over expiry.
   if (arrival && (!cutoff || arrival[0] <= cutoff)) {
     if (arrival[1] !== row.uid) return ['taken', arrival[0]];
@@ -53,7 +55,7 @@ export function publicReservations(rows, map) {
   return rows.filter(row => Object.hasOwn(map.history, row.spot)).map(row => {
     const [state, mapAt] = outcome(row, map) || [row.state, row.map_at];
     return { spot: row.spot, uid: row.uid, player: map.players[row.uid]?.name ?? row.player, state,
-      until: row.reserved_at + WEEK, mapAt };
+      until: deadline(row), mapAt };
   });
 }
 

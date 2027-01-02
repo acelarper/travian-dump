@@ -1,0 +1,226 @@
+'use strict';
+(() => {
+  const $ = id => document.getElementById(id);
+  const api = 'https://ts12-ww-reservations.acelarper.workers.dev';
+  const scan = globalThis.TS12Settlement;
+  const layouts = ['Unknown', '3-3-3-9', '3-4-5-6', '4-4-4-6', '4-5-3-6', '5-3-4-6', '1-1-1-15',
+    '4-4-3-7', '3-4-4-7', '4-3-4-7', '3-5-4-6', '4-3-5-6', '5-4-3-6'];
+  const resources = ['wood', 'clay', 'iron', 'crop'];
+  const utc = value => new Date(value).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
+  const element = (tag, text, style) => {
+    const el = document.createElement(tag);
+    if (text !== undefined) el.textContent = text;
+    if (style) el.className = style;
+    return el;
+  };
+  function notice(text, error = false, target = 'message') {
+    const output = $(target);
+    output.textContent = text;
+    output.hidden = !text;
+    output.classList.toggle('error', error);
+  }
+  if (!scan) {
+    notice('The saved map did not load. Reload this page to try again.', true);
+    $('refresh').disabled = true;
+    return;
+  }
+
+  const { center, bounds } = scan;
+  const totalBonus = oasis => oasis[3] + oasis[4] + oasis[5] + oasis[6];
+  const bonusText = values => values.flatMap((n, i) => n ? [`+${n}% ${resources[i]}`] : []).join(', ');
+  const sites = new Map(scan.sites.map(([x, y, layout]) => {
+    const spot = `${x}|${y}`, dx = Math.abs(x - center.x), dy = Math.abs(y - center.y);
+    const nearby = scan.oases.filter(([ox, oy]) => Math.abs(ox - x) <= 3 && Math.abs(oy - y) <= 3)
+      .sort((a, b) => b[2] - a[2] || b[6] - a[6] || totalBonus(b) - totalBonus(a));
+    const partial = x - 3 < bounds.left || x + 3 > bounds.right || y - 3 < bounds.bottom || y + 3 > bounds.top;
+    const free = nearby.filter(oasis => oasis[2]);
+    const best = (free.length ? free : nearby).slice(0, 3);
+    const bonuses = resources.map((_, i) => best.reduce((sum, oasis) => sum + oasis[i + 3], 0));
+    return [spot, { x, y, spot, layout: layouts[layout], distance: Math.hypot(dx, dy), npc: Math.max(dx, dy) === 1,
+      nearby, free, partial, bonuses }];
+  }));
+  let board = { at: scan.at, villages: scan.villages, reservations: [] };
+  let filter = 'free', selected, busy = false, checkedAt = 0;
+  const checked = () => !!board.now;
+  const remaining = until => {
+    const minutes = Math.max(0, Math.ceil((until - board.now - (Date.now() - checkedAt)) / 60000));
+    const pad = n => String(n).padStart(2, '0');
+    return minutes ? `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)} left` : '00:00 - awaiting map';
+  };
+
+  function mapLink(x, y) {
+    const link = element('a', `(${x}|${y})`);
+    link.href = `https://ts12.x1.europe.travian.com/karte.php?zoom=2&x=${x}&y=${y}`;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    return link;
+  }
+
+  function oasisCell(site) {
+    const { nearby, free, bonuses, partial } = site;
+    if (!nearby.length) return element('td', partial ? 'None seen (edge)' : 'No oases', 'oases muted');
+    const cell = element('td', undefined, 'oases');
+    const button = element('button', bonusText(bonuses), free.length ? 'oasis-button' : 'oasis-button owned');
+    button.dataset.oases = site.spot;
+    button.title = 'View all nearby oases';
+    const availability = free.length ? `${free.length} of ${nearby.length} free` : `${nearby.length} owned, none free`;
+    button.append(element('small', availability + (partial ? ' (edge)' : '')));
+    cell.append(button);
+    return cell;
+  }
+
+  function showOases(site) {
+    $('oasisTitle').textContent = `Oases near (${site.spot})`;
+    $('oasisSummary').textContent = `Best crop bonus from up to three free oases: +${site.free.length ? site.bonuses[3] : 0}%. ` +
+      (site.partial ? 'The 7 x 7 area extends past the capture. Some oases may be missing.' : 'All 7 x 7 fields were scanned.');
+    $('captured').textContent = `Captured ${utc(scan.capturedAt)}. Ownership may have changed. The daily map updates villages only.`;
+    $('oasisList').replaceChildren(...site.nearby.map(([x, y, free, ...bonuses]) => {
+      const li = element('li');
+      li.append(mapLink(x, y), element('span', bonusText(bonuses)), element('small', free ? 'Free' : 'Owned', free ? 'available' : ''));
+      return li;
+    }));
+    $('oasisInfo').showModal();
+  }
+
+  function renderRow(site, hold, village) {
+    const row = element('tr', undefined, filter);
+    row.dataset.spot = site.spot;
+    const tile = element('td', undefined, 'tile'), result = element('td', undefined, 'result');
+    tile.append(mapLink(site.x, site.y));
+    if (site.npc && !village) tile.append(element('span', 'NPC', 'npc'));
+    if (village) {
+      result.append(element('bdi', village.player), element('small', village.name));
+      if (hold?.state === 'settled') result.append(element('small', 'Confirmed', 'matched'));
+    } else if (hold) {
+      result.append(element('bdi', hold.player), element('small', remaining(hold.until)));
+      result.title = `Reserved until ${utc(hold.until)}, then checked against the next map`;
+    } else {
+      const button = element('button', 'Reserve', 'reserve');
+      button.dataset.reserve = site.spot;
+      button.setAttribute('aria-label', `Reserve (${site.spot})${site.npc ? ', NPC only' : ''}`);
+      result.append(button);
+    }
+    row.append(element('td', site.distance.toFixed(2), 'distance'), tile,
+      element('td', site.layout, 'layout'), oasisCell(site), result);
+    return row;
+  }
+
+  function render() {
+    const groups = { free: [], reserved: [], settled: [] };
+    const holds = new Map(), missed = [];
+    let confirmed = 0;
+    for (const hold of board.reservations) {
+      if (hold.state === 'reserved' || hold.state === 'settled') {
+        holds.set(hold.spot, hold);
+        if (hold.state === 'settled') confirmed++;
+      } else {
+        const reason = { expired: 'Expired without settling', taken: 'Settled by another player', lost: 'Village lost' };
+        missed.push(element('li', `${hold.player} (${hold.spot}) - ${reason[hold.state]} - ${utc(hold.mapAt)}`));
+      }
+    }
+    for (const site of sites.values()) {
+      const hold = holds.get(site.spot), village = board.villages[site.spot];
+      groups[village ? 'settled' : hold ? 'reserved' : 'free'].push(site);
+    }
+    $('missed').hidden = !missed.length;
+    $('missedSummary').textContent = `Unfulfilled reservations (${missed.length})`;
+    $('missedList').replaceChildren(...missed.reverse());
+    $('confirmed').textContent = checked() ? confirmed : '\u2013';
+    $('progress').value = confirmed;
+    $('mapAt').dateTime = new Date(board.at).toISOString();
+    $('mapAt').textContent = utc(board.at);
+    $('checked').textContent = checked()
+      ? `Reservations checked ${utc(board.now)}${filter === 'reserved' ? ' - refresh to update time left' : ''}`
+      : `${groups.free.length} map vacancies. Check reservations for current availability.`;
+    for (const button of $('filters').children) {
+      button.setAttribute('aria-pressed', String(filter === button.value));
+      $(`${button.value}Count`).textContent = checked() || button.value === 'settled' ? groups[button.value].length : '\u2013';
+    }
+    const visible = groups[filter];
+    $('statusHeading').textContent = { free: checked() ? 'Free' : 'Map only', reserved: 'Player / time left', settled: 'Player / village' }[filter];
+    $('spots').hidden = !visible.length;
+    $('empty').hidden = !!visible.length;
+    $('empty').textContent = { free: 'No free spots.', reserved: 'No active reservations.', settled: 'No settled spots.' }[filter];
+    $('results').replaceChildren(...visible.map(site => renderRow(site, holds.get(site.spot), board.villages[site.spot])));
+  }
+
+  async function sync(input) {
+    busy = true;
+    $('refresh').disabled = $('confirm').disabled = true;
+    $('refresh').textContent = 'Checking...';
+    notice('');
+    notice('', false, 'bookingError');
+    const errorTarget = input ? 'bookingError' : 'message';
+    try {
+      const response = await fetch(`${api}/${input ? 'reserve' : 'board'}`, {
+        cache: 'no-store', credentials: 'omit', redirect: 'error',
+        ...(input && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) })
+      });
+      const data = await response.json();
+      if (data.at >= board.at && data.now && data.villages && Array.isArray(data.reservations)) {
+        board = data;
+        checkedAt = Date.now();
+        if (response.ok && input) filter = 'reserved';
+        render();
+      } else if (response.ok) throw new Error('Outdated board');
+      if (!response.ok) {
+        notice(data.error || 'Refresh before trying again.', true, errorTarget);
+        return false;
+      }
+      return true;
+    } catch {
+      notice(input ? 'No confirmation received. Refresh the board before trying again.' :
+        'Reservations could not be checked. Refresh to verify availability.', true, errorTarget);
+      return false;
+    } finally {
+      busy = false;
+      $('refresh').disabled = $('confirm').disabled = false;
+      $('refresh').textContent = checked() ? 'Refresh' : 'Check reservations';
+    }
+  }
+
+  $('refresh').addEventListener('click', () => { if (!busy) sync(); });
+  $('filters').addEventListener('click', async event => {
+    const button = event.target.closest('button');
+    if (!button || busy) return;
+    if (!checked() && button.value !== 'settled' && !await sync()) return;
+    filter = button.value;
+    notice('');
+    render();
+  });
+  $('results').addEventListener('click', async event => {
+    const button = event.target.closest('button');
+    if (!button || busy) return;
+    if (button.dataset.oases) return showOases(sites.get(button.dataset.oases));
+    const site = sites.get(button.dataset.reserve);
+    if (!checked() && !await sync()) return;
+    if (board.villages[site.spot] || board.reservations.some(r => r.spot === site.spot && r.state === 'reserved')) {
+      notice(`(${site.spot}) is no longer free. Choose another spot.`, true);
+      return;
+    }
+    selected = site;
+    $('bookingTitle').textContent = `Reserve (${site.spot})`;
+    $('npcRule').hidden = !site.npc;
+    $('npc').checked = false;
+    $('npc').required = site.npc;
+    notice('', false, 'bookingError');
+    $('booking').showModal();
+    $('player').focus();
+  });
+  $('confirm').addEventListener('click', async () => {
+    if (busy || !selected) return;
+    $('player').value = $('player').value.trim();
+    if (!$('player').reportValidity() || !$('npc').reportValidity()) return;
+    const { x, y, spot } = selected;
+    if (await sync({ x, y, player: $('player').value, npc: $('npc').checked, at: board.at })) {
+      $('booking').close();
+      const hold = board.reservations.find(r => r.spot === spot && r.state === 'reserved');
+      notice(`Reserved (${spot}) for ${hold.player} until ${utc(hold.until)}.`);
+    }
+  });
+  for (const button of document.querySelectorAll('[data-close]')) {
+    button.addEventListener('click', () => { if (!busy) button.closest('dialog').close(); });
+  }
+  $('booking').addEventListener('cancel', event => { if (busy) event.preventDefault(); });
+  render();
+})();

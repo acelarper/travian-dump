@@ -46,6 +46,9 @@ jobs:
           node --test .github/test-inactives.cjs
           node .github/build-inactives.cjs
 
+      - name: Build the settlement board from saved TS12 maps
+        run: node .github/settlements/build.cjs
+
       - name: Push the validated map
         if: github.event_name != 'push'
         run: git push

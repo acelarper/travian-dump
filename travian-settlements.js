@@ -40,6 +40,7 @@
       nearby, free, partial, bonuses }];
   }));
   const filters = new Set([...$('filters').querySelectorAll('[aria-pressed=true]')].map(button => button.value));
+  const places = new Map();
   let board = { ...scan, reservations: scan.reservations ?? [] };
   let selected, busy = false, checkedAt = 0;
   const checked = () => !!board.now;
@@ -60,10 +61,10 @@
     return link;
   }
 
-  function oasisCell(site) {
+  function oasisCell(site, tag = 'td') {
     const { nearby, free, bonuses, partial } = site;
-    if (!nearby.length) return element('td', partial ? 'None seen (edge)' : 'No oases', 'oases muted');
-    const cell = element('td', undefined, 'oases');
+    if (!nearby.length) return element(tag, partial ? 'None seen (edge)' : 'No oases', 'oases muted');
+    const cell = element(tag, undefined, 'oases');
     const button = element('button', bonusText(bonuses), free.length ? 'oasis-button' : 'oasis-button owned');
     button.dataset.oases = site.spot;
     button.title = 'View all nearby oases';
@@ -86,15 +87,11 @@
     $('oasisInfo').showModal();
   }
 
-  function renderRow(site, hold, village, status, rank) {
-    const row = element('tr', undefined, status);
-    row.dataset.spot = site.spot;
-    const tile = element('td', undefined, 'tile'), result = element('td', undefined, 'result');
-    tile.append(mapLink(site.x, site.y));
-    if (site.npc && !village) tile.append(element('span', 'NPC', 'npc'));
+  function statusCell({ site, hold, village, status }, tag = 'td') {
+    const result = element(tag, undefined, 'result');
     if (village) {
-      result.append(element('bdi', village.player), element('small', `Settled - ${village.name}`));
-      if (checked() && village.allied && hold?.state !== 'settled') {
+      result.append(element('bdi', village.player), element('small', tag === 'td' ? `Settled - ${village.name}` : village.name));
+      if (status === 'settled' && checked() && village.allied && hold?.state !== 'settled') {
         result.append(element('small', 'Settled without reservation', 'unreserved'));
       }
     } else if (hold) {
@@ -108,12 +105,153 @@
       button.setAttribute('aria-label', `Reserve (${site.spot})`);
       result.append(button);
     }
+    return result;
+  }
+
+  function renderRow(place, rank) {
+    const { site, village, status } = place;
+    const row = element('tr', undefined, status);
+    row.dataset.spot = site.spot;
+    const tile = element('td', undefined, 'tile');
+    tile.append(mapLink(site.x, site.y));
+    if (site.npc && !village) tile.append(element('span', 'NPC', 'npc'));
     row.append(element('td', rank, 'rank'), element('td', site.distance.toFixed(2), 'distance'), tile,
-      element('td', site.layout, 'layout'), oasisCell(site), result);
+      element('td', site.layout, 'layout'), oasisCell(site), statusCell(place));
     return row;
   }
 
+  const grid = $('mapGrid'), viewport = $('mapViewport'), cells = new Map();
+  const wonder = `${center.x}|${center.y}`, sizes = [16, 24, 32, 42, 54];
+  const labels = { free: 'Free', reserved: 'Reserved', settled: 'Settled', taken: 'Taken',
+    wonder: 'World Wonder', terrain: 'Not settleable', oasis: 'Oasis' };
+  let inspected = wonder, zoom = 2;
+
+  function buildGrid() {
+    const oases = new Map(scan.oases.map(([x, y, free, ...bonuses]) => [`${x}|${y}`, { free, bonuses }]));
+    grid.style.setProperty('--columns', bounds.right - bounds.left + 1);
+    grid.style.setProperty('--cell', `${sizes[zoom]}px`);
+    grid.append(element('span', '', 'axis x y'));
+    for (let x = bounds.left; x <= bounds.right; x++) grid.append(element('span', x, 'axis x'));
+    for (let y = bounds.top; y >= bounds.bottom; y--) {
+      grid.append(element('span', y, 'axis y'));
+      for (let x = bounds.left; x <= bounds.right; x++) {
+        const key = `${x}|${y}`, button = element('button', key === wonder ? 'WW' : '');
+        button.dataset.coord = key;
+        button.tabIndex = -1;
+        cells.set(key, { x, y, button, oasis: oases.get(key) });
+        grid.append(button);
+      }
+    }
+  }
+
+  function inspect(key) {
+    const cell = cells.get(key);
+    if (!cell) return;
+    const previous = cells.get(inspected).button;
+    previous.tabIndex = -1;
+    previous.setAttribute('aria-pressed', 'false');
+    inspected = key;
+    const { x, y, button, status, oasis } = cell, place = places.get(key);
+    button.tabIndex = 0;
+    button.setAttribute('aria-pressed', 'true');
+    const info = $('mapInfo'), title = element('h2');
+    title.append(mapLink(x, y));
+    if (key !== wonder) title.append(element('small', `${Math.hypot(x - center.x, y - center.y).toFixed(2)} fields`));
+    const label = element('span', labels[status], 'kind');
+    info.className = status;
+    info.replaceChildren(title, label);
+    if (place) {
+      if (place.site.npc && !place.village) label.append(element('span', 'NPC', 'npc'));
+      info.append(element('span', `Layout ${place.site.layout}`, 'layout'), oasisCell(place.site, 'div'), statusCell(place, 'div'));
+    } else if (oasis) {
+      label.textContent = oasis.free ? 'Free oasis' : 'Owned oasis';
+      info.append(element('p', bonusText(oasis.bonuses)), element('p', `Captured ${utc(scan.capturedAt)}`, 'muted'));
+    } else if (key === wonder) {
+      info.append(element('p', 'Drag to move the map. Select a tile to see its details.', 'muted'));
+    }
+  }
+
+  function centerOn(key) {
+    const tile = cells.get(key).button.getBoundingClientRect(), frame = viewport.getBoundingClientRect();
+    const axis = grid.firstElementChild;
+    viewport.scrollLeft += tile.left - frame.left + (tile.width - viewport.clientWidth - axis.offsetWidth) / 2;
+    viewport.scrollTop += tile.top - frame.top + (tile.height - viewport.clientHeight - axis.offsetHeight) / 2;
+  }
+
+  function renderMap() {
+    const first = !cells.size;
+    if (first) buildGrid();
+    for (const [key, cell] of cells) {
+      const place = places.get(key), { button, oasis } = cell;
+      const status = place?.status ?? (key === wonder ? 'wonder' : oasis ? 'oasis' : 'terrain');
+      cell.status = status;
+      const dim = place && status !== 'taken' && !filters.has(status);
+      button.className = `marker ${status}${oasis?.free ? ' wild' : ''}${dim ? ' dim' : ''}`;
+      const detail = oasis ? `${oasis.free ? 'Free' : 'Owned'} - ${bonusText(oasis.bonuses)}` :
+        place?.village?.player || place?.hold?.player || place?.site.layout;
+      button.title = `(${key}) ${labels[status]}${detail ? ` - ${detail}` : ''}`;
+      button.setAttribute('aria-label', button.title);
+    }
+    inspect(inspected);
+    if (first) centerOn(wonder);
+  }
+
+  function changeZoom(step) {
+    const frame = viewport.getBoundingClientRect();
+    const middle = document.elementFromPoint(frame.left + frame.width / 2, frame.top + frame.height / 2);
+    zoom = Math.max(0, Math.min(sizes.length - 1, zoom + step));
+    grid.style.setProperty('--cell', `${sizes[zoom]}px`);
+    $('zoomOut').disabled = zoom === 0;
+    $('zoomIn').disabled = zoom === sizes.length - 1;
+    centerOn(middle?.dataset.coord || inspected);
+  }
+
+  $('zoomOut').addEventListener('click', () => changeZoom(-1));
+  $('zoomIn').addEventListener('click', () => changeZoom(1));
+  $('centerMap').addEventListener('click', () => { inspect(wonder); centerOn(wonder); });
+
+  // Touch uses native two-axis scrolling. Capture mouse drags so releasing doesn't select another tile.
+  let drag, moved = false;
+  grid.addEventListener('pointerdown', event => {
+    if (!event.isPrimary || event.button !== 0) return;
+    moved = false;
+    if (event.pointerType !== 'mouse' || !event.target.dataset.coord) return;
+    event.target.setPointerCapture(event.pointerId);
+    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, left: viewport.scrollLeft, top: viewport.scrollTop };
+  });
+  grid.addEventListener('pointermove', event => {
+    if (drag?.id !== event.pointerId) return;
+    const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+    if (!moved && Math.hypot(dx, dy) < 5) return;
+    moved = true;
+    grid.classList.add('dragging');
+    viewport.scrollTo(drag.left - dx, drag.top - dy);
+  });
+  grid.addEventListener('lostpointercapture', event => {
+    if (drag?.id !== event.pointerId) return;
+    drag = null;
+    grid.classList.remove('dragging');
+  });
+  grid.addEventListener('click', event => {
+    if (!moved || !event.detail) inspect(event.target.dataset.coord);
+  });
+  grid.addEventListener('keydown', event => {
+    const moves = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
+    if (event.key !== 'Home' && !Object.hasOwn(moves, event.key)) return;
+    event.preventDefault();
+    const { x, y } = cells.get(inspected), [dx, dy] = moves[event.key] ?? [0, 0];
+    inspect(event.key === 'Home' ? wonder : `${x + dx}|${y + dy}`);
+    const button = cells.get(inspected).button;
+    button.focus({ preventScroll: true });
+    if (event.key === 'Home') centerOn(wonder);
+    else button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  });
+
   function render() {
+    const mapOpen = location.hash === '#map';
+    for (const link of $('views').children) {
+      link.setAttribute('aria-current', (link.hash === '#map') === mapOpen ? 'page' : 'false');
+    }
     const counts = { free: 0, reserved: 0, settled: 0 };
     const holds = new Map(), missed = [], visible = [];
     let confirmed = 0;
@@ -127,11 +265,13 @@
     }
     for (const site of sites.values()) {
       const hold = holds.get(site.spot), village = board.villages[site.spot];
-      if (village && !village.since) continue;
-      const status = village ? 'settled' : hold ? 'reserved' : 'free';
+      const status = village ? (village.since ? 'settled' : 'taken') : hold ? 'reserved' : 'free';
+      const place = { site, village, hold, status };
+      places.set(site.spot, place);
+      if (status === 'taken') continue;
       counts[status]++;
       if (village && hold?.state === 'settled') confirmed++;
-      if (filters.has(status)) visible.push(renderRow(site, hold, village, status, visible.length + 1));
+      if (!mapOpen && filters.has(status)) visible.push(renderRow(place, visible.length + 1));
     }
     $('missed').hidden = !missed.length;
     $('missedSummary').textContent = `Unfulfilled reservations (${missed.length})`;
@@ -145,9 +285,12 @@
       $(`${button.value}Count`).textContent = checked() || button.value === 'settled' ? counts[button.value] : '\u2013';
     }
     $('spots').hidden = !visible.length;
-    $('empty').hidden = !!visible.length;
+    $('empty').hidden = mapOpen || !!visible.length;
     $('empty').textContent = filters.size ? 'No spots match these filters.' : 'Turn on a status to show spots.';
     $('results').replaceChildren(...visible);
+    $('mapPanel').hidden = !mapOpen;
+    if (mapOpen) renderMap();
+    else $('mapInfo').replaceChildren();
   }
 
   async function sync(input) {
@@ -186,10 +329,11 @@
   }
 
   document.addEventListener('click', () => {
-    for (const counter of $('results').querySelectorAll('.countdown')) {
+    for (const counter of document.querySelectorAll('.countdown')) {
       counter.textContent = remaining(Number(counter.dataset.until));
     }
   }, { capture: true });
+  window.addEventListener('hashchange', render);
   $('refresh').addEventListener('click', () => { if (!busy) sync(); });
   $('filters').addEventListener('click', event => {
     const button = event.target.closest('button');
@@ -199,7 +343,7 @@
     notice('');
     render();
   });
-  $('results').addEventListener('click', async event => {
+  async function onSpotAction(event) {
     const button = event.target.closest('button');
     if (!button || busy) return;
     if (button.dataset.oases) return showOases(sites.get(button.dataset.oases));
@@ -221,7 +365,9 @@
     notice('', false, 'bookingError');
     $('booking').showModal();
     $('player').focus();
-  });
+  }
+  $('results').addEventListener('click', onSpotAction);
+  $('mapInfo').addEventListener('click', onSpotAction);
   $('confirm').addEventListener('click', async () => {
     if (busy || !selected) return;
     if (!$('player').reportValidity()) return;

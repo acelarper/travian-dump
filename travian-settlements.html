@@ -28,8 +28,12 @@ button:disabled{cursor:default;opacity:.55}
 small,.muted,.meta{font-size:12px;color:var(--dim)}
 small{display:block;font-weight:400}
 header,.toolbar,.meta,.actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.target{color:var(--dim);font-size:13px}
+.target{color:var(--dim);font-size:13px;margin-left:auto}
 .target strong{color:var(--text)}
+#views{display:flex;padding:3px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+#views a{color:var(--dim);font-size:13px;font-weight:600;padding:5px 15px;border-radius:5px;text-decoration:none}
+#views a:hover{color:var(--text)}
+#views a[aria-current=page]{background:#30404d;color:var(--text)}
 .toolbar{margin:16px 0 10px}
 #filters{display:flex;gap:6px}
 #filters button{background:var(--panel);color:var(--dim);display:flex;align-items:center;gap:8px}
@@ -68,6 +72,42 @@ tbody tr:hover{background:color-mix(in srgb,var(--tone) 16%,var(--panel))}
 .countdown:hover{text-decoration:underline}
 .unreserved{color:var(--error);font-weight:600}
 #empty{text-align:center;color:var(--dim);padding:32px;border:1px solid var(--line);border-radius:12px}
+#mapPanel{display:grid;grid-template-columns:minmax(0,1fr) 246px;grid-template-rows:auto 1fr auto;grid-template-areas:"map tools" "map info" "map key";background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+#mapViewport{grid-area:map;display:flex;position:relative;overflow:auto;scrollbar-width:thin;scrollbar-color:#41515e #10151a;background:#0c1115;user-select:none;overscroll-behavior:contain;scroll-padding:26px 0 0 26px;height:clamp(430px,64vh,650px)}
+#mapGrid{display:grid;margin:auto;flex:none;grid-template-columns:26px repeat(var(--columns),var(--cell));grid-template-rows:26px;grid-auto-rows:var(--cell);cursor:grab}
+#mapGrid.dragging,#mapGrid.dragging button{cursor:grabbing}
+.axis{position:sticky;display:grid;place-items:center;background:#1c252d;color:var(--dim);font-size:11px;z-index:2}
+.axis.x{top:0}.axis.y{left:0}.axis.x.y{z-index:3}
+.marker{display:grid;place-items:center;border-radius:3px;background:#161e25;color:var(--tone);border:1px solid transparent}
+button.marker{margin:1px;padding:0;font-size:min(11px,calc(var(--cell) * .38));line-height:1;cursor:inherit;min-width:0}
+.marker.free{background:#1c4036;border-color:#30584c}
+.marker.reserved{background:#654626;border-color:#a8793f}
+.marker.reserved::before{content:"";width:38%;aspect-ratio:1;border-radius:50%;background:var(--reserved)}
+.taken{--tone:#afbdc9}.oasis{--tone:#cdadff}.wonder{--tone:#f3f7fa}.terrain{--tone:var(--dim)}
+.marker.taken{background:#29333f}
+.marker.settled{background:#25476b}
+.marker.taken::before,.marker.settled::before{content:"";background:currentColor;width:53%;aspect-ratio:1;clip-path:polygon(50% 0,100% 43%,90% 43%,90% 100%,61% 100%,61% 65%,39% 65%,39% 100%,10% 100%,10% 43%,0 43%)}
+.marker.oasis{background:#342945}
+.marker.oasis::before{content:"";width:36%;aspect-ratio:1;border:1.5px solid currentColor;transform:rotate(45deg)}
+.marker.oasis.wild::before{background:currentColor}
+.marker.wonder{background:var(--tone);color:#152027;font-weight:800;box-shadow:0 0 0 2px #f3f7fa55}
+.marker.dim:not(:hover,[aria-pressed=true]){opacity:.22}
+button.marker:hover{border-color:#fff}
+button.marker[aria-pressed=true]{outline:2px solid #fff;outline-offset:0;z-index:1}
+#mapTools{grid-area:tools;display:flex;gap:6px;padding:16px;border-bottom:1px solid var(--line)}
+#mapTools button{padding:5px 10px;font-size:13px}
+#mapTools .zoom{min-width:34px;font-size:17px}
+#centerMap{margin-left:auto}
+#mapInfo{grid-area:info;display:grid;gap:10px;align-content:start;padding:16px;overflow-wrap:anywhere}
+#mapInfo h2{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:18px}
+#mapInfo h2 a{color:var(--text)}
+#mapInfo .kind{color:var(--tone);font-weight:600}
+#mapInfo .countdown{margin:0}
+#mapInfo .oases,#mapInfo .oasis-button{text-align:left}
+#mapInfo .reserve{width:100%}
+#mapKey{grid-area:key;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:16px;border-top:1px solid var(--line);font-size:12px;color:var(--dim)}
+#mapKey span{display:flex;align-items:center;gap:6px}
+#mapKey i{width:17px;height:17px;flex:none}
 dialog{background:var(--panel);color:var(--text);border:1px solid #425361;border-radius:14px;width:min(420px,94vw);padding:24px;box-shadow:0 20px 80px #0006}
 dialog::backdrop{background:#03070bc9}
 dialog p{margin-top:10px;font-size:13px;color:#c3cfd9}
@@ -80,6 +120,10 @@ select{display:block;margin-top:6px;width:100%;background:#10151a;color:var(--te
 @media(max-width:740px){
   main{padding:18px 10px 45px}
   header,.toolbar{gap:6px}
+  h1{font-size:clamp(17px,5.4vw,21px)}
+  #views a{padding:5px 7px}
+  .target{font-size:12px}
+  .target span{display:none}
   .toolbar{margin-top:12px}
   #filters{flex:1;gap:4px}
   #filters button,#refresh{flex:auto;justify-content:center;padding:9px 4px;font-size:12px;gap:4px}
@@ -92,10 +136,19 @@ select{display:block;margin-top:6px;width:100%;background:#10151a;color:var(--te
   td,td:first-child,td:last-child{padding:0;border:0;min-width:0}
   .rank{grid-area:rank;box-shadow:none;align-self:center}
   .tile{grid-area:tile}.distance{grid-area:distance;font-size:12px;color:var(--dim)}.distance::after{content:" fields"}
-  .result{grid-area:result;align-self:center}.layout{grid-area:layout;align-self:center;font-size:13px}
-  .layout::before{content:"Layout ";color:var(--dim);font-size:12px}
-  .oases{grid-area:oases;text-align:right}.oasis-button{text-align:right;font-size:13px}
+  td.result{grid-area:result;align-self:center}td.layout{grid-area:layout;align-self:center;font-size:13px}
+  td.layout::before{content:"Layout ";color:var(--dim);font-size:12px}
+  td.oases{grid-area:oases;text-align:right}.oasis-button{text-align:right;font-size:13px}
   .reserve{padding:9px 14px}
+  #mapPanel{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;grid-template-areas:"tools" "map" "info" "key"}
+  #mapViewport{height:clamp(250px,42svh,420px)}
+  #mapTools{padding:7px 10px}
+  #mapInfo{padding:12px;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px;align-items:center}
+  #mapInfo h2,#mapInfo p{grid-column:1/-1}
+  #mapInfo .result,#mapInfo .layout{text-align:right}
+  #mapInfo .layout{font-size:13px}
+  #mapInfo .countdown{margin-left:auto}
+  #mapKey{grid-template-columns:repeat(3,1fr);padding:10px}
   dialog{padding:18px}
 }
 </style>
@@ -106,7 +159,11 @@ select{display:block;margin-top:6px;width:100%;background:#10151a;color:var(--te
 <main>
   <header>
     <h1>Settlements <a href="https://ts12.x1.europe.travian.com/karte.php?zoom=2&amp;x=-50&amp;y=50" target="_blank" rel="noopener noreferrer">(-50|50)</a></h1>
-    <span class="target"><strong id="confirmed">&ndash;</strong> / 170 confirmed</span>
+    <span class="target" title="Confirmed settlements"><strong id="confirmed">&ndash;</strong> / 170 <span>confirmed</span></span>
+    <div id="views" role="group" aria-label="View">
+      <a href="#list" aria-current="page">List</a>
+      <a href="#map">Map</a>
+    </div>
   </header>
   <div class="toolbar">
     <div id="filters" role="group" aria-label="Spot status">
@@ -137,6 +194,25 @@ select{display:block;margin-top:6px;width:100%;background:#10151a;color:var(--te
     <tbody id="results"></tbody>
   </table>
   <p id="empty" hidden></p>
+  <section id="mapPanel" aria-label="Settlement map" hidden>
+    <div id="mapTools">
+      <button class="zoom" id="zoomOut" aria-label="Zoom out">&minus;</button>
+      <button class="zoom" id="zoomIn" aria-label="Zoom in">+</button>
+      <button id="centerMap">Center WW</button>
+    </div>
+    <div id="mapViewport">
+      <div id="mapGrid" role="group" aria-label="Select a tile. Use arrow keys to move and Home for the World Wonder."></div>
+    </div>
+    <div id="mapInfo" aria-live="polite"></div>
+    <div id="mapKey">
+      <span><i class="marker free"></i>Free</span>
+      <span><i class="marker reserved"></i>Reserved</span>
+      <span><i class="marker taken"></i>Taken</span>
+      <span><i class="marker settled"></i>Settled</span>
+      <span><i class="marker oasis wild"></i>Free oasis</span>
+      <span><i class="marker oasis"></i>Owned oasis</span>
+    </div>
+  </section>
   <noscript>Enable JavaScript to view the settlement board.</noscript>
 </main>
 <dialog id="booking" aria-labelledby="bookingTitle">

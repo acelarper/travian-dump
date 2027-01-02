@@ -5,7 +5,8 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const root = path.resolve(__dirname, '..', '..');
 require(path.join(root, 'travian-planner-core.js'));
-const { parseMapSql, MAP_LIMIT } = globalThis.TravianDefence;
+const { parseMapSql, MAP_LIMIT, ALLIANCES } = globalThis.TravianDefence;
+const resetMap = '3629be51ccc513c401d652d466c8101270f12669'; // 2027-01-02 03:02:25 UTC
 
 function buildMaps(terrain, revisions, loadMap) {
   const history = Object.fromEntries(terrain.sites.map(([x, y]) => [`${x}|${y}`, []]));
@@ -15,38 +16,55 @@ function buildMaps(terrain, revisions, loadMap) {
     if (!Number.isSafeInteger(at) || at <= (times.at(-1) || 0)) throw new Error('Invalid TS12 map chronology.');
     const current = {}, latest = at === revisions.at(-1).at;
     let wonder = false;
-    for (const { x, y, uid, player, name, tribe } of parseMapSql(loadMap(sha))) {
+    for (const { x, y, uid, player, name, tribe, did, alliance } of parseMapSql(loadMap(sha))) {
       if (x === terrain.center.x && y === terrain.center.y) wonder = true;
-      if (latest && uid > 0 && tribe !== 4 && tribe !== 5) players[uid] = player;
+      const member = uid > 0 && tribe !== 4 && tribe !== 5 && ALLIANCES.includes(alliance);
+      if (latest && member) players[uid] = { name: player, alliance };
       const key = `${x}|${y}`;
       if (!Object.hasOwn(history, key)) continue;
-      current[key] = { uid, player, name };
-      // Keep only arrivals, so a late visit can still resolve a hold against the first relevant map.
-      if (times.length && villages[key]?.uid !== uid) history[key].push([at, uid]);
+      const previous = villages[key], sameVillage = previous?.did === did;
+      // Baseline villages stay occupied but a rename or conquest isn't a new settlement.
+      const since = sameVillage ? previous.since : times.length ? at : null;
+      const allied = sameVillage ? previous.allied && previous.uid === uid : member;
+      current[key] = { uid, did, player, name, since, allied };
+      if (since === at) history[key].push([at, uid]);
     }
     if (!wonder) throw new Error('Missing TS12 Wonder in map.sql.');
     villages = current;
     times.push(at);
   }
-  if (!times.length || !Object.keys(players).length) throw new Error('Missing TS12 campaign maps or players.');
+  if (!times.length) throw new Error('Missing TS12 campaign maps.');
   return { at: times.at(-1), times, history, villages, players, center: terrain.center };
 }
 
-function build(destination = root) {
+async function build(destination = root) {
   const terrain = require('./terrain.json');
   const git = (...args) => execFileSync('git', args, { cwd: root, maxBuffer: MAP_LIMIT });
-  const log = git('log', '--first-parent', '--reverse', '--since=2027-01-02T00:00:00Z',
-    '--format=%H %ct', '--', 'map.sql').toString().trim();
+  const log = git('log', '--first-parent', '--reverse', '--format=%H %ct',
+    `${resetMap}^..HEAD`, '--', 'map.sql').toString().trim();
   const revisions = log.split('\n').filter(Boolean).map(line => {
     const [sha, time] = line.split(' ');
     return { sha, at: Number(time) * 1000 };
   });
   const decoder = new TextDecoder('utf-8', { fatal: true });
   const map = buildMaps(terrain, revisions, sha => decoder.decode(git('show', `${sha}:map.sql`)));
-  const snapshot = { ...terrain, at: map.at, villages: map.villages };
+  const { publicReservations } = await import('./worker.mjs');
+  const snapshot = { ...terrain, at: map.at, villages: map.villages, players: map.players };
+  try {
+    const response = await fetch('https://ts12-ww-reservations.acelarper.workers.dev/snapshot', {
+      headers: { Origin: 'https://acelarper.github.io' }, redirect: 'error', signal: AbortSignal.timeout(15000)
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const { rows, now } = await response.json();
+    snapshot.reservations = publicReservations(rows, map);
+    snapshot.now = now;
+  } catch (error) {
+    console.warn(`Reservations need a manual refresh: ${error.message}`);
+  }
   fs.writeFileSync(path.join(destination, 'settlement-map.json'), JSON.stringify(map) + '\n');
   fs.writeFileSync(path.join(destination, 'settlement-data.js'), `globalThis.TS12Settlement = ${JSON.stringify(snapshot)};\n`);
-  console.log(`${new Date(map.at).toISOString()}: ${terrain.sites.length} sites, ${Object.keys(map.villages).length} settled.`);
+  const settled = Object.values(map.villages).filter(v => v.since).length;
+  console.log(`${new Date(map.at).toISOString()}: ${terrain.sites.length} sites, ${settled} new settlements.`);
 }
 
 module.exports = { buildMaps, build };

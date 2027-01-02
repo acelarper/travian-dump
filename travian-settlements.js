@@ -39,13 +39,17 @@
     return [spot, { x, y, spot, layout: layouts[layout], distance: Math.hypot(dx, dy), npc: Math.max(dx, dy) === 1,
       nearby, free, partial, bonuses }];
   }));
-  let board = { at: scan.at, villages: scan.villages, reservations: [] };
-  let filter = 'free', selected, busy = false, checkedAt = 0;
+  const filters = new Set([...$('filters').querySelectorAll('[aria-pressed=true]')].map(button => button.value));
+  let board = { ...scan, reservations: scan.reservations ?? [] };
+  let selected, busy = false, checkedAt = 0;
   const checked = () => !!board.now;
   const remaining = until => {
-    const minutes = Math.max(0, Math.ceil((until - board.now - (Date.now() - checkedAt)) / 60000));
+    const now = checkedAt ? board.now + (Date.now() - checkedAt) : Date.now();
+    const minutes = Math.max(0, Math.ceil((until - now) / 60000));
     const pad = n => String(n).padStart(2, '0');
-    return minutes ? `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)} left` : '00:00 - awaiting map';
+    const days = Math.floor(minutes / 1440);
+    return minutes ? `${days ? `${days}d ` : ''}${pad(Math.floor(minutes / 60) % 24)}:${pad(minutes % 60)} left`
+      : '00:00 - awaiting map';
   };
 
   function mapLink(x, y) {
@@ -82,37 +86,40 @@
     $('oasisInfo').showModal();
   }
 
-  function renderRow(site, hold, village) {
-    const row = element('tr', undefined, filter);
+  function renderRow(site, hold, village, status, rank) {
+    const row = element('tr', undefined, status);
     row.dataset.spot = site.spot;
     const tile = element('td', undefined, 'tile'), result = element('td', undefined, 'result');
     tile.append(mapLink(site.x, site.y));
     if (site.npc && !village) tile.append(element('span', 'NPC', 'npc'));
     if (village) {
-      result.append(element('bdi', village.player), element('small', village.name));
-      if (hold?.state === 'settled') result.append(element('small', 'Confirmed', 'matched'));
+      result.append(element('bdi', village.player), element('small', `Settled - ${village.name}`));
+      if (checked() && village.allied && hold?.state !== 'settled') {
+        result.append(element('small', 'Settled without reservation', 'unreserved'));
+      }
     } else if (hold) {
-      result.append(element('bdi', hold.player), element('small', remaining(hold.until)));
-      result.title = `Reserved until ${utc(hold.until)}, then checked against the next map`;
+      const counter = element('button', remaining(hold.until), 'countdown');
+      counter.dataset.until = hold.until;
+      counter.title = `Reserved until ${utc(hold.until)}. Click to update time left.`;
+      result.append(element('bdi', hold.player), counter);
     } else {
       const button = element('button', 'Reserve', 'reserve');
       button.dataset.reserve = site.spot;
-      button.setAttribute('aria-label', `Reserve (${site.spot})${site.npc ? ', NPC only' : ''}`);
+      button.setAttribute('aria-label', `Reserve (${site.spot})`);
       result.append(button);
     }
-    row.append(element('td', site.distance.toFixed(2), 'distance'), tile,
+    row.append(element('td', rank, 'rank'), element('td', site.distance.toFixed(2), 'distance'), tile,
       element('td', site.layout, 'layout'), oasisCell(site), result);
     return row;
   }
 
   function render() {
-    const groups = { free: [], reserved: [], settled: [] };
-    const holds = new Map(), missed = [];
+    const counts = { free: 0, reserved: 0, settled: 0 };
+    const holds = new Map(), missed = [], visible = [];
     let confirmed = 0;
     for (const hold of board.reservations) {
       if (hold.state === 'reserved' || hold.state === 'settled') {
         holds.set(hold.spot, hold);
-        if (hold.state === 'settled') confirmed++;
       } else {
         const reason = { expired: 'Expired without settling', taken: 'Settled by another player', lost: 'Village lost' };
         missed.push(element('li', `${hold.player} (${hold.spot}) - ${reason[hold.state]} - ${utc(hold.mapAt)}`));
@@ -120,28 +127,27 @@
     }
     for (const site of sites.values()) {
       const hold = holds.get(site.spot), village = board.villages[site.spot];
-      groups[village ? 'settled' : hold ? 'reserved' : 'free'].push(site);
+      if (village && !village.since) continue;
+      const status = village ? 'settled' : hold ? 'reserved' : 'free';
+      counts[status]++;
+      if (village && hold?.state === 'settled') confirmed++;
+      if (filters.has(status)) visible.push(renderRow(site, hold, village, status, visible.length + 1));
     }
     $('missed').hidden = !missed.length;
     $('missedSummary').textContent = `Unfulfilled reservations (${missed.length})`;
     $('missedList').replaceChildren(...missed.reverse());
     $('confirmed').textContent = checked() ? confirmed : '\u2013';
-    $('progress').value = confirmed;
     $('mapAt').dateTime = new Date(board.at).toISOString();
     $('mapAt').textContent = utc(board.at);
-    $('checked').textContent = checked()
-      ? `Reservations checked ${utc(board.now)}${filter === 'reserved' ? ' - refresh to update time left' : ''}`
-      : `${groups.free.length} map vacancies. Check reservations for current availability.`;
+    $('checked').textContent = checked() ? `Reservations: ${utc(board.now)}` : 'Map only. Refresh for reservations.';
     for (const button of $('filters').children) {
-      button.setAttribute('aria-pressed', String(filter === button.value));
-      $(`${button.value}Count`).textContent = checked() || button.value === 'settled' ? groups[button.value].length : '\u2013';
+      button.setAttribute('aria-pressed', String(filters.has(button.value)));
+      $(`${button.value}Count`).textContent = checked() || button.value === 'settled' ? counts[button.value] : '\u2013';
     }
-    const visible = groups[filter];
-    $('statusHeading').textContent = { free: checked() ? 'Free' : 'Map only', reserved: 'Player / time left', settled: 'Player / village' }[filter];
     $('spots').hidden = !visible.length;
     $('empty').hidden = !!visible.length;
-    $('empty').textContent = { free: 'No free spots.', reserved: 'No active reservations.', settled: 'No settled spots.' }[filter];
-    $('results').replaceChildren(...visible.map(site => renderRow(site, holds.get(site.spot), board.villages[site.spot])));
+    $('empty').textContent = filters.size ? 'No spots match these filters.' : 'Turn on a status to show spots.';
+    $('results').replaceChildren(...visible);
   }
 
   async function sync(input) {
@@ -157,10 +163,10 @@
         ...(input && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) })
       });
       const data = await response.json();
-      if (data.at >= board.at && data.now && data.villages && Array.isArray(data.reservations)) {
+      if (data.at >= board.at && data.now && data.villages && data.players && Array.isArray(data.reservations)) {
         board = data;
         checkedAt = Date.now();
-        if (response.ok && input) filter = 'reserved';
+        if (response.ok && input) filters.add('reserved');
         render();
       } else if (response.ok) throw new Error('Outdated board');
       if (!response.ok) {
@@ -175,16 +181,21 @@
     } finally {
       busy = false;
       $('refresh').disabled = $('confirm').disabled = false;
-      $('refresh').textContent = checked() ? 'Refresh' : 'Check reservations';
+      $('refresh').textContent = 'Refresh';
     }
   }
 
+  document.addEventListener('click', () => {
+    for (const counter of $('results').querySelectorAll('.countdown')) {
+      counter.textContent = remaining(Number(counter.dataset.until));
+    }
+  }, { capture: true });
   $('refresh').addEventListener('click', () => { if (!busy) sync(); });
-  $('filters').addEventListener('click', async event => {
+  $('filters').addEventListener('click', event => {
     const button = event.target.closest('button');
     if (!button || busy) return;
-    if (!checked() && button.value !== 'settled' && !await sync()) return;
-    filter = button.value;
+    if (filters.has(button.value)) filters.delete(button.value);
+    else filters.add(button.value);
     notice('');
     render();
   });
@@ -192,27 +203,30 @@
     const button = event.target.closest('button');
     if (!button || busy) return;
     if (button.dataset.oases) return showOases(sites.get(button.dataset.oases));
+    if (!button.dataset.reserve) return;
     const site = sites.get(button.dataset.reserve);
-    if (!checked() && !await sync()) return;
+    if (!checkedAt && !await sync()) return;
     if (board.villages[site.spot] || board.reservations.some(r => r.spot === site.spot && r.state === 'reserved')) {
       notice(`(${site.spot}) is no longer free. Choose another spot.`, true);
       return;
     }
     selected = site;
     $('bookingTitle').textContent = `Reserve (${site.spot})`;
-    $('npcRule').hidden = !site.npc;
-    $('npc').checked = false;
-    $('npc').required = site.npc;
+    const players = Object.entries(board.players)
+      .filter(([, player]) => ['L!', 'L#', 'L*'].includes(player.alliance))
+      .sort(([, a], [, b]) => a.name.localeCompare(b.name));
+    if (!players.length) return notice('The alliance roster is unavailable. Refresh the board.', true);
+    $('player').replaceChildren(new Option('Choose your name', ''),
+      ...players.map(([uid, player]) => new Option(`${player.name} (${player.alliance})`, uid)));
     notice('', false, 'bookingError');
     $('booking').showModal();
     $('player').focus();
   });
   $('confirm').addEventListener('click', async () => {
     if (busy || !selected) return;
-    $('player').value = $('player').value.trim();
-    if (!$('player').reportValidity() || !$('npc').reportValidity()) return;
+    if (!$('player').reportValidity()) return;
     const { x, y, spot } = selected;
-    if (await sync({ x, y, player: $('player').value, npc: $('npc').checked, at: board.at })) {
+    if (await sync({ x, y, uid: Number($('player').value), at: board.at })) {
       $('booking').close();
       const hold = board.reservations.find(r => r.spot === spot && r.state === 'reserved');
       notice(`Reserved (${spot}) for ${hold.player} until ${utc(hold.until)}.`);
